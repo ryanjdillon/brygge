@@ -193,8 +193,9 @@ func drawnStrings(text string) []string {
 }
 
 // An unsettled faktura renders exactly the text it always has: the whole
-// payment block (account, KID, amount to pay, due date) and the request to
-// pay, in this order, and nothing of the settled layout.
+// payment block (account, KID, amount to pay, due date), the KID fallback
+// box (BRY-689) and the request to pay, in this order, and nothing of the
+// settled layout.
 func TestGeneratePDFUnsettledFakturaUnchanged(t *testing.T) {
 	inv := settledFixture()
 	inv.Settled = false
@@ -207,6 +208,9 @@ func TestGeneratePDFUnsettledFakturaUnchanged(t *testing.T) {
 		"Fakturanummer:", "290", "Fakturadato:", "01.03.2026",
 		"Kontonummer:", "1234.56.78901", "KID:", inv.KID,
 		"Bel\xf8p \xe5 betale:", "kr 5.00", "Forfallsdato:", "01.03.2026",
+		"F\xe5r du feilmelding p\xe5 KID?",
+		"Noen banker avviser KID-nummeret v\xe5rt. Betal da hele bel\xf8pet uten KID, og skriv \xabFaktura 290\xbb i meldingsfeltet. Da blir",
+		"betalingen registrert automatisk.",
 		"#", "Beskrivelse", "Antall", "Enhetspris", "Sum",
 		"1", "Plassleie", "1", "kr 5.00", "kr 5.00",
 		"Totalt", "kr 5.00",

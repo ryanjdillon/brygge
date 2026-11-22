@@ -227,7 +227,7 @@ Per-club financial settings are stored on `clubs` and edited in **Admin → Øko
 
 | Setting (`clubs` column) | Effect | User guide |
 |---|---|---|
-| `kid_check_method` | KID check digit for new fakturas: `mod11` (default) or `mod10`. Must match the method registered on the club's OCR/KID agreement, or the payer's bank rejects the KID | — |
+| `kid_check_method` | KID check digit for new fakturas: `mod11` (default) or `mod10`. Must match the method registered on the club's OCR/KID agreement, and the agreement must register Brygge's KID length (12 digits), or the payer's bank rejects the KID. Without an agreement every KID is rejected by banks that check (PAY-16) | — |
 | `vipps_clearing_account`, `payment_fee_account` | GL accounts the Vipps clearing postings and every provider's fee postings use (the legacy fee column is dual-written until BRY-450) | — |
 | `stripe_clearing_account` | Card balance at Stripe until payout; default 1580. Must be an active asset account in the club's chart. Card charges and Stripe fees post to it; payouts clear it (`ClearStripePayouts`) | — |
 | `stripe_dispute_account` | Expense account a lost card dispute is booked to (the dispute fee goes to `payment_fee_account`); NULL means 7830 Tap på fordringer, which is in the default kontoplan and was added to existing charts by migration 000120. No settings screen yet: set it in the database. An account missing from the chart or inactive holds disputes as `dispute_account_missing` until fixed | — |

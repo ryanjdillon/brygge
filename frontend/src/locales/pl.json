@@ -2446,7 +2446,10 @@
       "welcomePortal": "Przejdź do portalu członka"
     },
     "belowMinimum": "Ta kwota jest za mała dla tej metody płatności.",
-    "unsupportedCurrency": "Płatność online jest dostępna tylko w koronach norweskich. Zapłać przelewem bankowym lub skontaktuj się ze skarbnikiem."
+    "unsupportedCurrency": "Płatność online jest dostępna tylko w koronach norweskich. Zapłać przelewem bankowym lub skontaktuj się ze skarbnikiem.",
+    "kidWarningTitle": "Błąd przy numerze KID?",
+    "kidWarningText": "Niektóre banki odrzucają nasz numer KID. Zapłać wtedy pełną kwotę bez KID i wpisz „Faktura {number}” w polu wiadomości. Płatność zostanie wtedy zarejestrowana automatycznie.",
+    "kidWarningTextGeneric": "Niektóre banki odrzucają nasz numer KID. Zapłać wtedy pełną kwotę bez KID i wpisz „Faktura” oraz numer faktury (na przykład „Faktura 123”) w polu wiadomości. Płatność zostanie wtedy zarejestrowana automatycznie."
   },
   "qr": {
     "cardMinimum": "Płatność kartą od {amount} kr",

@@ -6,6 +6,7 @@ import PayablesView from '@/views/PayablesView.vue'
 vi.mock('lucide-vue-next', () => ({
   Loader2: { template: '<span />' },
   CreditCard: { template: '<span />' },
+  AlertTriangle: { template: '<span />' },
 }))
 
 const payables = {

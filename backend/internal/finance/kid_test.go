@@ -2,6 +2,7 @@ package finance
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -137,5 +138,23 @@ func TestValidateKIDAnyAndRealCases(t *testing.T) {
 	}
 	if !ValidateKIDAny("000000740019") {
 		t.Error("ValidateKIDAny should accept a historical mod-10 KID")
+	}
+}
+
+// The worked examples in Mastercard Payment Services' OCR giro system
+// specification (section 4): 12345678 takes control digit 2 under modulus 10
+// and 5 under modulus 11.
+func TestCheckDigitsMatchOCRSpecExamples(t *testing.T) {
+	if got := luhnCheckDigit("12345678"); got != "2" {
+		t.Errorf("mod10(12345678) = %q, want 2", got)
+	}
+	if got, ok := mod11CheckDigit("12345678"); !ok || got != "5" {
+		t.Errorf("mod11(12345678) = %q, %v; want 5", got, ok)
+	}
+}
+
+func TestKIDFallbackTextNamesTheFaktura(t *testing.T) {
+	if got := KIDFallbackText(302); !strings.Contains(got, "«Faktura 302»") {
+		t.Errorf("KIDFallbackText(302) = %q, want «Faktura 302»", got)
 	}
 }

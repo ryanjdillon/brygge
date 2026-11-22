@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Loader2, CheckCircle } from 'lucide-vue-next'
 import PayMethodButtons from '@/components/pay/PayMethodButtons.vue'
+import KidWarning from '@/components/pay/KidWarning.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -179,6 +180,7 @@ onMounted(load)
               <dd class="font-medium text-slate-900">{{ checkout.kid_number }}</dd>
             </div>
           </dl>
+          <KidWarning v-if="checkout.kid_number && checkout.total > 0" :invoice-number="checkout.invoice?.number" />
         </div>
 
         <template v-else>

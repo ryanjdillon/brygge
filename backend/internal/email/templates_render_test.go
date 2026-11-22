@@ -314,3 +314,22 @@ func TestInvoiceDetailsUseBodyFont(t *testing.T) {
 		t.Error("KID cell lacks tabular figures")
 	}
 }
+
+// The invoice and reminder emails carry the KID fallback box (BRY-689) naming
+// the faktura; a faktura that nets to zero carries no KID and no box.
+func TestInvoiceEmailsKIDWarning(t *testing.T) {
+	due := time.Date(2026, 9, 5, 0, 0, 0, 0, time.UTC)
+	for name, body := range map[string]string{
+		"invoice":  InvoiceBody("nb", "Test Member", "Test Båtlag", 285, due, 450, "000002850028", "1234.56.78903", "", "", nil),
+		"reminder": InvoiceReminderBody("nb", "Test Member", "Test Båtlag", 285, due, 450, "000002850028", "1234.56.78903", "", "", nil),
+	} {
+		mustNoRawTemplate(t, name, body)
+		if !strings.Contains(body, "Får du feilmelding på KID?") || !strings.Contains(body, "«Faktura 285»") {
+			t.Errorf("%s: KID warning missing", name)
+		}
+	}
+	zero := InvoiceBody("nb", "Test Member", "Test Båtlag", 285, due, 0, "000002850028", "1234.56.78903", "", "", nil)
+	if strings.Contains(zero, "feilmelding på KID") {
+		t.Error("zero faktura email shows the KID warning")
+	}
+}

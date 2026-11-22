@@ -2475,7 +2475,10 @@
       "welcomePortal": "Naar het ledenportaal"
     },
     "belowMinimum": "Dit bedrag is te laag voor deze betaalmethode.",
-    "unsupportedCurrency": "Online betalen kan alleen in Noorse kronen. Betaal per bankoverschrijving of neem contact op met de penningmeester."
+    "unsupportedCurrency": "Online betalen kan alleen in Noorse kronen. Betaal per bankoverschrijving of neem contact op met de penningmeester.",
+    "kidWarningTitle": "Foutmelding bij het KID?",
+    "kidWarningText": "Sommige banken weigeren ons KID-nummer. Betaal dan het volledige bedrag zonder KID en schrijf ‘Faktura {number}’ in het berichtveld. De betaling wordt dan automatisch geregistreerd.",
+    "kidWarningTextGeneric": "Sommige banken weigeren ons KID-nummer. Betaal dan het volledige bedrag zonder KID en schrijf ‘Faktura’ en het factuurnummer (bijvoorbeeld ‘Faktura 123’) in het berichtveld. De betaling wordt dan automatisch geregistreerd."
   },
   "qr": {
     "cardMinimum": "Betalen met kaart vanaf {amount} kr",

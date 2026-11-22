@@ -1,17 +1,25 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ExternalLink } from 'lucide-vue-next'
 import { formatNOK, formatDate } from '@/lib/format'
 import { invoiceStatus, invoiceStatusClass, isNothingDue, type MemberInvoice } from '@/composables/useMyInvoices'
+import KidWarning from '@/components/pay/KidWarning.vue'
 
 // Reusable list of the member's own invoices. Used both on the portal
 // dashboard (recent/unpaid summaries) and the full Fakturas page.
-defineProps<{
+const props = defineProps<{
   invoices: MemberInvoice[]
   emptyText?: string
 }>()
 
 const { t } = useI18n()
+
+// The KID fallback (BRY-689) shows while any listed faktura still asks for a
+// KID payment, naming the faktura when there is only one.
+const kidOwed = computed(() =>
+  props.invoices.filter((inv) => inv.kid_number && ['unpaid', 'overdue'].includes(invoiceStatus(inv))),
+)
 
 function statusLabel(inv: MemberInvoice): string {
   return t(`portal.invoices.status.${invoiceStatus(inv)}`)
@@ -29,6 +37,11 @@ function refundNote(inv: MemberInvoice): string {
 
 <template>
   <div>
+    <KidWarning
+      v-if="kidOwed.length"
+      class="mb-3"
+      :invoice-number="kidOwed.length === 1 ? kidOwed[0].invoice_number : null"
+    />
     <ul v-if="invoices.length" class="divide-y divide-gray-100">
       <li
         v-for="inv in invoices"

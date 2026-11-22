@@ -13,6 +13,19 @@ const (
 	KIDMethodMod11 = "mod11"
 )
 
+// KIDFallbackTitle and KIDFallbackText are the warning shown next to every
+// KID a payer sees (faktura PDF, emails, pay pages). Until the club's account
+// has an OCR (KID) agreement, banks that check a KID against the receiving
+// account's registration reject it (BRY-689). "Faktura NN" in the message
+// field is matched by the bank cascade when the amount equals the total.
+const KIDFallbackTitle = "Får du feilmelding på KID?"
+
+// KIDFallbackText is the body of the KID warning for faktura invoiceNumber.
+func KIDFallbackText(invoiceNumber int) string {
+	return fmt.Sprintf("Noen banker avviser KID-nummeret vårt. Betal da hele beløpet uten KID, "+
+		"og skriv «Faktura %d» i meldingsfeltet. Da blir betalingen registrert automatisk.", invoiceNumber)
+}
+
 // GenerateKID creates a KID number with a Modulo 10 (Luhn) check digit.
 // Format: {clubPrefix}{memberSeq}{invoiceSeq}{checkDigit}
 // Example: GenerateKID("000", 123, 1) → "00001230011"

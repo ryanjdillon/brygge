@@ -286,6 +286,42 @@ func TestJoinExpiryPartialPaymentAsksTheBoard(t *testing.T) {
 	}
 }
 
+// A payment naming the faktura in the message ("Faktura NN", the fallback
+// payers are told to use when their bank rejects the KID, BRY-689) that the
+// cascade could not book is money in too; a different number is not.
+func TestJoinExpiryFakturaNumberPaymentAsksTheBoard(t *testing.T) {
+	e := setupBankJoinEnv(t)
+	ctx := context.Background()
+	userID, _ := e.applicant(t, "faktura-ref@example.com")
+	inv := decodeJSON[joinBankInvoiceResponse](t, e.bankInvoice(t, userID))
+	treasurer := e.seedUser(t, "kasserar@example.com", false, "treasurer")
+	var importID string
+	if err := e.db.QueryRow(ctx,
+		`INSERT INTO bank_imports (club_id, filename, imported_by) VALUES ($1, 'test.csv', $2) RETURNING id`, e.clubID, treasurer,
+	).Scan(&importID); err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, e.db, ctx,
+		`INSERT INTO bank_import_rows (club_id, bank_import_id, row_date, description, amount, row_hash)
+		 VALUES ($1, $2, CURRENT_DATE, $3, 300, 'other-faktura-row')`, e.clubID, importID, fmt.Sprintf("Faktura %d0", inv.InvoiceNumber))
+	e.age(t, userID, 61)
+
+	tx, err := e.db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if partial, err := joinHasPartialMoney(ctx, tx, e.clubID, []string{inv.InvoiceID}, nil); err != nil || partial {
+		t.Fatalf("another faktura's number counted as money in: %v, %v", partial, err)
+	}
+	mustExec(t, e.db, ctx,
+		`INSERT INTO bank_import_rows (club_id, bank_import_id, row_date, description, amount, row_hash)
+		 VALUES ($1, $2, CURRENT_DATE, $3, 300, 'faktura-ref-row')`, e.clubID, importID, fmt.Sprintf("Melding: «Faktura %d»", inv.InvoiceNumber))
+	if partial, err := joinHasPartialMoney(ctx, tx, e.clubID, []string{inv.InvoiceID}, nil); err != nil || !partial {
+		t.Fatalf("a «Faktura NN» payment did not count as money in: %v, %v", partial, err)
+	}
+}
+
 // A capture of the faktura's pay order and the expiry racing: whichever takes
 // the locks first wins outright. The faktura is never both paid into
 // membership and credited.

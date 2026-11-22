@@ -2474,7 +2474,10 @@
       "welcomePortal": "Aller à l'espace membre"
     },
     "belowMinimum": "Ce montant est trop faible pour ce moyen de paiement.",
-    "unsupportedCurrency": "Le paiement en ligne n'est disponible qu'en couronnes norvégiennes. Payez par virement bancaire ou contactez le trésorier."
+    "unsupportedCurrency": "Le paiement en ligne n'est disponible qu'en couronnes norvégiennes. Payez par virement bancaire ou contactez le trésorier.",
+    "kidWarningTitle": "Message d’erreur sur le KID ?",
+    "kidWarningText": "Certaines banques refusent notre numéro KID. Payez alors le montant total sans KID et écrivez « Faktura {number} » dans le champ message. Le paiement est alors enregistré automatiquement.",
+    "kidWarningTextGeneric": "Certaines banques refusent notre numéro KID. Payez alors le montant total sans KID et écrivez « Faktura » suivi du numéro de facture (par exemple « Faktura 123 ») dans le champ message. Le paiement est alors enregistré automatiquement."
   },
   "qr": {
     "cardMinimum": "Paiement par carte à partir de {amount} kr",

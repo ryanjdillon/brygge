@@ -3291,7 +3291,10 @@
       "welcomePortal": "Gå til medlemsportalen"
     },
     "belowMinimum": "Beløpet er for lite til å betala på denne måten.",
-    "unsupportedCurrency": "Nettbetaling er berre tilgjengeleg i norske kroner. Betal med bankoverføring eller ta kontakt med kasseraren."
+    "unsupportedCurrency": "Nettbetaling er berre tilgjengeleg i norske kroner. Betal med bankoverføring eller ta kontakt med kasseraren.",
+    "kidWarningTitle": "Får du feilmelding på KID?",
+    "kidWarningText": "Nokre bankar avviser KID-nummeret vårt. Betal då heile beløpet utan KID, og skriv «Faktura {number}» i meldingsfeltet. Då blir betalinga registrert automatisk.",
+    "kidWarningTextGeneric": "Nokre bankar avviser KID-nummeret vårt. Betal då heile beløpet utan KID, og skriv «Faktura» og fakturanummeret (til dømes «Faktura 123») i meldingsfeltet. Då blir betalinga registrert automatisk."
   },
   "harborTargets": {
     "title": "QR-betalingsplakatar",
