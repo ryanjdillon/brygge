@@ -7,6 +7,7 @@ import { useApiClient, unwrap, ApiError } from '@/lib/apiClient'
 import { useAuthStore } from '@/stores/auth'
 import { formatNOK, formatDate } from '@/lib/format'
 import { openPayLink } from '@/lib/joinFlow'
+import KidWarning from '@/components/pay/KidWarning.vue'
 
 // "Fullfør innmeldinga": where an applicant who confirmed but has not paid
 // lands from every page they may not open yet. GET /join/me says what is
@@ -218,6 +219,7 @@ onMounted(load)
               <dd class="text-base font-semibold text-gray-900" data-testid="complete-due">{{ formatDate(invoice.due_date, locale) }}</dd>
             </div>
           </dl>
+          <KidWarning v-if="invoice.kid_number" :invoice-number="invoice.invoice_number" />
           <p v-if="justEmailed" class="text-sm text-gray-600" data-testid="complete-emailed">{{ t('join.complete.emailed') }}</p>
           <p class="text-sm text-gray-600">{{ t('join.complete.bankNote') }}</p>
           <button

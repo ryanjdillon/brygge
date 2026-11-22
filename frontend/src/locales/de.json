@@ -2475,7 +2475,10 @@
       "welcomePortal": "Zum Mitgliederportal"
     },
     "belowMinimum": "Der Betrag ist für diese Zahlungsart zu klein.",
-    "unsupportedCurrency": "Online-Zahlung ist nur in norwegischen Kronen möglich. Bitte per Banküberweisung zahlen oder den Kassenwart kontaktieren."
+    "unsupportedCurrency": "Online-Zahlung ist nur in norwegischen Kronen möglich. Bitte per Banküberweisung zahlen oder den Kassenwart kontaktieren.",
+    "kidWarningTitle": "Fehlermeldung beim KID?",
+    "kidWarningText": "Einige Banken lehnen unsere KID-Nummer ab. Zahlen Sie dann den vollen Betrag ohne KID und schreiben Sie „Faktura {number}“ in das Mitteilungsfeld. Die Zahlung wird dann automatisch erfasst.",
+    "kidWarningTextGeneric": "Einige Banken lehnen unsere KID-Nummer ab. Zahlen Sie dann den vollen Betrag ohne KID und schreiben Sie „Faktura“ und die Rechnungsnummer (zum Beispiel „Faktura 123“) in das Mitteilungsfeld. Die Zahlung wird dann automatisch erfasst."
   },
   "qr": {
     "cardMinimum": "Kartenzahlung ab {amount} kr",

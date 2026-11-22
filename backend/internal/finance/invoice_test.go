@@ -144,3 +144,53 @@ func TestGeneratePDFZeroTotalHidesKID(t *testing.T) {
 		t.Errorf("owed faktura PDF lacks the KID; the text check is not seeing page content")
 	}
 }
+
+// An owed faktura carries the KID fallback box (BRY-689); a faktura that asks
+// for nothing does not.
+func TestGeneratePDFKIDWarning(t *testing.T) {
+	inv := Invoice{
+		ClubName:      "Testvik Båtforening",
+		InvoiceNumber: 7,
+		IssueDate:     time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC),
+		DueDate:       time.Date(2026, 3, 31, 0, 0, 0, 0, time.UTC),
+		KID:           GenerateKID("000", 1, 7),
+		BankAccount:   "1234.56.78901",
+		Lines:         []InvoiceLine{{Description: "Plassleie", Quantity: 1, UnitPrice: 2600}},
+	}
+	const marker = "feilmelding p" // ASCII part of KIDFallbackTitle
+	pdf, err := GeneratePDF(inv)
+	if err != nil {
+		t.Fatalf("GeneratePDF: %v", err)
+	}
+	if !strings.Contains(pdfText(t, pdf), marker) {
+		t.Error("owed faktura PDF lacks the KID warning")
+	}
+
+	inv.Lines = append(inv.Lines, InvoiceLine{Description: "Fritak", Quantity: 1, UnitPrice: -2600})
+	pdf, err = GeneratePDF(inv)
+	if err != nil {
+		t.Fatalf("GeneratePDF: %v", err)
+	}
+	if strings.Contains(pdfText(t, pdf), marker) {
+		t.Error("zero faktura PDF shows the KID warning")
+	}
+
+	inv.Lines = inv.Lines[:1]
+	inv.Settled = true
+	if pdf, err = GeneratePDF(inv); err != nil {
+		t.Fatalf("GeneratePDF: %v", err)
+	}
+	if strings.Contains(pdfText(t, pdf), marker) {
+		t.Error("settled faktura PDF shows the KID warning")
+	}
+
+	inv.Settled = false
+	inv.CreditNote = true
+	inv.Lines = []InvoiceLine{{Description: "Kreditering", Quantity: 1, UnitPrice: -2600}}
+	if pdf, err = GeneratePDF(inv); err != nil {
+		t.Fatalf("GeneratePDF: %v", err)
+	}
+	if strings.Contains(pdfText(t, pdf), marker) {
+		t.Error("credit note PDF shows the KID warning")
+	}
+}

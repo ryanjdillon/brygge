@@ -2475,7 +2475,10 @@
       "welcomePortal": "Vai al portale soci"
     },
     "belowMinimum": "Questo importo è troppo basso per questo metodo di pagamento.",
-    "unsupportedCurrency": "Il pagamento online è disponibile solo in corone norvegesi. Paga con bonifico bancario o contatta il tesoriere."
+    "unsupportedCurrency": "Il pagamento online è disponibile solo in corone norvegesi. Paga con bonifico bancario o contatta il tesoriere.",
+    "kidWarningTitle": "Errore sul KID?",
+    "kidWarningText": "Alcune banche rifiutano il nostro numero KID. Paga l’importo intero senza KID e scrivi «Faktura {number}» nel campo messaggio. Il pagamento viene così registrato automaticamente.",
+    "kidWarningTextGeneric": "Alcune banche rifiutano il nostro numero KID. Paga l’importo intero senza KID e scrivi «Faktura» e il numero della fattura (per esempio «Faktura 123») nel campo messaggio. Il pagamento viene così registrato automaticamente."
   },
   "qr": {
     "cardMinimum": "Pagamento con carta da {amount} kr",

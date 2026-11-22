@@ -281,6 +281,10 @@ func GeneratePDF(inv Invoice) ([]byte, error) { //nolint:gocognit,cyclop // line
 	pdf.SetDrawColor(0, 0, 0)
 	pdf.SetTextColor(0, 0, 0)
 
+	if !creditNote && roundOre(total) != 0 && !inv.Settled && inv.KID != "" {
+		drawKIDWarning(pdf, tr, inv.InvoiceNumber)
+	}
+
 	// Line items table
 	const cNum = 10.0
 	const cDesc = 110.0
@@ -371,6 +375,35 @@ func GeneratePDF(inv Invoice) ([]byte, error) { //nolint:gocognit,cyclop // line
 		return nil, fmt.Errorf("generating PDF: %w", err)
 	}
 	return buf.Bytes(), nil
+}
+
+// drawKIDWarning draws the KID fallback (BRY-689) as a full-width amber box
+// with a heavy border under the payment details, so a payer whose bank
+// rejects the KID sees what to do instead before giving up. It spans the
+// margins and restores the drawing state it changes.
+func drawKIDWarning(pdf *fpdf.Fpdf, tr func(string) string, invoiceNumber int) {
+	pageW, _ := pdf.GetPageSize()
+	left, _, right, _ := pdf.GetMargins()
+	w := pageW - left - right
+
+	pdf.SetFillColor(254, 243, 199)
+	pdf.SetDrawColor(217, 119, 6)
+	pdf.SetTextColor(120, 53, 15)
+	pdf.SetLineWidth(0.8)
+	pdf.SetX(left)
+	pdf.SetFont("Helvetica", "B", 12)
+	pdf.MultiCell(w, 8, tr(KIDFallbackTitle), "LTR", "L", true)
+	pdf.SetX(left)
+	pdf.SetFont("Helvetica", "", 10)
+	pdf.MultiCell(w, 5.5, tr(KIDFallbackText(invoiceNumber)), "LR", "L", true)
+	pdf.SetX(left)
+	pdf.MultiCell(w, 2.5, "", "LBR", "L", true)
+
+	pdf.SetLineWidth(0.2)
+	pdf.SetFillColor(255, 255, 255)
+	pdf.SetDrawColor(0, 0, 0)
+	pdf.SetTextColor(0, 0, 0)
+	pdf.SetXY(left, pdf.GetY()+8)
 }
 
 // roundOre rounds to whole øre so float noise from summing lines can't make

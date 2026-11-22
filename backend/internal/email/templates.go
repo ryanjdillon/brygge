@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/brygge-klubb/brygge/internal/finance"
 )
 
 // supportedLocales is the set of locale codes brygge has UI translations for.
@@ -302,6 +304,16 @@ const emailInvoiceDetails = `{{define "invoiceDetails"}}<table role="presentatio
                 </tr>
               </table>{{end}}`
 
+// emailKIDWarning is the KID fallback (BRY-689) shared by the invoice and
+// reminder emails: a bordered amber box right under the payment details, so a
+// payer whose bank rejects the KID sees what to write instead.
+const emailKIDWarning = `{{define "kidWarning"}}{{if .KID}}<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px 0;background:#fef3c7;border:2px solid #d97706;border-radius:6px;">
+                <tr>
+                  <td style="padding:12px 16px;font-size:14px;line-height:1.5;color:#78350f;` + emailFont + `"><strong style="display:block;margin:0 0 4px 0;font-size:16px;">&#9888; {{.KIDWarningTitle}}</strong>{{.KIDWarningText}}</td>
+                </tr>
+              </table>
+{{end}}{{end}}`
+
 // emailInvoiceLines is the "Gjelder" list of what the faktura charges for,
 // shared by the invoice and reminder emails; absent without lines. Line text
 // is member- and treasurer-supplied, so it only ever reaches the email through
@@ -325,7 +337,7 @@ const emailDefaultFooter = `{{define "footer"}}<p style="margin:0;"><strong styl
 // sharedEmail holds the base layout + partials. Each email clones it and adds
 // its own "content" (and, for the magic-link, a "footer" override).
 var sharedEmail = template.Must(template.New("shared").Funcs(emailFuncs).
-	Parse(emailBaseLayout + emailButton + emailPayButton + emailInvoiceDetails + emailInvoiceLines + emailDefaultFooter))
+	Parse(emailBaseLayout + emailButton + emailPayButton + emailInvoiceDetails + emailKIDWarning + emailInvoiceLines + emailDefaultFooter))
 
 var magicLinkHTMLTpl = template.Must(template.Must(sharedEmail.Clone()).Parse(`{{define "content"}}
               <p style="margin:0 0 16px 0;">{{.Copy.Greeting}}</p>
@@ -417,6 +429,9 @@ func InvoiceBody(_ /*locale*/, memberName, clubName string, invoiceNumber int, d
 		PayMethods    string
 		Lines         []emailLineView
 		MoreLines     int
+		// KIDWarningTitle and KIDWarningText fill the kidWarning box.
+		KIDWarningTitle string
+		KIDWarningText  string
 	}{
 		Club:          clubName,
 		Member:        memberName,
@@ -429,6 +444,7 @@ func InvoiceBody(_ /*locale*/, memberName, clubName string, invoiceNumber int, d
 		PayMethods:    payMethods,
 	}
 	data.Lines, data.MoreLines = emailLines(lines)
+	data.KIDWarningTitle, data.KIDWarningText = finance.KIDFallbackTitle, finance.KIDFallbackText(invoiceNumber)
 	var buf bytes.Buffer
 	// A faktura that nets to zero (every line exempted) asks for nothing:
 	// no KID, account number or pay button that could prompt a payment.
@@ -464,10 +480,16 @@ func invoicePaymentFallback(reminder bool, memberName, clubName string, invoiceN
 	if reminder {
 		intro = "Påminnelse om ubetalt faktura"
 	}
+	kidWarning := ""
+	if kid != "" {
+		kidWarning = fmt.Sprintf("<p><strong>%s</strong> %s</p>",
+			html.EscapeString(finance.KIDFallbackTitle), html.EscapeString(finance.KIDFallbackText(invoiceNumber)))
+	}
 	return fmt.Sprintf(
-		`<p>Hei %s,</p><p>%s (#%d) fra %s.</p><p>Forfall: %s · Beløp: %s · KID: %s · Konto: %s</p>%s`,
+		`<p>Hei %s,</p><p>%s (#%d) fra %s.</p><p>Forfall: %s · Beløp: %s · KID: %s · Konto: %s</p>%s%s`,
 		html.EscapeString(memberName), intro, invoiceNumber, html.EscapeString(clubName), html.EscapeString(dueDate), html.EscapeString(amount),
-		html.EscapeString(kid), html.EscapeString(bankAccount), fallbackPayLine(payURL),
+		html.EscapeString(kid), html.EscapeString(bankAccount),
+		kidWarning, fallbackPayLine(payURL),
 	)
 }
 
@@ -505,6 +527,9 @@ func InvoiceReminderBody(_ /*locale*/, memberName, clubName string, invoiceNumbe
 		PayMethods    string
 		Lines         []emailLineView
 		MoreLines     int
+		// KIDWarningTitle and KIDWarningText fill the kidWarning box.
+		KIDWarningTitle string
+		KIDWarningText  string
 	}{
 		Club:          clubName,
 		Member:        memberName,
@@ -518,6 +543,7 @@ func InvoiceReminderBody(_ /*locale*/, memberName, clubName string, invoiceNumbe
 		PayMethods:    payMethods,
 	}
 	data.Lines, data.MoreLines = emailLines(lines)
+	data.KIDWarningTitle, data.KIDWarningText = finance.KIDFallbackTitle, finance.KIDFallbackText(invoiceNumber)
 	var buf bytes.Buffer
 	if err := reminderHTMLTpl.ExecuteTemplate(&buf, "base", data); err != nil {
 		return invoicePaymentFallback(true, memberName, clubName, invoiceNumber, data.DueDate, data.Amount, kid, bankAccount, payURL)
@@ -762,7 +788,7 @@ var reminderHTMLTpl = template.Must(template.Must(sharedEmail.Clone()).Parse(`{{
               {{end}}
 {{template "invoiceLines" .}}{{template "invoiceDetails" .}}
               <p style="margin:0 0 12px 0;font-size:13px;color:#334155;"><strong>Vi foretrekker bankoverføring med KID</strong> — det koster laget ingenting. Bruk KID-nummeret når du betaler i nettbanken.</p>
-{{template "payButton" .}}
+{{template "kidWarning" .}}{{template "payButton" .}}
               <p style="margin:0 0 8px 0;font-size:13px;color:#64748b;">Hvis betalingen allerede er sendt, kan du se bort fra denne påminnelsen.</p>
               <p style="margin:0;font-size:13px;color:#64748b;">Spørsmål kan sendes til kasserer ved å svare på denne e-posten.</p>{{end}}`))
 
@@ -779,5 +805,5 @@ var invoiceHTMLTpl = template.Must(template.Must(sharedEmail.Clone()).Parse(`{{d
               <p style="margin:0 0 20px 0;">Du har mottatt en ny faktura fra {{.Club}}. Den fullstendige fakturaen ligger som PDF-vedlegg til denne e-posten.</p>
 {{template "invoiceLines" .}}{{template "invoiceDetails" .}}
               <p style="margin:0 0 12px 0;font-size:13px;color:#334155;"><strong>Vi foretrekker bankoverføring med KID</strong> — det koster laget ingenting. Bruk KID-nummeret når du betaler i nettbanken, så registreres innbetalingen automatisk.</p>
-{{template "payButton" .}}
+{{template "kidWarning" .}}{{template "payButton" .}}
               <p style="margin:0;font-size:13px;color:#64748b;">Spørsmål om fakturaen kan sendes til kasserer ved å svare på denne e-posten.</p>{{end}}`))

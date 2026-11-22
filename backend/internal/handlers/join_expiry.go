@@ -308,8 +308,10 @@ func firstOf(ids []string) string {
 }
 
 // joinHasPartialMoney reports whether any money has reached the unpaid join:
-// an incoming bank row assigned to one of its fakturas or carrying one's KID
-// (a payment too small to settle it is never linked), or a card payment
+// an incoming bank row assigned to one of its fakturas, carrying one's KID, or
+// naming one's number in the message the way the bank cascade reads it
+// ("Faktura 302", which payers are told to write when their bank rejects the
+// KID, BRY-689) (a payment too small to settle it is never linked), or a card payment
 // authorized or captured on its pay orders. Such a join is the board's to
 // review, not to credit or end.
 func joinHasPartialMoney(ctx context.Context, tx pgx.Tx, clubID string, invoiceIDs, orderIDs []string) (bool, error) {
@@ -321,7 +323,11 @@ func joinHasPartialMoney(ctx context.Context, tx pgx.Tx, clubID string, invoiceI
 		           WHERE b.amount > 0
 		             AND (b.invoice_id = ANY($2::uuid[])
 		                  OR b.kid_number IN (SELECT i.kid_number FROM invoices i
-		                                       WHERE i.id = ANY($2::uuid[]) AND i.kid_number <> '')))
+		                                       WHERE i.id = ANY($2::uuid[]) AND i.kid_number <> '')
+		                  OR EXISTS (SELECT 1 FROM invoices i
+		                              WHERE i.id = ANY($2::uuid[])
+		                                AND b.description ~* ('\mfaktura(nummer|nr\.?|\snr\.?)?\s*[:#]?\s*'
+		                                                      || i.invoice_number || '\M'))))
 		     OR EXISTS (
 		          SELECT 1 FROM payment_attempts pa
 		           WHERE pa.club_id = $1 AND pa.status IN ('authorized', 'captured')

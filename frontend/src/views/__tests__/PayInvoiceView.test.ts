@@ -7,9 +7,10 @@ vi.mock('lucide-vue-next', () => ({
   Loader2: { template: '<span />' },
   CheckCircle: { template: '<span />' },
   CreditCard: { template: '<span />' },
+  AlertTriangle: { template: '<span />' },
 }))
 
-type State = { providers: string[]; online_blocked?: boolean; bank_account?: string }
+type State = { providers: string[]; online_blocked?: boolean; bank_account?: string; total?: number }
 
 function checkoutBody(s: State) {
   return {
@@ -17,7 +18,7 @@ function checkoutBody(s: State) {
     currency: 'NOK',
     invoice: { number: 42, amount: 450, lines: [{ name: 'Test fee', quantity: 1, unit_amount: 450, total: 450 }] },
     lines: [],
-    total: 450,
+    total: s.total ?? 450,
     catalog: [],
     already_paid: false,
     paid_amount: 0,
@@ -90,6 +91,18 @@ describe('PayInvoiceView', () => {
     expect(box.text()).toContain('00000420042')
     expect(box.text()).toContain('pay.bankOnlyBody')
     expect(box.text()).not.toContain('pay.bankOnlyBodyNoProvider')
+  })
+
+  it('warns that a bank may reject the KID, naming the faktura, only while something is owed (BRY-689)', async () => {
+    stubFetch({ providers: [], online_blocked: true, bank_account: '1234.56.78903' })
+    const w = await mountPage()
+    const warning = w.get('[data-testid="kid-warning"]').text()
+    expect(warning).toContain('pay.kidWarningText')
+    expect(warning).not.toContain('pay.kidWarningTextGeneric')
+
+    stubFetch({ providers: [], bank_account: '1234.56.78903', total: 0 })
+    const paid = await mountPage()
+    expect(paid.find('[data-testid="kid-warning"]').exists()).toBe(false)
   })
 
   it('shows the bank box with a neutral text when no provider is configured', async () => {

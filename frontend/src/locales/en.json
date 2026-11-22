@@ -3411,7 +3411,10 @@
       "welcomePortal": "Go to the member portal"
     },
     "belowMinimum": "This amount is too small to pay this way.",
-    "unsupportedCurrency": "Online payment is only available in Norwegian kroner. Pay by bank transfer or contact the treasurer."
+    "unsupportedCurrency": "Online payment is only available in Norwegian kroner. Pay by bank transfer or contact the treasurer.",
+    "kidWarningTitle": "Getting an error on the KID?",
+    "kidWarningText": "Some banks reject our KID number. Pay the full amount without a KID and write “Faktura {number}” in the message field. The payment is then registered automatically.",
+    "kidWarningTextGeneric": "Some banks reject our KID number. Pay the full amount without a KID and write “Faktura” and the invoice number (for example “Faktura 123”) in the message field. The payment is then registered automatically."
   },
   "harborTargets": {
     "title": "QR payment posters",
