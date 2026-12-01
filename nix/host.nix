@@ -544,14 +544,29 @@ in
       report.dsn.sign = "['mail']";
       sieve.trusted.sign = "['mail']";
 
-      # Parse DMARC/TLS aggregate reports sent to postmaster@ so each one
-      # logs a "DMARC report received …" journal event with its DKIM/SPF
-      # counts; the collector counts those (stalwart.journal.*). Without
-      # this key, reports are only forwarded unparsed. Forwarding stays on
-      # so the reports still reach the mailbox.
+      # Parse the DMARC aggregate reports sent to dmarc-reports@ (the rua
+      # in terraform/hetzner/dns.nix) so each one logs a "DMARC report
+      # received …" journal event with its DKIM/SPF counts; the collector
+      # counts those (stalwart.journal.*).
+      #
+      # Do not forward them (ADR MAIL-4, BRY-690). The address is an alias
+      # of the postmaster list, which forwards to an external mailbox
+      # without SRS, and Gmail rate-limits our IP for forwarded Google
+      # reports (421 4.7.28). The reports stay under Reports in the web
+      # admin for 30 days (report.analysis.store).
+      #
+      # Stalwart 0.15.5 matches these addresses on the envelope recipient
+      # only, and with forward = false it accepts a matching message and
+      # delivers it to no recipient, report or not
+      # (crates/smtp/src/reporting/mod.rs is_report,
+      # crates/smtp/src/inbound/data.rs). Never put postmaster@ or another
+      # address that people or bounces use here.
       report.analysis = {
-        addresses = [ "postmaster@*" ];
-        forward = true;
+        # An exact address, not "dmarc-reports@*": a pattern would also
+        # match mail that a member sends to that local part at another
+        # domain, and Stalwart would drop it.
+        addresses = [ "dmarc-reports@${clubConfig.domain}" ];
+        forward = false;
       };
       # Metrics: Stalwart's OTLP push (metrics.open-telemetry) is not
       # enabled; nothing consumes it yet. Never enable metrics.prometheus:
@@ -1558,6 +1573,11 @@ SQL
       # Label, marker and members are always synced so admin_email changes
       # propagate on redeploy.
       POSTMASTER_ADDR="postmaster@${clubConfig.domain}"
+      # The DMARC report address (rua, terraform/hetzner/dns.nix). It is an
+      # alias of the postmaster list so that RCPT accepts it; Stalwart
+      # analyses the reports and does not deliver them (report.analysis,
+      # ADR MAIL-4).
+      REPORT_ADDR="dmarc-reports@${clubConfig.domain}"
       ADMIN_EMAIL="${clubConfig.adminEmail}"
       # No -f and `|| true`: a missing principal answers 404 (or nothing
       # usable), which must read as "does not exist", not abort the unit.
@@ -1731,9 +1751,10 @@ SQL
       if [ "$EXISTS" = "no" ]; then
         BODY=$(jq -nc \
           --arg email "$POSTMASTER_ADDR" \
+          --arg rep "$REPORT_ADDR" \
           --arg m "$ADMIN_EMAIL" \
           --arg urn "$MANAGED_URN" \
-          '{type:"list", name:"postmaster", emails:[$email], externalMembers:[$m], description:"System postmaster", urls:[$urn], quota:0}')
+          '{type:"list", name:"postmaster", emails:[$email,$rep], externalMembers:[$m], description:"System postmaster", urls:[$urn], quota:0}')
         if curl -fsS --max-time 30 -u "admin:$ADMIN" -X POST "$API" \
                 -H 'Content-Type: application/json' -d "$BODY" >/dev/null; then
           echo "created postmaster list"
@@ -1741,10 +1762,10 @@ SQL
           # one whose create failed). Steady state never reaches here.
           RESTART_STALWART=yes
         elif [ "$CONVERTED" = yes ]; then
-          echo "ERROR: postmaster was deleted but the list could not be created; the old mail is in /var/lib/stalwart-exports" >&2
+          echo "ERROR: postmaster was deleted but the list could not be created (another principal may already own $POSTMASTER_ADDR or $REPORT_ADDR); the old mail is in /var/lib/stalwart-exports" >&2
           exit 1
         else
-          echo "WARN: failed to create postmaster" >&2
+          echo "WARN: failed to create postmaster (another principal may already own $POSTMASTER_ADDR or $REPORT_ADDR)" >&2
         fi
       fi
       if [ "$PM_SKIP" != yes ]; then
@@ -1756,6 +1777,15 @@ SQL
         curl -fsS --max-time 30 -u "admin:$ADMIN" -X PATCH "$API/postmaster" \
              -H 'Content-Type: application/json' -d "$BODY" >/dev/null \
           || echo "WARN: failed to refresh postmaster description/urls" >&2
+        # postmaster@ first: it stays the list's primary address. "set"
+        # replaces the list, so an alias added by hand in the web admin is
+        # removed, as for externalMembers below.
+        BODY=$(jq -nc --arg email "$POSTMASTER_ADDR" --arg rep "$REPORT_ADDR" \
+          '[{action:"set",field:"emails",value:[$email,$rep]}]')
+        curl -fsS --max-time 30 -u "admin:$ADMIN" -X PATCH "$API/postmaster" \
+             -H 'Content-Type: application/json' -d "$BODY" >/dev/null \
+          && echo "synced postmaster addresses: $POSTMASTER_ADDR, $REPORT_ADDR" \
+          || echo "WARN: failed to sync postmaster addresses; DMARC reports to $REPORT_ADDR are refused" >&2
         # `externalMembers`, not `members`: Stalwart resolves `members` by
         # principal name, so an outside address there is not found and a
         # list with no members accepts and discards every message.
@@ -1764,12 +1794,15 @@ SQL
              -H 'Content-Type: application/json' -d "$BODY" >/dev/null \
           && echo "synced postmaster → $ADMIN_EMAIL" \
           || echo "WARN: failed to sync postmaster members" >&2
-        # Verify the end state so one journal line answers "does it forward".
+        # Verify the end state so one journal line answers "does it forward"
+        # and "does the report address exist".
         if curl -fsS --max-time 30 -u "admin:$ADMIN" "$API/postmaster" \
-             | jq -e --arg m "$ADMIN_EMAIL" \
-                 '.data.type == "list" and ((.data.externalMembers // []) | index($m) != null)' \
+             | jq -e --arg m "$ADMIN_EMAIL" --arg p "$POSTMASTER_ADDR" --arg r "$REPORT_ADDR" \
+                 '.data.type == "list"
+                  and ((.data.externalMembers // []) | index($m) != null)
+                  and ((.data.emails // []) | (.[0] == $p) and (index($r) != null))' \
              >/dev/null; then
-          echo "postmaster ok: list → $ADMIN_EMAIL"
+          echo "postmaster ok: list → $ADMIN_EMAIL, addresses $POSTMASTER_ADDR, $REPORT_ADDR"
         else
           echo "WARN: postmaster not a list after sync" >&2
         fi

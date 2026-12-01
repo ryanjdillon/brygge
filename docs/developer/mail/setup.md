@@ -38,7 +38,7 @@ Role mailbox data lives on the server in RocksDB, outlasting any individual boar
     webmail    A   <server IP>
     @          TXT v=spf1 mx -all
     mail._domainkey TXT "v=DKIM1; k=rsa; p=<part 1>" "<part 2>"   (2048-bit, two strings)
-    _dmarc     TXT v=DMARC1; p=quarantine; rua=mailto:<admin>; fo=1
+    _dmarc     TXT v=DMARC1; p=quarantine; rua=mailto:dmarc-reports@<domain>; fo=1
     autoconfig CNAME mail.<domain>
     _imaps._tcp      SRV 0 0 993 mail.<domain>.
     _submission._tcp SRV 0 0 587 mail.<domain>.
@@ -274,7 +274,7 @@ curl -fsS -u "admin:$PW" "$U/api/principal/postmaster" | jq '.data.type, .data.e
 
 #### postmaster@ must be a list (BRY-409)
 
-Stalwart expands `externalMembers` only for `type: "list"`. If `postmaster` ever existed as an individual mailbox, PATCHing `externalMembers` is accepted and ignored: DMARC aggregate reports and app bounces land in an unread mailbox and nothing is delivered to `admin_email`. `stalwart-mailbox-config` therefore converts it: a principal's type cannot change, so it exports the mailbox, deletes the principal and recreates it as a list. The journal shows `converting postmaster from individual to list`, then `postmaster ok: list → <admin_email>`. A `WARN: postmaster not a list after sync` means it is still not forwarding.
+Stalwart expands `externalMembers` only for `type: "list"`. If `postmaster` ever existed as an individual mailbox, PATCHing `externalMembers` is accepted and ignored: app bounces land in an unread mailbox and nothing is delivered to `admin_email`. `stalwart-mailbox-config` therefore converts it: a principal's type cannot change, so it exports the mailbox, deletes the principal and recreates it as a list. The journal shows `converting postmaster from individual to list`, then `postmaster ok: list → <admin_email>, addresses postmaster@<domain>, dmarc-reports@<domain>`. A `WARN: postmaster not a list after sync` means it is still not forwarding.
 
 **Stalwart is restarted after the conversion.** Stalwart 0.15 caches recipient lookups (directory cache, on by default, positive TTL 24 h). `postmaster@` stays cached as a mailbox after the type change, so SMTP skips list expansion and local delivery rejects with `550 5.5.0 This account is not authorized to receive email.` even though type and `externalMembers` are right. Only a restart clears the cache, so when the unit creates the list it ends by running `systemctl try-restart --no-block stalwart.service` and logs `restarted stalwart to clear its 24h recipient cache (postmaster was cached as a mailbox)`. The restart runs at the end of the unit (board mailbox calls need the API), is non-blocking, and happens only on the run that creates the list; the next run finds a list and does not restart. If you see the 550 anyway, run `systemctl restart stalwart`. Lists do not need the `email-receive` permission or any role, and `roles: ["user"]` is rejected for a list (`Principal "user" cannot be added as a member.`); do not add either.
 
@@ -520,11 +520,11 @@ Use [mail-tester.com](https://mail-tester.com) to get a spam score — aim for 9
 
 ### DMARC policy
 
-Every club publishes one `_dmarc` record, built by `terraform/hetzner/dns.nix` from the `dmarc_policy` tfvars value: `v=DMARC1; p=<policy>; rua=mailto:postmaster@<domain>; fo=1`. The default and the recommended value is `quarantine`; the reasoning and the rule for when to tighten to `reject` are in [adr/mail.md](../../adr/mail.md) (MAIL-1).
+Every club publishes one `_dmarc` record, built by `terraform/hetzner/dns.nix` from the `dmarc_policy` tfvars value: `v=DMARC1; p=<policy>; rua=mailto:dmarc-reports@<domain>; fo=1`. The default and the recommended value is `quarantine`; the reasoning and the rule for when to tighten to `reject` are in [adr/mail.md](../../adr/mail.md) (MAIL-1).
 
 - **One record only.** A domain can't carry two `_dmarc` records. When a service asks for "your DMARC policy" (Stripe's custom email domain dialog does), the existing record is the answer; don't add one.
 - **Changing the policy:** set `dmarc_policy` in `terraform.tfvars.json` to `none`, `quarantine` or `reject`, run `nix run .#tf-apply`, and check `dig TXT _dmarc.<domain> +short`.
-- **Aggregate reports** go to `postmaster@<domain>`, which Stalwart parses (the `DmarcDkimFailing` alert reads them). A report covers a past day, so after a fix the alert can stay up until the next clean report: compare the report's date range with the fix. See the [alert runbook](../otel/alerts-runbook.md#dmarcdkimfailing).
+- **Aggregate reports** go to `dmarc-reports@<domain>`, an alias of the postmaster list. Stalwart parses them (the `DmarcDkimFailing` alert reads them) and does not deliver them: read them under Reports in the web admin, kept for 30 days ([ADR MAIL-4](../../adr/mail.md#mail-4-dmarc-reports-go-to-their-own-address-and-are-not-forwarded)). When you set up a new club, deploy the host before `tf-apply`, so the address exists before the record names it. A report covers a past day, so after a fix the alert can stay up until the next clean report: compare the report's date range with the fix. See the [alert runbook](../otel/alerts-runbook.md#dmarcdkimfailing).
 
 ### Stripe custom email domain
 

@@ -296,12 +296,13 @@ The host collector turns some Stalwart journal records into metrics ([local-coll
 | `DeliveryEvent::DsnPermFail` | `DSN permanent failure notification` | — |
 | `DeliveryEvent::DoubleBounce` | `Discarding message after double bounce` | — |
 
-`DmarcReportWithWarnings` fires for any reject, quarantine, DKIM fail or SPF fail in a report, hence the `DKIMFAIL > 0` check. DMARC events exist only for reports Stalwart analyses: `report.analysis.addresses` must match the address reports arrive at (`postmaster@*` in `nix/host.nix`). Unset, reports are forwarded unparsed and no event is logged. It is set in the TOML rather than the web admin because local TOML keys shadow the same keys in the settings store on every boot and reload (the store's entries are merged in only where no local key exists), so the value can't drift — the same reason as the `auth.dkim.sign` comment in `nix/host.nix`.
+`DmarcReportWithWarnings` fires for any reject, quarantine, DKIM fail or SPF fail in a report, hence the `DKIMFAIL > 0` check. DMARC events exist only for reports Stalwart analyses: `report.analysis.addresses` must match the address reports arrive at (`dmarc-reports@<domain>` in `nix/host.nix`, the rua in `terraform/hetzner/dns.nix`). Unset, reports are forwarded unparsed and no event is logged. It is set in the TOML rather than the web admin because local TOML keys shadow the same keys in the settings store on every boot and reload (the store's entries are merged in only where no local key exists), so the value can't drift — the same reason as the `auth.dkim.sign` comment in `nix/host.nix`.
 
 Side effects of enabling analysis:
 
 - Parsed reports are kept for 30 days (`report.analysis.store`, default `30d`) and are visible under Reports in the web admin.
-- Stalwart no longer sends DMARC failure reports about incoming reports: a message recognised as a report is exempt, so postmaster@ stops getting failure reports triggered by other domains' aggregate reports.
+- 0.15.5 matches `report.analysis.addresses` on the envelope recipient only (`is_report` in `crates/smtp/src/reporting/mod.rs`); it does not look at the content. With `report.analysis.forward = false`, `crates/smtp/src/inbound/data.rs` answers `250` to a matching message and delivers it to no recipient, also to the other recipients of the same message and also when it holds no report. So the list may name only a report-only address, never `postmaster@`, and it names the exact address: a pattern such as `dmarc-reports@*` also matches mail to that local part at other domains. `nix/host.nix` sets `forward = false` for `dmarc-reports@<domain>` ([ADR MAIL-4](../../adr/mail.md#mail-4-dmarc-reports-go-to-their-own-address-and-are-not-forwarded)). Newer Stalwart docs describe other behaviour; check this on every upgrade.
+- Stalwart no longer sends DMARC failure reports about incoming reports: a message to `dmarc-reports@` is exempt, so no failure reports are sent about other domains' aggregate reports.
 
 ---
 

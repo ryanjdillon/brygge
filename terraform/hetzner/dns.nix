@@ -137,10 +137,11 @@
       ttl     = 300;
       # rua must be on the sending domain so receivers don't have to
       # publish a cross-domain authorization (`_report._dmarc` TXT) on
-      # their side. `postmaster@<domain>` is the RFC 5321 well-known
-      # mailbox; provision it as a forwarder in Stalwart so reports
-      # reach the operator without surfacing the human address in DNS.
-      records = [{ value = "\"v=DMARC1; p=\${var.dmarc_policy}; rua=mailto:postmaster@\${var.domain}; fo=1\""; }];
+      # their side. `dmarc-reports@<domain>` is an alias of the postmaster
+      # list; Stalwart parses the reports and does not deliver them (ADR
+      # MAIL-4). Deploy the host before you apply a change here, or
+      # receivers get 550 for an address that does not exist yet.
+      records = [{ value = "\"v=DMARC1; p=\${var.dmarc_policy}; rua=mailto:dmarc-reports@\${var.domain}; fo=1\""; }];
     };
 
     # BIMI — points receiving MTAs at the SVG to display next to

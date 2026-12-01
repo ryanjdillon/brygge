@@ -117,7 +117,7 @@ The rule depends on Stalwart's retry schedule: a message is only rejected when S
 
 ## DmarcDkimFailing
 
-**Meaning.** A DMARC aggregate report received in the last 6 hours (Stalwart parses reports sent to `postmaster@`) shows DKIM failures for mail claiming to be from the club domain. Either our own mail is failing DKIM (signing broken, key mismatch with DNS, a forwarder breaking signatures), or someone else is sending as the domain.
+**Meaning.** A DMARC aggregate report received in the last 6 hours (Stalwart parses reports sent to `dmarc-reports@`) shows DKIM failures for mail claiming to be from the club domain. Either our own mail is failing DKIM (signing broken, key mismatch with DNS, a forwarder breaking signatures), or someone else is sending as the domain.
 
 **First checks.**
 
@@ -125,7 +125,7 @@ The rule depends on Stalwart's retry schedule: a message is only rejected when S
 2. Look at the source IPs with failures. Our host's IP → our signing is broken: go through [DkimSignerMissing](#dkimsignermissing), and check the published key: `dig +short TXT mail._domainkey.<domain>` against `stalwart-cli --url http://127.0.0.1:8088 --credentials "admin:$(cat /etc/stalwart/admin-password)" dkim get-public-key mail 2>&1` (it prints to stderr; [../mail/setup.md § 4](../mail/setup.md#4-provision-dkim)). Unknown IPs → spoofing or a forwarder; DMARC policy already handles that and no fix is needed on the host.
 3. Send a test message to a Gmail or Outlook mailbox and check "Show original" for `dkim=pass header.d=<domain> header.s=mail`.
 
-**Fixes.** Fix signing or the DNS record. Reports cover a past day, so the alert keeps firing for 6 hours after the last bad report even when the fix is already in; check the next day's reports. If postmaster@ mail stops arriving at all, no reports are parsed and this alert can't fire: postmaster is a list with external members ([../mail/setup.md](../mail/setup.md)).
+**Fixes.** Fix signing or the DNS record. Reports cover a past day, so the alert keeps firing for 6 hours after the last bad report even when the fix is already in; check the next day's reports. If no "DMARC report received" events appear in the journal and Reports in the web admin stays empty, no reports are parsed and this alert can't fire: check that `dig TXT _dmarc.<domain>` names `dmarc-reports@` and that the postmaster list has that address (`journalctl -u stalwart-mailbox-config | grep "postmaster ok"` names both addresses).
 
 ## EmailSendErrors
 

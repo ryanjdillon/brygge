@@ -83,7 +83,7 @@ Stalwart's `journal` tracer writes each event as a journal record: `MESSAGE` is 
 
 All carry `job="<club domain>/stalwart"`. A series exists only after its first event; a quiet host sends nothing for these metrics.
 
-The DMARC count needs Stalwart to parse incoming aggregate reports: `report.analysis.addresses = [ "postmaster@*" ]` in `services.stalwart.settings` (forwarding stays on). The `MESSAGE` strings are Stalwart 0.15.5's — a contract re-checked on every Stalwart upgrade, see [stalwart-internals.md § Journal events the collector counts](../mail/stalwart-internals.md#journal-events-the-collector-counts).
+The DMARC count needs Stalwart to parse incoming aggregate reports: `report.analysis.addresses = [ "dmarc-reports@<domain>" ]` in `services.stalwart.settings`, with forwarding off ([ADR MAIL-4](../../adr/mail.md#mail-4-dmarc-reports-go-to-their-own-address-and-are-not-forwarded)). The `MESSAGE` strings are Stalwart 0.15.5's — a contract re-checked on every Stalwart upgrade, see [stalwart-internals.md § Journal events the collector counts](../mail/stalwart-internals.md#journal-events-the-collector-counts).
 
 ## Host metrics upstream
 
