@@ -4,7 +4,7 @@ See [README.md](README.md) for the format. How the mail stack is set up and oper
 
 ### MAIL-1: DMARC policy is `quarantine`, with aggregate reports to `postmaster@`
 
-- **Status:** accepted · 2026-10-30 · BRY-500, BRY-502
+- **Status:** accepted · 2026-10-30 · BRY-500, BRY-502 · the report address is superseded by MAIL-4
 - **Decision:** each club publishes one `_dmarc` TXT record with `p=quarantine`, `rua=mailto:postmaster@<domain>` and `fo=1`. The policy is the `dmarc_policy` tfvars value (default `quarantine`) and is published by `terraform/hetzner/dns.nix`.
 - **Why:** `quarantine` stops spoofed mail from reaching inboxes while a legitimate message that fails authentication is still delivered to spam rather than lost. The club's own mail was briefly unsigned in October 2026 (BRY-399, BRY-400), which a `reject` policy would have turned into lost invoices and login links. `none` protects nothing.
 - **Consequences:**
@@ -40,3 +40,15 @@ See [README.md](README.md) for the format. How the mail stack is set up and oper
   - SES's account-level suppression list is authoritative: a suppressed address gets no mail until it is removed, which the board does from the app (BRY-590).
   - Stalwart relaying through SES (BRY-591) and retiring Stalwart (BRY-592) are separate decisions.
   - Setup and operation: [developer/mail/ses.md](../developer/mail/ses.md).
+
+### MAIL-4: DMARC reports go to their own address and are not forwarded
+
+- **Status:** accepted · 2026-12-01 · BRY-690
+- **Decision:** the `_dmarc` record sends aggregate reports to `dmarc-reports@<domain>` instead of `postmaster@<domain>`. The address is an alias of the postmaster list. Stalwart parses the reports sent to it and does not deliver them (`report.analysis.addresses = [ "dmarc-reports@<domain>" ]`, `forward = false`). The rest of MAIL-1 stays.
+- **Why:** the postmaster list forwards to an external mailbox, and Stalwart 0.15 forwards without SRS. A forwarded Google report keeps the envelope sender `noreply-dmarc-support@google.com` but comes from the club's IP. Gmail answered with `421 4.7.28` ("unusual rate of unsolicited mail"), the queue held the reports for days, and expired reports bounced. `forward = false` on `postmaster@` itself was turned down: 0.15.5 matches on the envelope recipient only, so it would also drop bounces and human mail to `postmaster@` ([stalwart-internals.md](../developer/mail/stalwart-internals.md)). A local mailbox for `postmaster@` was turned down: bounces and human mail would then no longer reach the operator.
+- **Consequences:**
+  - Read the reports under Reports in the Stalwart web admin. They are kept for 30 days (`report.analysis.store`). Do MAIL-1's check before you tighten to `reject` inside that window, or raise the retention.
+  - `DmarcDkimFailing` and the `stalwart.journal.*` counts do not change: they come from the analysis, not from delivery.
+  - Deploy the host before `tf-apply` changes the record, so the address exists when receivers start to use it.
+  - Other google.com mail forwarded to Gmail by a list (for example a board-role list with a Gmail member) has the same risk until forwarding uses SRS.
+  - No TLS-RPT record is published, so no TLS reports arrive.
