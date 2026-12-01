@@ -521,11 +521,11 @@ zcat backup-YYYYMMDD.sql.gz | ssh root@<new-ip> 'sudo -u postgres psql'
 
 ## docker-compose deploys
 
-An alternative to the NixOS path above, for a host that runs Docker. `deploy/.env` (copied from `.env.example`) carries every value, because there is no nix to inject them (see "Env var layering" in AGENTS.md).
+An alternative to the NixOS path above, for a host that runs Docker. `deploy/.env` (copied from `.env.example`) carries every value, because there is no nix to inject them (see [Env var layering](../../AGENTS.md#env-var-layering)).
 
 ### Services
 
-Production stack via `deploy/docker-compose.yml` on Hetzner CAX11 (ARM64):
+The stack in `deploy/docker-compose.yml`:
 
 | Service | Image | Purpose |
 |---------|-------|---------|
@@ -544,10 +544,7 @@ Multi-stage Dockerfile: build frontend → embed in Go binary → distroless run
 ### Operations
 
 ```bash
-# Deploy (pull, build, migrate, restart)
-just deploy
-
-# Manual equivalent on server
+# Deploy on the server (pull, build, migrate, restart). `just deploy` is the NixOS path, not this one.
 ssh brygge 'cd /opt/brygge && git pull --ff-only origin main && docker compose -f deploy/docker-compose.yml build api && docker compose -f deploy/docker-compose.yml run --rm migrate && docker compose -f deploy/docker-compose.yml up -d api'
 
 # Seed demo data in production

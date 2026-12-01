@@ -134,7 +134,7 @@ All `just` commands run from the repo root (`/home/ryan/code/personal/brygge`). 
 | `just build` | Build production binary with embedded SPA |
 | `just openapi-spec` | Generate OpenAPI 3.1 spec (JSON to stdout) |
 | `just api-types` | Generate TypeScript types from OpenAPI spec |
-| `just deploy` | SSH deploy: pull, build, migrate, restart |
+| `just deploy <host>` | `just migrate-check`, then the NixOS deploy (`nix run .#deploy`) |
 | `just security` | Run all security scans (gosec, govulncheck, npm audit) |
 
 For single-test examples and full dev workflow, see [CONTRIBUTING.md](CONTRIBUTING.md).
