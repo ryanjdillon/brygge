@@ -27,7 +27,6 @@ const emit = defineEmits<{
 
 const open = ref(false)
 const root = ref<HTMLDivElement | null>(null)
-const listbox = ref<HTMLDivElement | null>(null)
 const activeIndex = ref(-1)
 
 const selected = computed(() => props.options.find((o) => o.value === props.modelValue) ?? null)
@@ -120,7 +119,6 @@ const triggerWidthClass = computed(() => (props.width === 'content' ? 'w-auto' :
 
     <div
       v-if="open"
-      ref="listbox"
       class="absolute z-20 mt-1 max-h-72 min-w-full overflow-y-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg"
       role="listbox"
     >

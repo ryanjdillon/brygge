@@ -234,6 +234,8 @@ Each runtime variable Brygge reads lives in **exactly one** of three layers. Kee
 
 Real issues that have been encountered in passing but are deliberately out of scope for whatever feature work is in flight. Don't re-discover them; fix them when they become the work, then remove the entry.
 
+- `frontend/package.json` overrides `glob` (^14) and `editorconfig` (^4) under `js-beautify` (from `@vue/test-utils`) for npm advisories. Only js-beautify's CLI loads them. Remove the override when `@vue/test-utils` depends on a js-beautify with patched dependencies.
+
 
 ## Testing Tips
 
