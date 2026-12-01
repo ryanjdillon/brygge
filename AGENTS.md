@@ -189,23 +189,13 @@ Spec generation (`backend/cmd/openapi/main.go`) → `just api-types` → `fronte
 
 GitHub Actions on push/PR to main: lint (nix + golangci-lint + eslint), test-go (with coverage profiling), test-vue, api-types (spec freshness), build, nix flake check. Security scans: `govulncheck` and `npm audit` block merges; `gosec` and `trivy` run as `continue-on-error`. Renovate updates Go modules, npm deps, GitHub Actions, and Docker images (the shared preset in `ryanjdillon/workflows`); `update-flake-lock.yml` updates `flake.lock` weekly.
 
-## Docker / Deployment
+## Deployment
 
-Production stack via `deploy/docker-compose.yml` on Hetzner CAX11 (ARM64):
+Production deploys go through the flake (NixOS on a Hetzner VM): `just deploy <host>`, see [docs/developer/deploy.md](docs/developer/deploy.md). The docker-compose path (`deploy/docker-compose.yml`), its services and its operations commands are in [deploy.md § docker-compose deploys](docs/developer/deploy.md#docker-compose-deploys).
 
-| Service | Image | Purpose |
-|---------|-------|---------|
-| api | built from source | Go API + embedded SPA (`/brygge` + `/brygge-seed`) |
-| db | postgres:16-alpine | Primary database |
-| redis | redis:7-alpine | Cache, sessions, rate limiting |
-| traefik | traefik:v2.11 | Reverse proxy, auto TLS (Let's Encrypt) |
-| vipps-mock | custom build | Vipps OAuth/payment simulator (demo) |
-| migrate | migrate/migrate:v4.18.2 | One-shot migration runner |
-| dendrite | matrixdotorg/dendrite-monolith | Matrix homeserver (forum) |
-| element | vectorim/element-web | Matrix web client |
-| uptime-kuma | louislam/uptime-kuma:1 | Status page |
+Direct psql on a NixOS host needs peer auth as the `brygge` OS user (root gets "Peer authentication failed"): `sudo -u brygge psql "postgres:///brygge?host=/run/postgresql&sslmode=disable" -c "<SQL>"`.
 
-Multi-stage Dockerfile: build frontend → embed in Go binary → distroless runtime. The Go binary serves the SPA with an `index.html` fallback for unmatched routes. CSP headers allow MapLibre, Kartverket, OSM, and Yr.no. See [docs/developer/deploy.md](docs/developer/deploy.md) for full guide.
+Vipps mock test users: `admin@test.com` (admin), `slip@test.com` (slip-member), `wl@test.com` (waitlist-member), `member@test.com` (member).
 
 ## Secrets in `terraform/terraform.tfvars.json`
 
@@ -239,32 +229,6 @@ Each runtime variable Brygge reads lives in **exactly one** of three layers. Kee
 - The systemd unit must NOT carry secrets — anything in `services.X.environment` ends up in `/nix/store`, which is world-readable.
 
 **docker-compose deploys** are a separate path. `deploy/.env` (copied from `.env.example`) carries all three layers' worth of values for that path — there's no nix to inject. The `[nix-injected]` tags in `.env.example` mark which lines exist only for compose deploys.
-
-## Deployment Operations
-
-```bash
-# Deploy (pull, build, migrate, restart)
-just deploy
-
-# Manual equivalent on server
-ssh brygge 'cd /opt/brygge && git pull --ff-only origin main && docker compose -f deploy/docker-compose.yml build api && docker compose -f deploy/docker-compose.yml run --rm migrate && docker compose -f deploy/docker-compose.yml up -d api'
-
-# Seed demo data in production
-docker compose -f deploy/docker-compose.yml run --rm --entrypoint /brygge-seed api
-
-# Force-fix dirty migration state (e.g. stuck at version 1 dirty)
-docker compose -f deploy/docker-compose.yml run --rm migrate -path=/migrations -database "$DATABASE_URL" force 1
-
-# Direct psql on a NixOS production host (peer auth — must run as the brygge OS service user)
-# DATABASE_URL uses a Unix socket; connecting as root → "Peer authentication failed for user root"
-# 'brygge' is both the database name and the OS service user on any NixOS deployment
-sudo -u brygge psql "postgres:///brygge?host=/run/postgresql&sslmode=disable" -c "<SQL>"
-
-# Nuke DB and re-seed (destructive)
-docker compose -f deploy/docker-compose.yml down -v && docker compose -f deploy/docker-compose.yml up -d db redis && docker compose -f deploy/docker-compose.yml run --rm migrate && docker compose -f deploy/docker-compose.yml run --rm --entrypoint /brygge-seed api
-```
-
-Vipps mock test users: `admin@test.com` (admin), `slip@test.com` (slip-member), `wl@test.com` (waitlist-member), `member@test.com` (member).
 
 ## Known issues (non-blocking)
 

@@ -519,6 +519,49 @@ zcat backup-YYYYMMDD.sql.gz | ssh root@<new-ip> 'sudo -u postgres psql'
 
 ---
 
+## docker-compose deploys
+
+An alternative to the NixOS path above, for a host that runs Docker. `deploy/.env` (copied from `.env.example`) carries every value, because there is no nix to inject them (see "Env var layering" in AGENTS.md).
+
+### Services
+
+Production stack via `deploy/docker-compose.yml` on Hetzner CAX11 (ARM64):
+
+| Service | Image | Purpose |
+|---------|-------|---------|
+| api | built from source | Go API + embedded SPA (`/brygge` + `/brygge-seed`) |
+| db | postgres:16-alpine | Primary database |
+| redis | redis:7-alpine | Cache, sessions, rate limiting |
+| traefik | traefik:v2.11 | Reverse proxy, auto TLS (Let's Encrypt) |
+| vipps-mock | custom build | Vipps OAuth/payment simulator (demo) |
+| migrate | migrate/migrate:v4.18.2 | One-shot migration runner |
+| dendrite | matrixdotorg/dendrite-monolith | Matrix homeserver (forum) |
+| element | vectorim/element-web | Matrix web client |
+| uptime-kuma | louislam/uptime-kuma:1 | Status page |
+
+Multi-stage Dockerfile: build frontend → embed in Go binary → distroless runtime. The Go binary serves the SPA with an `index.html` fallback for unmatched routes. CSP headers allow MapLibre, Kartverket, OSM, and Yr.no.
+
+### Operations
+
+```bash
+# Deploy (pull, build, migrate, restart)
+just deploy
+
+# Manual equivalent on server
+ssh brygge 'cd /opt/brygge && git pull --ff-only origin main && docker compose -f deploy/docker-compose.yml build api && docker compose -f deploy/docker-compose.yml run --rm migrate && docker compose -f deploy/docker-compose.yml up -d api'
+
+# Seed demo data in production
+docker compose -f deploy/docker-compose.yml run --rm --entrypoint /brygge-seed api
+
+# Force-fix dirty migration state (e.g. stuck at version 1 dirty)
+docker compose -f deploy/docker-compose.yml run --rm migrate -path=/migrations -database "$DATABASE_URL" force 1
+
+# Nuke DB and re-seed (destructive)
+docker compose -f deploy/docker-compose.yml down -v && docker compose -f deploy/docker-compose.yml up -d db redis && docker compose -f deploy/docker-compose.yml run --rm migrate && docker compose -f deploy/docker-compose.yml run --rm --entrypoint /brygge-seed api
+```
+
+---
+
 ## Cost
 
 | Resource                           | Monthly (EUR) |
