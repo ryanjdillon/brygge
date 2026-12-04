@@ -402,7 +402,10 @@
             # /nix/store). Without them in /etc/brygge/env, document uploads
             # and the nightly backup fail. Check the names only; never print
             # the values.
-            missing_s3=$(remote 'for k in S3_ACCESS_KEY S3_SECRET_KEY BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY; do grep -qE "^$k=.+" /etc/brygge/env || echo "$k"; done') || {
+            # The last assignment wins in a systemd EnvironmentFile, so read
+            # the last one, and count a value of only quotes or spaces as
+            # missing. An unreadable file exits 3, which aborts below.
+            missing_s3=$(remote 'test -r /etc/brygge/env || exit 3; for k in S3_ACCESS_KEY S3_SECRET_KEY BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY; do v=$(grep -E "^[[:space:]]*$k=" /etc/brygge/env | tail -n 1 | cut -d= -f2- | tr -d "[:space:]\"\047"); [ -n "$v" ] || echo "$k"; done') || {
               echo "deploy: ABORT — could not read /etc/brygge/env on $HOSTNAME." >&2
               exit 1
             }

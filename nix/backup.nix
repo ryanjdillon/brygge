@@ -310,6 +310,14 @@ in
 
   config = lib.mkIf cfg.enable {
 
+    # A key set here lands in the world-readable /nix/store (BRY-699).
+    assertions = [
+      {
+        assertion = cfg.s3AccessKey == "" && cfg.s3SecretKey == "";
+        message = "services.brygge.backup.s3AccessKey/s3SecretKey put the S3 keys in /nix/store. Set BACKUP_S3_ACCESS_KEY and BACKUP_S3_SECRET_KEY in the environment file instead.";
+      }
+    ];
+
     # ── Nightly GFS backup → S3 ──────────────────────────────────────────
     systemd.services.brygge-backup = {
       description = "brygge — S3 database backup (pg_dump custom format, GFS retention)";
