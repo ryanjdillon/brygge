@@ -19,6 +19,8 @@ type Features struct {
 NewModule: envBool("FEATURE_NEW_MODULE", true),
 ```
 
+For the NixOS deploy, add the option to the `features` submodule in `nix/module.nix` and its env name to `featureEnvNames` there. The flake check `feature-env` fails until the Go and Nix names match.
+
 Default `true` matches existing convention — clubs opt out, not in. If the new module is risky (e.g. handles payments, touches PII at new boundaries), default `false` is reasonable.
 
 ## 2. Migration: per-club DB column
@@ -99,6 +101,7 @@ Update [`../database.md`](../database.md) Schema overview to mention the new `cl
 
 - **Forgot the DB column migration** — the env var still works, but the per-club override doesn't. Operators can't toggle from the UI.
 - **Forgot the SPA wire-up** — the toggle saves to the DB but doesn't actually do anything because the frontend doesn't gate on the flag.
+- **Nix name differs from Go** — the env name is spelled out in `featureEnvNames`, not derived; a camelCase option (`demoAuth`) needs its underscore (`FEATURE_DEMO_AUTH`). `nix flake check` catches a mismatch.
 - **Inverted default** — env default `true`, migration default `false`. Existing clubs lose access on apply.
 - **Route registration when you didn't mean to** — accidentally copied the accounting `if cfg.Features.X` block. Now your flag has the asymmetry and you didn't document it.
 

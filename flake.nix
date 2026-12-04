@@ -67,8 +67,11 @@
       sshUser      = if (tfvars.ssh_user or "") == "" then "root" else tfvars.ssh_user;
       # Feature flags. Pass-through to services.brygge.features (a
       # submodule with per-flag defaults), so this can be empty {} or
-      # a partial override like {accounting = true;}.
-      features     = tfvars.features or { };
+      # a partial override like {accounting = true;}. `communications`
+      # is dropped: the option is gone (the module is always on since
+      # migration 000071, BRY-703), and a key left in an older tfvars
+      # would otherwise fail evaluation with "option does not exist".
+      features     = builtins.removeAttrs (tfvars.features or { }) [ "communications" ];
       # Shared role-mapped board mailboxes (DIL-275/276). Pure data;
       # rendered to /etc/brygge/board-mailboxes.json by host.nix and
       # consumed by both stalwart-mailbox-config.service and the
@@ -172,6 +175,28 @@
             hostCaddyfile =
               self.nixosConfigurations.brygge.config.environment.etc."caddy/caddy_config".source;
           };
+          # The FEATURE_* names the host unit sets must be exactly the ones
+          # backend/internal/config reads (BRY-703: demoAuth was emitted as
+          # FEATURE_DEMOAUTH, communications after Go stopped reading it),
+          # and demo login must be off.
+          feature-env = let
+            pkgs = nixpkgs.legacyPackages.${system};
+            env = self.nixosConfigurations.brygge.config.systemd.services.brygge.environment;
+            emitted = builtins.filter (n: nixpkgs.lib.hasPrefix "FEATURE_" n) (builtins.attrNames env);
+          in pkgs.runCommand "brygge-feature-env-check" { } ''
+            grep -o 'envBool("FEATURE_[A-Z_]*"' ${./backend/internal/config/config.go} \
+              | sed 's/envBool("//; s/"$//' | sort -u > go.txt
+            printf '%s\n' ${nixpkgs.lib.escapeShellArgs emitted} | sort -u > nix.txt
+            if ! diff -u go.txt nix.txt; then
+              echo "FEATURE_* env names differ: go.txt (backend/internal/config) vs nix.txt (nix/module.nix featureEnvNames)" >&2
+              exit 1
+            fi
+            if [ ${nixpkgs.lib.escapeShellArg (env.FEATURE_DEMO_AUTH or "missing")} != false ]; then
+              echo "FEATURE_DEMO_AUTH must be \"false\" on the production host" >&2
+              exit 1
+            fi
+            touch $out
+          '';
           # Same as `just alerts-check`: promtool check + unit tests on the
           # alert rules rendered for a placeholder deployment.
           alerts = let
