@@ -176,7 +176,7 @@ func newRouter(d routeDeps) *chi.Mux {
 	// /api/v1 refuses cross-site POSTs first, whatever their content type
 	// (docs/developer/reference/invariants.md). Against another site this
 	// layer still holds without the guard, so keep this list to
-	// cfg.FrontendURL; against a same-site sibling (webmail, matrix) on a
+	// cfg.FrontendURL; against a same-site sibling (such as webmail) on a
 	// cookie route, only the guard holds.
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{cfg.FrontendURL},
@@ -545,16 +545,6 @@ func newRouter(d routeDeps) *chi.Mux {
 			r.Get("/", notificationsHandler.HandleGetPreferences)
 			r.Put("/", notificationsHandler.HandleUpdatePreferences)
 		})
-
-		// Forum momentarily disabled — see BRY-191. Uncomment (and the
-		// forumHandler instantiation above) to re-enable.
-		// r.Route("/forum", func(r chi.Router) {
-		// 	r.Use(middleware.AuthenticateSession(sessionService))
-		// 	r.Get("/rooms", forumHandler.HandleListRooms)
-		// 	r.Get("/rooms/{roomID}/messages", forumHandler.HandleGetRoomMessages)
-		// 	r.Post("/rooms/{roomID}/messages", forumHandler.HandleSendMessage)
-		// 	r.Get("/rooms/{roomID}/members", forumHandler.HandleGetRoomMembers)
-		// })
 
 		if cfg.Features.Projects {
 			r.Route("/projects", func(r chi.Router) {

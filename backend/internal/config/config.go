@@ -62,10 +62,6 @@ type Config struct {
 	S3AccessKey   string
 	S3SecretKey   string
 
-	// Dendrite (Matrix)
-	DendriteInternalURL  string
-	DendriteServiceToken string
-
 	// Web Push (VAPID)
 	VAPIDPublicKey  string
 	VAPIDPrivateKey string
@@ -197,9 +193,6 @@ func Load() Config {
 		S3BucketLegal: envStr("S3_BUCKET_LEGAL", ""),
 		S3AccessKey:   envStr("S3_ACCESS_KEY", ""),
 		S3SecretKey:   envStr("S3_SECRET_KEY", ""),
-
-		DendriteInternalURL:  envStr("DENDRITE_INTERNAL_URL", "http://dendrite:8008"),
-		DendriteServiceToken: envStr("DENDRITE_SERVICE_TOKEN", ""),
 
 		VAPIDPublicKey:  envStr("VAPID_PUBLIC_KEY", ""),
 		VAPIDPrivateKey: envStr("VAPID_PRIVATE_KEY", ""),

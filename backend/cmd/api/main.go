@@ -291,9 +291,6 @@ func main() {
 	adminDocumentsHandler := handlers.NewAdminDocumentsHandler(db, &cfg, s3Client, log)
 	contentDocumentsHandler := handlers.NewContentDocumentsHandler(db, log)
 	aiDocumentsHandler := handlers.NewAIDocumentsHandler(db, claudeClient, &cfg, log)
-	// Forum momentarily disabled — see BRY-191. Handler retained in
-	// internal/handlers/forum.go; re-instantiate here to re-enable.
-	// forumHandler := handlers.NewForumHandler(db, &cfg, log)
 	bookingsHandler := handlers.NewBookingsHandler(db, rdb, &cfg, log)
 	calendarHandler := handlers.NewCalendarHandler(db, &cfg, log)
 	membersHandler := handlers.NewMembersHandler(db, &cfg, log)

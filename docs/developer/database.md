@@ -667,6 +667,11 @@ in `backend/migrations/` for the source of truth. The high-level shape:
   waiting year or closing once. Widening only: every existing row passes.
   **The down** deletes `accounting_%` deliveries, drops the index and restores
   000138's CHECK.
+- **Matrix rooms dropped.** 000145 (BRY-704, PLAT-5) drops `matrix_rooms`
+  (and its two indexes), the table of the removed Matrix forum. No code read
+  it. It was not granted to `brygge_dev_ro` and had no `dev_masked` view.
+  **The down** creates the empty table and its indexes again; the rows are
+  lost.
 - `invoice_pdf_archive` (migration 000050) — preserves prior PDF bytes when
   `invoices.pdf_data` is regenerated, so Norwegian bokføringsloven §13's
   5-year retention requirement is satisfied.

@@ -94,7 +94,6 @@ The first two are in memory (`accounting.AutoBookingMetrics`, the run's `AutoBoo
 
 These external HTTP clients are wrapped with `otelhttp.NewTransport`, creating child spans:
 
-- **Dendrite** (Matrix forum proxy) — 15s timeout
 - **Yr.no** (weather API) — 10s timeout
 - **Anthropic** (AI document processing) — default timeout
 

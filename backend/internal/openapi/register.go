@@ -30,7 +30,6 @@ func RegisterAllOperations(api huma.API) {
 	registerWaitingListOps(api)
 	registerSlipShareOps(api)
 	registerNotificationOps(api)
-	registerForumOps(api)
 	registerProjectOps(api)
 	registerShoppingListOps(api)
 	registerFeatureRequestOps(api)
@@ -932,51 +931,6 @@ func registerNotificationOps(api huma.API) {
 		Summary:     "Update notification preferences",
 		Security:    BearerSecurity,
 	}, stub[struct{ Body []NotificationPreference }, struct{ Body []NotificationPreference }]())
-}
-
-func registerForumOps(api huma.API) {
-	huma.Register(api, huma.Operation{
-		OperationID: "list-forum-rooms",
-		Method:      http.MethodGet,
-		Path:        "/api/v1/forum/rooms",
-		Tags:        []string{"Forum"},
-		Summary:     "List forum rooms",
-		Security:    BearerSecurity,
-	}, stub[struct{}, struct{ Body []map[string]any }]())
-
-	huma.Register(api, huma.Operation{
-		OperationID: "get-room-messages",
-		Method:      http.MethodGet,
-		Path:        "/api/v1/forum/rooms/{roomID}/messages",
-		Tags:        []string{"Forum"},
-		Summary:     "Get room messages",
-		Security:    BearerSecurity,
-	}, stub[struct {
-		RoomID string `path:"roomID" doc:"Room ID"`
-	}, struct{ Body []map[string]any }]())
-
-	huma.Register(api, huma.Operation{
-		OperationID: "send-message",
-		Method:      http.MethodPost,
-		Path:        "/api/v1/forum/rooms/{roomID}/messages",
-		Tags:        []string{"Forum"},
-		Summary:     "Send a message",
-		Security:    BearerSecurity,
-	}, stub[struct {
-		RoomID string `path:"roomID" doc:"Room ID"`
-		Body   map[string]any
-	}, struct{ Body map[string]any }]())
-
-	huma.Register(api, huma.Operation{
-		OperationID: "get-room-members",
-		Method:      http.MethodGet,
-		Path:        "/api/v1/forum/rooms/{roomID}/members",
-		Tags:        []string{"Forum"},
-		Summary:     "List room members",
-		Security:    BearerSecurity,
-	}, stub[struct {
-		RoomID string `path:"roomID" doc:"Room ID"`
-	}, struct{ Body []map[string]any }]())
 }
 
 func registerProjectOps(api huma.API) {
