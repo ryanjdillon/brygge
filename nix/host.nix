@@ -575,7 +575,7 @@ in
       for f in "$ADMIN_FILE" "$RELAY_FILE"; do
         if [ ! -s "$f" ]; then
           echo "ERROR: required password file missing or empty: $f" >&2
-          echo "  See docs/mail/setup.md (step 6: provision relay account)." >&2
+          echo "  See docs/developer/mail/setup.md (step 2: admin password, step 6: relay account)." >&2
           echo "  Place a strong password with:" >&2
           echo "    install -m 0400 -o root /dev/stdin $f <<< \"<strong-password>\"" >&2
           echo "  Then: systemctl restart stalwart-relay-account" >&2

@@ -81,7 +81,8 @@ in
       type = lib.types.path;
       description = ''
         Path to a systemd EnvironmentFile containing secret values
-        (JWT_SECRET, VIPPS_*, SMTP_*, S3 creds, etc.).
+        (TOTP_ENCRYPTION_KEY, SMTP_PASSWORD, S3_ACCESS_KEY/S3_SECRET_KEY,
+        VIPPS_*, VAPID_PRIVATE_KEY, etc.).
         Must be readable only by root (chmod 0400).
       '';
     };
