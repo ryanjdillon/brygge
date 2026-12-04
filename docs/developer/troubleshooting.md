@@ -14,12 +14,6 @@ Common issues and solutions for Brygge development and deployment. Production ru
 
 **Fix**: Run `just up` first to start Docker services, then `just test-go-integration`. Unit tests (`just test-go`) use nil db/redis and don't need containers.
 
-### `just generate` fails after schema changes
-
-**Symptom**: sqlc reports errors about missing columns or types.
-
-**Fix**: Ensure migrations are applied first (`just migrate`), then run `just generate`. The sqlc config reads the schema from the migration files, not the live database.
-
 ### API types out of sync
 
 **Symptom**: TypeScript errors on API client calls, or `api-types` CI job fails.

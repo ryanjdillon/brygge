@@ -109,7 +109,7 @@ Brygge is a **monorepo** with a Go API backend and a Vue 3 SPA frontend. In prod
 ### Backend
 
 - **Go 1.26** with **chi/v5** router and **Huma** for OpenAPI 3.1 spec generation
-- **PostgreSQL 16** via pgx/v5 — raw SQL with sqlc code generation (no ORM)
+- **PostgreSQL 16** via pgx/v5 — raw SQL, no ORM and no code generation
 - **Redis 7** for caching and rate limiting (sessions are in PostgreSQL)
 - Server-side sessions; login by magic link or passkey, TOTP step-up for admin actions. Vipps is used for payments only
 - Feature flags toggle entire route groups (`FEATURE_BOOKINGS`, `FEATURE_PROJECTS`, etc.)
@@ -162,7 +162,6 @@ Key variable groups:
 | Run a single Go test | `cd backend && go test ./internal/handlers/ -run TestName -v` |
 | Run a single Vue test | `cd frontend && npx vitest run src/path/to/test.ts` |
 | Apply database migrations | `just migrate` |
-| Regenerate sqlc code | `just generate` |
 | Regenerate API types | `just api-types` |
 | Lint everything | `just lint` |
 | Format everything | `just fmt` |
