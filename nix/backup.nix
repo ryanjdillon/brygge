@@ -211,9 +211,9 @@ in
       type = lib.types.str;
       default = "";
       description = ''
-        S3 access key ID. When set, injected directly into the systemd
-        environment so the env file does not need to carry backup credentials
-        separately. Leave empty to supply BACKUP_S3_ACCESS_KEY via environmentFile.
+        S3 access key ID. Leave it empty and set BACKUP_S3_ACCESS_KEY in
+        environmentFile. A value here goes into the systemd environment, and
+        so into the world-readable /nix/store (BRY-699).
       '';
     };
 
@@ -221,8 +221,8 @@ in
       type = lib.types.str;
       default = "";
       description = ''
-        S3 secret access key. Same semantics as s3AccessKey.
-        Leave empty to supply BACKUP_S3_SECRET_KEY via environmentFile.
+        S3 secret access key. Leave it empty and set BACKUP_S3_SECRET_KEY in
+        environmentFile; see s3AccessKey.
       '';
     };
 

@@ -74,10 +74,10 @@
       # consumed by both stalwart-mailbox-config.service and the
       # Brygge backend reconciler.
       boardMailboxes = tfvars.board_mailboxes or [];
-      # Hetzner Object Storage — credentials and endpoint shared across buckets.
+      # Hetzner Object Storage — the endpoint is shared across buckets. The
+      # keys are secrets and live in /etc/brygge/env on the host (BRY-699);
+      # hetzner_s3_* in tfvars is only for the local Terraform state backend.
       s3Endpoint       = tfvars.s3_endpoint or "";
-      s3AccessKey      = tfvars.hetzner_s3_access_key or "";
-      s3SecretKey      = tfvars.hetzner_s3_secret_key or "";
       s3BucketDocs     = tfvars.s3_bucket_docs or "";
       s3BucketBackups  = tfvars.s3_bucket_backups or "";
       s3BucketLegal    = tfvars.s3_bucket_legal or "";
@@ -393,6 +393,23 @@
             if [[ "$tf_admin_email" == *@example.invalid || "$tf_admin_email" == *.invalid ]]; then
               echo "deploy: ABORT — admin_email ('$tf_admin_email') has a placeholder domain; ACME will reject it." >&2
               echo "deploy: Restore real deployer values in $TFVARS before deploying." >&2
+              exit 1
+            fi
+
+            # ── Preflight: the S3 secrets are in the host env file ─────────
+            # Since BRY-699 the Nix config no longer carries the object
+            # storage keys (they would land in the world-readable
+            # /nix/store). Without them in /etc/brygge/env, document uploads
+            # and the nightly backup fail. Check the names only; never print
+            # the values.
+            missing_s3=$(remote 'for k in S3_ACCESS_KEY S3_SECRET_KEY BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY; do grep -qE "^$k=.+" /etc/brygge/env || echo "$k"; done') || {
+              echo "deploy: ABORT — could not read /etc/brygge/env on $HOSTNAME." >&2
+              exit 1
+            }
+            if [[ -n "$missing_s3" ]]; then
+              echo "deploy: ABORT — /etc/brygge/env on $HOSTNAME has no value for:" >&2
+              echo "$missing_s3" | ${pkgs.gnused}/bin/sed 's/^/  /' >&2
+              echo "deploy: Add them first (docs/developer/deploy.md, step 6)." >&2
               exit 1
             fi
 
