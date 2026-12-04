@@ -125,8 +125,9 @@ in
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
       # Post-quantum hybrid key exchange only (BRY-693): a client without
-      # one of these (OpenSSH older than 9.0) cannot connect. Recover
-      # through the Hetzner console if that happens.
+      # one of these (OpenSSH older than 9.9 for the mlkem name) cannot
+      # connect. If access breaks, boot the previous generation:
+      # docs/developer/rescue-recover-ssh-access.md.
       KexAlgorithms = [
         "mlkem768x25519-sha256"
         "sntrup761x25519-sha512"
@@ -146,6 +147,8 @@ in
     "~^banner exchange: Connection from"
     "~^error: kex_exchange_identification:"
     "~^(fatal: )?Timeout before authentication for"
+    # Scanners without post-quantum key exchange fail here since BRY-693.
+    "~^Unable to negotiate with .* \\[preauth\\]$"
   ];
 
   security.sudo.wheelNeedsPassword = false;
