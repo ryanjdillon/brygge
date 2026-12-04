@@ -179,7 +179,7 @@ Host <server-ip> <domain> brygge
 
 ### 6. Install secrets
 
-The `brygge` and `brygge-migrate` systemd units read a root-owned EnvironmentFile at `/etc/brygge/env`. The file holds the secrets and the mail settings. The NixOS unit sets the other values (`DOMAIN`, `DATABASE_URL`, `REDIS_URL`, `CLUB_*`, `S3_*`, `FEATURE_*`, `OTEL_*`) from `clubConfig`. They are the lines tagged `[nix-injected]` in [`deploy/.env.example`](../../deploy/.env.example), which lists every variable. Create the file on the server:
+The `brygge` and `brygge-migrate` systemd units read a root-owned EnvironmentFile at `/etc/brygge/env`. The file holds the secrets and the mail settings. Do not put a value there that the NixOS unit already sets (`services.brygge.environment` and `extraEnvironment` in `nix/module.nix` and `nix/host.nix`): for example `DOMAIN`, `FRONTEND_URL`, `DATABASE_URL`, `REDIS_URL`, `CLUB_*`, `S3_*`, `FEATURE_*`, `OTEL_*` and the Stalwart paths. A value in both places is the drift that AGENTS.md "Env var layering" forbids. The S3 keys come from `terraform.tfvars.json` today; BRY-699 moves them to this file. [`deploy/.env.example`](../../deploy/.env.example) tags the injected lines `[nix-injected]`, and [configuration.md](configuration.md) lists the optional settings (SES, Stripe, Anthropic and others). Create the file on the server:
 
 ```bash
 ssh root@<server-ip> 'install -m 0400 -o root -g root /dev/stdin /etc/brygge/env' <<EOF
@@ -193,6 +193,8 @@ VIPPS_CLIENT_SECRET=
 VIPPS_SUBSCRIPTION_KEY=
 VIPPS_MSN=
 VIPPS_WEBHOOK_SECRET=
+# The default is true (the Vipps test environment). Production credentials need false.
+VIPPS_TEST_MODE=false
 
 # Mail (self-hosted Stalwart; see docs/developer/mail/setup.md).
 # The relay@ principal is provisioned declaratively from
@@ -204,6 +206,9 @@ SMTP_USERNAME=relay
 SMTP_PASSWORD=
 EMAIL_FROM=<Club Name> <relay@<domain>>
 EMAIL_REPLY_TO=post@<domain>
+# The Stalwart admin password (the same as /etc/stalwart/admin-password).
+# The shared inbox and the mail queue metrics need it.
+STALWART_ADMIN_PASSWORD=
 
 # Matrix forum and web push
 DENDRITE_SERVICE_TOKEN=
@@ -260,7 +265,7 @@ Follow [mail/setup.md](mail/setup.md) for:
 
 Once `SMTP_HOST`/`SMTP_PASSWORD` are filled in `/etc/brygge/env` and `brygge.service` is restarted, magic-link login via self-hosted mail works end-to-end.
 
-All three should respond 200 within ~60 seconds:
+All three should respond within ~60 seconds: 200 for the API and Matrix, a redirect for the status page.
 
 ```bash
 curl -sI https://klubb.no/api/health
@@ -281,7 +286,7 @@ ssh root@<server-ip> 'sudo -u brygge brygge-seed'
 Every change — app code, service config, kernel upgrade — goes through one command:
 
 ```bash
-just deploy klokkarvikbaatlag.no    # just migrate-check, then nix run .#deploy
+just deploy <host>    # just migrate-check, then nix run .#deploy
 ```
 
 `nix run .#deploy -- <server-ip-or-hostname>` runs the deploy without the `migrate-check` gate. Under the hood, deploy-rs:

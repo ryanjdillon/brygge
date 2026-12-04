@@ -118,7 +118,7 @@ The API is available at `http://localhost:8080` and the Vue dev server at `http:
    git checkout -b feat/your-feature
    ```
 
-2. Make your changes. The Vue dev server hot-reloads. For Go changes, rebuild the API container (`just up` does `up -d --build`).
+2. Make your changes. The Vue dev server hot-reloads. The dev stack mounts `backend/` into the API container, and `air` rebuilds on change. It needs `backend/.air.toml`, which is not in git yet (BRY-702).
 
 3. Run linting and tests before committing:
    ```bash

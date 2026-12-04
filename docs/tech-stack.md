@@ -6,7 +6,7 @@ A high level inventory. For why and how the pieces connect see [architecture.md]
 
 - **Go 1.26** with `chi/v5` for routing and `Huma` for OpenAPI 3.1 generation
 - **PostgreSQL 16** via `pgx/v5` — raw SQL with `sqlc` codegen, no ORM
-- **Redis 7** — sessions, rate limiting, ephemeral state
+- **Redis 7** — rate limiting and ephemeral state (sessions are in PostgreSQL)
 - Server-side sessions (session cookie); login by magic link or passkey, TOTP step-up for admin actions. Vipps is used for payments only
 - Three-tier rate limiting: 5/min strict, 30/min standard, 120/min authenticated
 - Feature flags gate entire route groups (`FEATURE_BOOKINGS`, `FEATURE_PROJECTS`, `FEATURE_CALENDAR`, `FEATURE_COMMERCE`, `FEATURE_ACCOUNTING`)
