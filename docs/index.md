@@ -110,7 +110,7 @@ Brygge is a **monorepo** with a Go API backend and a Vue 3 SPA frontend. In prod
 
 - **Go 1.26** with **chi/v5** router and **Huma** for OpenAPI 3.1 spec generation
 - **PostgreSQL 16** via pgx/v5 — raw SQL with sqlc code generation (no ORM)
-- **Redis 7** for caching, sessions, and rate limiting
+- **Redis 7** for caching and rate limiting (sessions are in PostgreSQL)
 - Server-side sessions; login by magic link or passkey, TOTP step-up for admin actions. Vipps is used for payments only
 - Feature flags toggle entire route groups (`FEATURE_BOOKINGS`, `FEATURE_PROJECTS`, etc.)
 - Rate limiting in 3 tiers: strict (5/min), standard (30/min), authenticated (120/min)
@@ -147,7 +147,8 @@ Key variable groups:
 
 - **Domain & club** — `DOMAIN`, `CLUB_SLUG`, `CLUB_NAME`
 - **Database** — `DATABASE_URL` (`POSTGRES_*` only for the local dev container)
-- **Auth** — `TOTP_ENCRYPTION_KEY`, `AUTH_FRESH_TOTP_WINDOW`, `VIPPS_*`
+- **Auth** — `TOTP_ENCRYPTION_KEY`, `AUTH_FRESH_TOTP_WINDOW`
+- **Payments** — `VIPPS_*`, `STRIPE_*`
 - **Storage** — `S3_*` (`S3_BUCKET_DOCS` for documents and charts, `S3_BUCKET_LEGAL` for faktura PDFs and bilag vouchers; its retention policy is an operator step, see [developer/configuration.md](developer/configuration.md))
 - **Email** — `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM` (self-hosted Stalwart; see [developer/mail/setup.md](developer/mail/setup.md))
 - **Inbox / shared mailboxes** — `STALWART_ADMIN_*`, `BRYGGE_MAILBOXES_PATH`, `STALWART_MAILBOX_PASSWORDS_PATH` (see [developer/mail/inbox.md](developer/mail/inbox.md))
