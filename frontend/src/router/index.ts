@@ -145,6 +145,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/PortalView.vue'),
     meta: { requiresAuth: true },
     children: [
+      // Unknown paths inside the section keep its auth guard and layout.
+      {
+        path: ':pathMatch(.*)*',
+        name: 'portal-not-found',
+        component: () => import('@/views/NotFoundView.vue'),
+      },
       {
         path: '',
         name: 'portal-dashboard',
@@ -272,6 +278,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/admin/AdminLayout.vue'),
     meta: { requiresAuth: true, requiresAdmin: true },
     children: [
+      // Unknown paths inside the section keep its auth guard and layout.
+      {
+        path: ':pathMatch(.*)*',
+        name: 'admin-not-found',
+        component: () => import('@/views/NotFoundView.vue'),
+      },
       {
         path: '',
         redirect: '/admin/inbox',

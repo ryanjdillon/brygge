@@ -34,7 +34,7 @@ const hasCoordinates = computed(
           />
           <div
             v-else
-            class="flex h-full items-center justify-center bg-slate-50 text-slate-400"
+            class="flex h-full items-center justify-center bg-slate-50 text-slate-600"
           >
             {{ t('common.loading') }}
           </div>
@@ -75,7 +75,7 @@ const hasCoordinates = computed(
           </SeaChart>
           <div
             v-else
-            class="flex h-full items-center justify-center bg-slate-50 text-slate-400"
+            class="flex h-full items-center justify-center bg-slate-50 text-slate-600"
           >
             {{ t('common.loading') }}
           </div>

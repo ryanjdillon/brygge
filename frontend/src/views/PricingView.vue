@@ -52,7 +52,7 @@ function seasonLabel(metadata: Record<string, string> | unknown): string | null 
         <h2 class="text-lg font-semibold text-slate-900">{{ cat.label }}</h2>
 
         <!-- Split header when at least one row has member/non-member prices -->
-        <div v-if="cat.hasSplit" class="mt-3 flex justify-end gap-4 text-xs font-semibold uppercase tracking-wide text-slate-400">
+        <div v-if="cat.hasSplit" class="mt-3 flex justify-end gap-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <span class="w-20 text-right">{{ t('pricing.member') }}</span>
           <span class="w-20 text-right">{{ t('pricing.nonMember') }}</span>
         </div>
@@ -71,13 +71,13 @@ function seasonLabel(metadata: Record<string, string> | unknown): string | null 
                   <template v-if="row.memberAmount !== undefined">
                     {{ formatAmount(row.memberAmount) }} kr
                   </template>
-                  <span v-else class="text-slate-300">—</span>
+                  <span v-else class="text-slate-500">—</span>
                 </span>
                 <span class="w-20 text-right font-semibold text-slate-900">
                   <template v-if="row.nonMemberAmount !== undefined">
                     {{ formatAmount(row.nonMemberAmount) }} kr
                   </template>
-                  <span v-else class="text-slate-300">—</span>
+                  <span v-else class="text-slate-500">—</span>
                 </span>
               </div>
               <p v-if="row.description" class="mt-0.5 text-sm text-slate-500">{{ row.description }}</p>
