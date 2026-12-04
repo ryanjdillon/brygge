@@ -126,7 +126,6 @@ Brygge is a **monorepo** with a Go API backend and a Vue 3 SPA frontend. In prod
 ### Infrastructure
 
 - **NixOS** on one Hetzner VM, deployed from the flake; **Caddy** reverse proxy (auto TLS via Let's Encrypt)
-- **Dendrite** (Matrix homeserver) for the integrated forum
 - **Uptime Kuma** for status monitoring
 - **Docker Compose** for the local dev stack only (`deploy/docker-compose.dev.yml`)
 - GitHub Actions CI: lint, test, security scan, build
