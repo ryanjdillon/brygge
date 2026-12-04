@@ -50,13 +50,13 @@ Common issues and solutions for Brygge development and deployment. Production ru
 
 **Cause**: A migration failed partway through, leaving the schema_migrations table in a dirty state.
 
-**Fix**: Read the failed migration in the log, fix its SQL, then clear the dirty flag and run the migrations again (see [database.md](database.md)):
+**Fix**: `dirty = true` at version N means migration N did not finish. Read the error in the log, fix the SQL of migration N (every statement must be idempotent, see AGENTS.md), then set the version back to N-1 and run the migrations again (see [database.md](database.md)):
 ```bash
 ssh root@<host> journalctl -u brygge-migrate --no-pager
-ssh root@<host> 'sudo -u brygge psql brygge -c "UPDATE schema_migrations SET dirty = false;"'
+ssh root@<host> 'sudo -u brygge psql "postgres:///brygge?host=/run/postgresql&sslmode=disable" -c "UPDATE schema_migrations SET version = <N-1>, dirty = false;"'
 ssh root@<host> 'systemctl restart brygge-migrate brygge'
 ```
-If the failed migration committed only some of its statements, set `version` to the last migration that is fully applied in the same `UPDATE`.
+Do not only clear `dirty`: golang-migrate then treats migration N as applied and never runs the rest of it.
 
 ### Caddy not issuing TLS certificates
 
