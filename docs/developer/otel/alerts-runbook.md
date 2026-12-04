@@ -105,7 +105,7 @@ The rule depends on Stalwart's retry schedule: a message is only rejected when S
 
 ## DkimSignerMissing
 
-**Meaning.** Stalwart logged `DKIM signer not found` in the last hour: it picked a signature id that doesn't exist and sent the message **unsigned**. Unsigned mail fails DMARC at providers that enforce it and erodes reputation (unsigned mail made an earlier Gmail throttling incident worse). The signing rule is `auth.dkim.sign` in `nix/host.nix`; with it unset, Stalwart 0.15 defaults to `rsa-<domain>` / `ed25519-<domain>`, which don't exist.
+**Meaning.** Stalwart logged `DKIM signer not found` in the last hour: it picked a signature id that doesn't exist and sent the message without that signature. When the missing id is `mail` (RSA), the message went out **unsigned** for every receiver that matters, because Gmail, Microsoft 365 and Yahoo don't verify the ed25519 one ([ADR MAIL-5](../../adr/mail.md#mail-5-dkim-is-dual-signed-rsa-2048--ed25519)). When it is `mail-ed25519`, the RSA signature still carries DMARC, but the provisioning unit failed to create the key: fix it all the same. Unsigned mail fails DMARC at providers that enforce it and erodes reputation (unsigned mail made an earlier Gmail throttling incident worse). The signing rule is `auth.dkim.sign` in `nix/host.nix`; with it unset, Stalwart 0.15 defaults to `rsa-<domain>` / `ed25519-<domain>`, which don't exist.
 
 **First checks.**
 
@@ -113,7 +113,7 @@ The rule depends on Stalwart's retry schedule: a message is only rejected when S
 2. `journalctl -u stalwart --since -2h | grep -iE 'signer not found|dkim'` — which sender domain? The rule only signs mail whose MAIL FROM domain is exactly the club domain, so a subdomain or foreign From goes out unsigned (and is not counted as missing).
 3. Did a deploy or a web-admin edit change signing settings? The local TOML shadows the DB for the same key.
 
-**Fixes.** Restore `auth.dkim.sign` (and the report/ARC signing keys next to it) in `nix/host.nix` and deploy. If the `mail` signature itself is gone from Stalwart, recreate it with the provisioning unit and check the public key still matches DNS ([../mail/setup.md § 4](../mail/setup.md#4-provision-dkim)).
+**Fixes.** Restore `auth.dkim.sign` (and the report/ARC signing keys next to it) in `nix/host.nix` and deploy. If the `mail` or `mail-ed25519` signature itself is gone from Stalwart, recreate it with the provisioning unit (`systemctl restart stalwart-dkim-config`) and check the public key still matches DNS ([../mail/setup.md § 4](../mail/setup.md#4-provision-dkim)).
 
 ## DmarcDkimFailing
 
@@ -124,6 +124,8 @@ The rule depends on Stalwart's retry schedule: a message is only rejected when S
 1. The report: Stalwart web admin → Reports (parsed reports are kept 30 days), or `journalctl -u stalwart --since -7h -o json | jq 'select(.MESSAGE == "DMARC report received with warnings")'` for the reporter and counts.
 2. Look at the source IPs with failures. Our host's IP → our signing is broken: go through [DkimSignerMissing](#dkimsignermissing), and check the published key: `dig +short TXT mail._domainkey.<domain>` against `stalwart-cli --url http://127.0.0.1:8088 --credentials "admin:$(cat /etc/stalwart/admin-password)" dkim get-public-key mail 2>&1` (it prints to stderr; [../mail/setup.md § 4](../mail/setup.md#4-provision-dkim)). Unknown IPs → spoofing or a forwarder; DMARC policy already handles that and no fix is needed on the host.
 3. Send a test message to a Gmail or Outlook mailbox and check "Show original" for `dkim=pass header.d=<domain> header.s=mail`.
+
+This alert can't see a failing ed25519 signature: the `DKIMFAIL` count is the report's DMARC-evaluated DKIM result, which passes when any aligned signature passes, so the RSA one hides it (`smtp/src/reporting/analysis.rs` in Stalwart 0.15.5). Check the ed25519 key by hand after a rotation: `dig +short TXT mail-ed25519._domainkey.<domain>` against `dkim get-public-key mail-ed25519`, and the `stalwart-dkim-config` journal, which warns when Stalwart's key differs from tfvars.
 
 **Fixes.** Fix signing or the DNS record. Reports cover a past day, so the alert keeps firing for 6 hours after the last bad report even when the fix is already in; check the next day's reports. If no "DMARC report received" events appear in the journal and Reports in the web admin stays empty, no reports are parsed and this alert can't fire: check that `dig TXT _dmarc.<domain>` names `dmarc-reports@` and that the postmaster list has that address (`journalctl -u stalwart-mailbox-config | grep "postmaster ok"` names both addresses).
 

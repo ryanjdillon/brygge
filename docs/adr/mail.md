@@ -52,3 +52,17 @@ See [README.md](README.md) for the format. How the mail stack is set up and oper
   - Deploy the host before `tf-apply` changes the record, so the address exists when receivers start to use it.
   - Other google.com mail forwarded to Gmail by a list (for example a board-role list with a Gmail member) has the same risk until forwarding uses SRS.
   - No TLS-RPT record is published, so no TLS reports arrive.
+
+### MAIL-5: DKIM is dual-signed RSA-2048 + ed25519
+
+- **Status:** accepted · 2026-12-04 · BRY-696
+- **Decision:** Stalwart signs outbound mail with two DKIM signatures: the existing RSA-2048 key (selector `mail`) and an ed25519 key (selector `mail-ed25519`, RFC 8463). RSA stays first and stays required. Both keys are always created; the ed25519 signature is added per club with `dkim_ed25519_sign` once its public key is in DNS. Reports, DSNs and Sieve mail are dual-signed the same way; ARC sealing takes one key and stays RSA.
+- **Why:** ed25519 is the modern DKIM algorithm with small keys and signatures, and a second signature costs a receiver nothing. RSA can't be dropped, because the big mailbox providers don't verify ed25519: in Red Sift's November 2026 test of 19 providers, Gmail returned `dkim=neutral` for the ed25519 signature, Yahoo `perm_fail`, and Microsoft 365 has no support. Turned down:
+  - **ed25519 only:** mail to Gmail, Microsoft 365 and Yahoo would carry no signature they verify, so DMARC there would rest on SPF alone.
+  - **RSA only (no change):** loses nothing today, but leaves the domain without the second algorithm when receivers start to verify it.
+  - **Post-quantum as the reason:** ed25519 is not post-quantum either; this record changes the signature algorithm mix, not the crypto inventory's quantum exposure.
+- **Consequences:**
+  - Order matters. A receiver that verifies ed25519 and finds no key in DNS records a failing signature. DMARC still passes on RSA, but the failure shows in reports and some receivers' scoring. So the operator order is: deploy (creates the key), `get-public-key mail-ed25519`, put it in tfvars `dkim_ed25519_public_key`, `tf-apply`, check `dig`, set `dkim_ed25519_sign = true`, deploy. The flake refuses `dkim_ed25519_sign` without the key, and `stalwart-dkim-config` warns when Stalwart's key differs from tfvars. Steps: [developer/mail/setup.md § 4](../developer/mail/setup.md#4-provision-dkim).
+  - `DmarcDkimFailing` ([MAIL-2](#mail-2-the-dmarc-alert-stays-sensitive)) can't see a broken ed25519 signature: reports count the DMARC-evaluated DKIM result, which the RSA signature passes. Check the ed25519 key by hand after a rotation.
+  - `DkimSignerMissing` also fires when `mail-ed25519` is selected but missing, although the RSA signature still went out.
+  - Every BIMI, deliverability and runbook check that reads `header.s=mail` stays valid; Gmail, Outlook and Yahoo show only the RSA result.

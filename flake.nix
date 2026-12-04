@@ -95,6 +95,13 @@
       # false again is the rollback.
       sesSending       = tfvars.ses_sending or false;
       awsRegion        = tfvars.aws_region or "eu-north-1";
+      # Second DKIM signature, ed25519 next to RSA (BRY-696, ADR MAIL-5).
+      # Stalwart always creates the key; it signs with it only once
+      # dkimEd25519Sign is true, which must wait until tf-apply has
+      # published the public key. host.nix refuses the switch without
+      # the key and warns when Stalwart's key differs from it.
+      dkimEd25519PublicKey = tfvars.dkim_ed25519_public_key or "";
+      dkimEd25519Sign      = tfvars.dkim_ed25519_sign or false;
     };
 
     overlay = final: prev: {

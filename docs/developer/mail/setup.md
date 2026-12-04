@@ -38,6 +38,7 @@ Role mailbox data lives on the server in RocksDB, outlasting any individual boar
     webmail    A   <server IP>
     @          TXT v=spf1 mx -all
     mail._domainkey TXT "v=DKIM1; k=rsa; p=<part 1>" "<part 2>"   (2048-bit, two strings)
+    mail-ed25519._domainkey TXT "v=DKIM1; k=ed25519; p=<44 chars>"  (once dkim_ed25519_public_key is set)
     _dmarc     TXT v=DMARC1; p=quarantine; rua=mailto:dmarc-reports@<domain>; fo=1
     autoconfig CNAME mail.<domain>
     _imaps._tcp      SRV 0 0 993 mail.<domain>.
@@ -107,10 +108,10 @@ DKIM is **not** configured through the UI — it's provisioned declaratively by 
 
 Without a DKIM signature whose selector is published in DNS — and a signing rule that actually selects it — outbound mail goes out unsigned or with an unverifiable signature, so DMARC passes only via the weaker SPF leg. That weighs into spam scores at every major receiver and disqualifies the message from BIMI rendering on stricter providers (Yahoo / Apple).
 
-The fix is a single fixed signature with selector `mail`, selected for outbound signing, with its public key published at `mail._domainkey.<domain>`. The flow under Stalwart **0.15.x** is:
+The fix is fixed signatures, selected for outbound signing, with their public keys published in DNS: RSA-2048 with selector `mail` at `mail._domainkey.<domain>`, and ed25519 with selector `mail-ed25519` at `mail-ed25519._domainkey.<domain>`. Each signature's id is also its selector. Mail is dual-signed, RSA first ([ADR MAIL-5](../../adr/mail.md#mail-5-dkim-is-dual-signed-rsa-2048--ed25519)): Gmail, Microsoft 365 and Yahoo verify only RSA, so RSA is the one that carries DMARC, and the ed25519 signature is extra. The RSA steps come first below; the ed25519 steps follow in [Adding the ed25519 signature](#adding-the-ed25519-signature). The flow under Stalwart **0.15.x** is:
 
-- **Stalwart side**: `nix/host.nix` → `systemd.services.stalwart-dkim-config` runs after every boot and idempotently calls `stalwart-cli dkim create rsa <domain> mail mail`. Stalwart **generates and owns the keypair internally** — there is no way to import an externally-managed private key via the 0.15 CLI. The signature is stored as DB keys `signature.mail.*`; the command does not touch the signing rule (see [How signing is selected](#how-signing-is-selected)).
-- **DNS side**: `terraform/hetzner/dns.nix` → `mail_dkim` publishes the public key at `mail._domainkey.<domain>`, sourced from `tfvars.dkim_public_value`. The operator copies the public half out of Stalwart and pastes it into tfvars.
+- **Stalwart side**: `nix/host.nix` → `systemd.services.stalwart-dkim-config` runs after every boot and idempotently calls `stalwart-cli dkim create rsa <domain> mail mail` and `stalwart-cli dkim create ed25519 <domain> mail-ed25519 mail-ed25519` (arguments: algorithm, domain, signature id, selector). Stalwart **generates and owns the keypair internally** — there is no way to import an externally-managed private key via the 0.15 CLI. Each signature is stored as DB keys `signature.<id>.*`; the command does not touch the signing rule (see [How signing is selected](#how-signing-is-selected)).
+- **DNS side**: `terraform/hetzner/dns.nix` → `mail_dkim` publishes the RSA public key at `mail._domainkey.<domain>`, sourced from `tfvars.dkim_public_value`, and `mail_dkim_ed25519` publishes the ed25519 key at `mail-ed25519._domainkey.<domain>` from `tfvars.dkim_ed25519_public_key`. Each record exists only when its variable is non-empty. The operator copies the public halves out of Stalwart and pastes them into tfvars.
 
 Operator one-time setup per club:
 
@@ -176,24 +177,69 @@ Verify the systemd unit:
 ```bash
 ssh root@<server-ip> -- systemctl status stalwart-dkim-config
 ssh root@<server-ip> -- journalctl -u stalwart-dkim-config -n 50 --no-pager
-# First run: "stalwart-cli dkim create rsa ... mail mail" exits 0.
-# Subsequent runs: log line "DKIM signature already present — nothing to do."
+# First run: "DKIM signature mail (rsa) created." and
+#            "DKIM signature mail-ed25519 (ed25519) created."
+# Subsequent runs: "DKIM signature <id> (<algo>) already present — nothing to do."
 ```
 
 End-to-end check: send a test message to a Gmail and an Outlook mailbox and look at the recipient's `Authentication-Results` ("Show original" in Gmail). It should read `dkim=pass header.d=<domain> header.s=mail`. If there is no DKIM result at all, the message went out unsigned — check the signing rule below. If it shows another selector, the unit didn't converge — see [BIMI guide § DKIM provisioning](bimi.md#dkim-provisioning) for troubleshooting.
 
+#### Adding the ed25519 signature
+
+The first deploy of this unit creates the `mail-ed25519` key, but Stalwart doesn't sign with it until `dkim_ed25519_sign` is `true` in tfvars. The switch exists because a receiver that verifies ed25519 and finds no key in DNS records a failing signature: DMARC still passes on RSA, but the failure shows up in reports. So the key goes into DNS first. Do this once per club, and again after an ed25519 key rotation:
+
+```bash
+# 1. Deploy. The unit creates the mail-ed25519 signature next to mail.
+just deploy <host>
+
+# 2. Read the public key on the mail host. stalwart-cli is on root's PATH
+#    (systemPackages); `systemctl show -p Environment stalwart-dkim-config`
+#    shows the unit's PATH with the same pinned 0.15.5 CLI. It prints
+#    `Public DKIM key for signature mail-ed25519: "<base64>"` on stderr.
+#    An ed25519 key is 44 base64 characters, so the whole TXT value
+#    (`v=DKIM1; k=ed25519; p=<key>`, 66 bytes) fits one TXT string.
+KEY=$(ssh root@mail.<domain> '
+  stalwart-cli --url http://127.0.0.1:8088 \
+    --credentials "admin:$(cat /etc/stalwart/admin-password)" \
+    dkim get-public-key mail-ed25519 2>&1 \
+    | sed -n "s/.*Public DKIM key for signature mail-ed25519: \"\(.*\)\"/\1/p"')
+echo "$KEY"   # expect 44 characters ending in "="
+
+# 3. Put the bare key in tfvars. dns.nix adds the v=DKIM1; k=ed25519; p= prefix.
+jq --arg k "$KEY" '.dkim_ed25519_public_key = $k' \
+  terraform/terraform.tfvars.json > /tmp/t && mv /tmp/t terraform/terraform.tfvars.json
+
+# 4. Publish it, then check DNS serves it.
+nix run .#tf-apply
+dig +short TXT mail-ed25519._domainkey.<domain> @hydrogen.ns.hetzner.com
+# expect "v=DKIM1; k=ed25519; p=<the same key>"
+
+# 5. Turn on signing and deploy again.
+jq '.dkim_ed25519_sign = true' \
+  terraform/terraform.tfvars.json > /tmp/t && mv /tmp/t terraform/terraform.tfvars.json
+just deploy <host>
+```
+
+Guards: the flake refuses to evaluate with `dkim_ed25519_sign = true` and an empty `dkim_ed25519_public_key`, or a key that isn't 44 base64 characters; Terraform validates the same format. After step 3, `stalwart-dkim-config` compares Stalwart's `mail-ed25519` key with the tfvars key on every run and logs a `WARN` when they differ, so `journalctl -u stalwart-dkim-config` after the step 5 deploy should read `ed25519 public key matches tfvars dkim_ed25519_public_key.`
+
+Check a sent message: Gmail's "Show original" still shows only `dkim=pass header.s=mail` (Gmail doesn't verify ed25519). The raw headers carry two `DKIM-Signature:` headers, one `a=rsa-sha256; s=mail` and one `a=ed25519-sha256; s=mail-ed25519`. A receiver that verifies ed25519 (for example an [RFC 8463](https://www.rfc-editor.org/rfc/rfc8463) test service) should report `pass` for both.
+
+To roll back, set `dkim_ed25519_sign = false` and deploy. Leave the DNS record in place: it does no harm, and turning signing on again needs it.
+
 #### How signing is selected
 
-Creating the `mail` signature does not make Stalwart use it. Which signatures sign outbound mail is decided by the `auth.dkim.sign` expression, set in `nix/host.nix` under `services.stalwart.settings`:
+Creating a signature does not make Stalwart use it. Which signatures sign outbound mail is decided by the `auth.dkim.sign` expression, set in `nix/host.nix` under `services.stalwart.settings`:
 
 ```nix
 auth.dkim.sign = [
-  { "if" = "sender_domain == '${cfg.domain}'"; "then" = "['mail']"; }
+  { "if" = "sender_domain == '${cfg.domain}'"; "then" = dkimSignExpr; }
   { "else" = "false"; }
 ];
 ```
 
-Left unset, Stalwart 0.15 defaults to `['rsa-' + sender_domain, 'ed25519-' + sender_domain]`. Neither id exists, so it logs `DKIM signer not found` and sends the message unsigned. ARC sealing (`auth.arc.seal`), DMARC/TLS report signing (`report.dmarc.sign`, `report.dmarc.aggregate.sign`, `report.tls.aggregate.sign`), bounce/DSN signing (`report.dsn.sign`) and Sieve-generated mail (`sieve.trusted.sign`) default to `rsa-` / `ed25519-` + `report.domain`, which don't exist either, so all of them are set to `mail` alongside it.
+`dkimSignExpr` is `"['mail']"`, or `"['mail', 'mail-ed25519']"` when `dkim_ed25519_sign` is on. Stalwart 0.15.5 evaluates the expression to a list of ids and adds one `DKIM-Signature` header per id that exists (`smtp/src/inbound/data.rs`, the "DKIM sign" loop); an id that doesn't exist is skipped with `DKIM signer not found`.
+
+Left unset, Stalwart 0.15 defaults to `['rsa-' + sender_domain, 'ed25519-' + sender_domain]`. Neither id exists, so it logs `DKIM signer not found` and sends the message unsigned. ARC sealing (`auth.arc.seal`), DMARC/TLS report signing (`report.dmarc.sign`, `report.dmarc.aggregate.sign`, `report.tls.aggregate.sign`), bounce/DSN signing (`report.dsn.sign`) and Sieve-generated mail (`sieve.trusted.sign`) default to `rsa-` / `ed25519-` + `report.domain`, which don't exist either, so all of them are set to the same list. ARC sealing takes a single id and stays `mail`.
 
 The generated TOML is the local configuration, and **a key set there shadows the same key in Stalwart's DB** at boot and on reload. So the signing rule in `host.nix` always wins; editing it in the admin UI has no effect, and Stalwart logs the expected "Database key defined in local configuration" warning. Never set `config.local-keys` — it replaces Stalwart's whole default list of local keys rather than adding to it. A change to these settings takes effect on deploy: the generated TOML is part of the unit's `ExecStart`, so the service restarts.
 
@@ -203,12 +249,14 @@ Read-only verification on the mail host (as root):
 PW=$(cat /etc/stalwart/admin-password); U=http://127.0.0.1:8088
 
 # The signing rule Stalwart resolved. Array entries are zero-padded:
-# expect auth.dkim.sign.0000.then = "['mail']", auth.dkim.sign.0001.else = "false"
+# expect auth.dkim.sign.0000.then = "['mail']" (or "['mail', 'mail-ed25519']"
+# with dkim_ed25519_sign on), auth.dkim.sign.0001.else = "false"
 curl -fsS -u "admin:$PW" "$U/api/settings/keys?prefixes=auth.dkim" | jq .
 
-# The signature itself, without the private key
+# The signatures themselves, without the private keys
+# (the prefix matches both mail and mail-ed25519)
 curl -fsS -u "admin:$PW" "$U/api/settings/keys?prefixes=signature.mail" \
-  | jq 'del(.data["signature.mail.private-key"])'
+  | jq '.data |= with_entries(select(.key | endswith(".private-key") | not))'
 
 # No missing-signer or key-file errors since the last restart
 journalctl -u stalwart --since -30min | grep -iE 'signer not found|dkim|Failed to read file'
@@ -442,6 +490,8 @@ nix run .#tf-apply
 
 There is a brief window between step 2 (Stalwart begins signing with the new key) and step 4 (DNS catches up) where in-flight mail will fail DKIM. For a low-volume club, accept the gap; for higher-volume domains, publish a second selector temporarily and migrate over.
 
+To rotate the **ed25519** key (`mail-ed25519`), stop signing with it first so no message carries a signature DNS can't verify: set `dkim_ed25519_sign = false` and deploy, delete the `mail-ed25519` signature in the admin UI, `systemctl restart stalwart-dkim-config`, then run [Adding the ed25519 signature](#adding-the-ed25519-signature) from step 2. Until step 3 there, the unit logs a `WARN` that Stalwart's key differs from tfvars; that is expected.
+
 ### Replacing the bootstrap admin password
 
 Once a real admin is set up via the UI, the file-based fallback in `/etc/stalwart/admin-password` is dormant but still there. Either:
@@ -546,7 +596,7 @@ Hetzner blocks outbound TCP/25 by default. Open a support ticket after your firs
 
 ### DKIM 255-byte limit
 
-Hetzner Cloud DNS rejects TXT strings over 255 bytes (RFC 1035's per-string limit). Stalwart 0.15 always generates a 2048-bit RSA key, whose `v=DKIM1; k=rsa; p=...` value is ~410 bytes, so it is published as one TXT record made of two quoted strings. Receivers concatenate the strings before parsing. The § 4 script does the split.
+Hetzner Cloud DNS rejects TXT strings over 255 bytes (RFC 1035's per-string limit). Stalwart 0.15 always generates a 2048-bit RSA key, whose `v=DKIM1; k=rsa; p=...` value is ~410 bytes, so it is published as one TXT record made of two quoted strings. Receivers concatenate the strings before parsing. The § 4 script does the split. The ed25519 value (`v=DKIM1; k=ed25519; p=` plus a 44-character key, 66 bytes) fits one string, so `dkim_ed25519_public_key` holds just the key and `dns.nix` adds the rest.
 
 ### IPv6 not auto-configured
 
@@ -625,6 +675,7 @@ Don't enable `mailserver.localDnsResolver` (knot-resolver). It breaks upstream D
 | NixOS config (Stalwart, Caddy, Bulwark) | Nix flake | `nix run .#deploy -- <host>` |
 | Stalwart admin settings (spam, TLS) | Stalwart RocksDB | Admin UI at `https://mail.<domain>/` |
 | DKIM signature (`mail` selector) | Stalwart RocksDB (Stalwart owns the keypair) + `tfvars.dkim_public_value` mirrored to DNS | `deploy` creates the signature, then `stalwart-cli ... dkim get-public-key mail` → paste to tfvars → `tf-apply` (see § 4) |
+| DKIM signature (`mail-ed25519` selector) | Stalwart RocksDB + `tfvars.dkim_ed25519_public_key` mirrored to DNS; signing switched by `tfvars.dkim_ed25519_sign` | `deploy` creates it; `get-public-key mail-ed25519` → tfvars → `tf-apply` → `dkim_ed25519_sign = true` → `deploy` (see [Adding the ed25519 signature](#adding-the-ed25519-signature)) |
 | DKIM / ARC / report signing rule | `auth.dkim.sign`, `auth.arc.seal`, `report.*.sign`, `sieve.trusted.sign` in `nix/host.nix` (TOML shadows the DB) | Edit `host.nix` + deploy. **Not** the admin UI. |
 | Managed board/role mailboxes + their passwords | `stalwart-mailbox-config.service` from `tfvars.board_mailboxes`; service password generated into `/etc/stalwart/board-mailbox-passwords.json` (root:brygge 0640) | Edit `board_mailboxes` + `nix run .#deploy`; read/rotate the password via the JSON file (see § Day 2 → Role mailbox passwords). **Not** the admin UI. |
 | Unmanaged personal accounts + passwords | Stalwart RocksDB | Admin UI (Management → Accounts) |

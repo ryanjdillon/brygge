@@ -187,6 +187,8 @@ Under **Stalwart 0.15.x** the 0.15 CLI has no way to import an externally-manage
 - **Stalwart owns the keypair.** `nix/host.nix` → `systemd.services.stalwart-dkim-config` runs after every boot and idempotently calls `stalwart-cli dkim create rsa <domain> mail mail`. The "already exists" failure on subsequent boots is swallowed.
 - **DNS mirrors the public half.** The operator copies the generated public key out of Stalwart and pastes it into `tfvars.dkim_public_value`, which `terraform/hetzner/dns.nix` publishes at `mail._domainkey.<domain>`.
 
+Mail is also signed with a second, ed25519 key (selector `mail-ed25519`) once `dkim_ed25519_sign` is on ([ADR MAIL-5](../../adr/mail.md#mail-5-dkim-is-dual-signed-rsa-2048--ed25519), [setup.md § Adding the ed25519 signature](setup.md#adding-the-ed25519-signature)). BIMI doesn't depend on it: Gmail, Yahoo and Apple pass DMARC on the RSA `mail` signature, so every check below stays on `mail`.
+
 ### One-time operator setup per club
 
 ```bash
