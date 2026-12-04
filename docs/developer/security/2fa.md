@@ -113,6 +113,6 @@ The encryption key for the TOTP secret comes from `TOTP_ENCRYPTION_KEY` in `/etc
 
 ## Related
 
-- [setup.md](../setup.md) — first-time deploy
+- [deploy.md](../deploy.md) — first-time deploy
 - [configuration.md](../configuration.md) — env var reference (search `TOTP_ENCRYPTION_KEY`)
 - [troubleshooting.md](../troubleshooting.md) — TOTP-specific entries

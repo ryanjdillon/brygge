@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Common issues and solutions for Brygge development and deployment.
+Common issues and solutions for Brygge development and deployment. Production runs on NixOS (see [deploy.md](deploy.md)); the deployment commands below run on that host.
 
 ---
 
@@ -50,14 +50,15 @@ Common issues and solutions for Brygge development and deployment.
 
 **Cause**: A migration failed partway through, leaving the schema_migrations table in a dirty state.
 
-**Fix**:
+**Fix**: Read the failed migration in the log, fix its SQL, then clear the dirty flag and run the migrations again (see [database.md](database.md)):
 ```bash
-docker compose -f deploy/docker-compose.yml run --rm migrate \
-  -path=/migrations -database "$DATABASE_URL" force <VERSION>
+ssh root@<host> journalctl -u brygge-migrate --no-pager
+ssh root@<host> 'sudo -u brygge psql brygge -c "UPDATE schema_migrations SET dirty = false;"'
+ssh root@<host> 'systemctl restart brygge-migrate brygge'
 ```
-Replace `<VERSION>` with the version number shown in the error. Then re-run migrations.
+If the failed migration committed only some of its statements, set `version` to the last migration that is fully applied in the same `UPDATE`.
 
-### Traefik not issuing TLS certificates
+### Caddy not issuing TLS certificates
 
 **Symptom**: Browser shows "connection not secure" or certificate errors.
 
@@ -65,10 +66,11 @@ Replace `<VERSION>` with the version number shown in the error. Then re-run migr
 - DNS A records not pointing to the server yet
 - Port 80 blocked by firewall (needed for ACME HTTP challenge)
 - Rate limit hit on Let's Encrypt (5 duplicate certs per week)
+- `admin_email` in tfvars is still the placeholder (see [deploy.md § Troubleshooting](deploy.md#troubleshooting))
 
-**Fix**: Check DNS propagation, ensure ports 80 and 443 are open, and inspect Traefik logs:
+**Fix**: Check DNS propagation, ensure ports 80 and 443 are open, and inspect the Caddy log:
 ```bash
-docker compose -f deploy/docker-compose.yml logs traefik
+ssh root@<host> journalctl -u caddy -f
 ```
 
 ### CSP errors in browser console
@@ -79,16 +81,16 @@ docker compose -f deploy/docker-compose.yml logs traefik
 
 **Fix**: If you need to allow a new external domain, update the CSP header in `backend/cmd/api/main.go` (search for `Content-Security-Policy`).
 
-### Vipps mock not receiving callbacks
+### Vipps mock not receiving callbacks (local dev)
 
-**Symptom**: Login works on the mock but the API never gets the callback.
+**Symptom**: A payment works on the mock but the API never gets the callback.
 
 **Cause**: The vipps-mock container sends webhooks to `http://api:8080/api/v1/webhooks/vipps` using Docker networking. If the API container isn't on the same Docker network, the callback fails.
 
-**Fix**: Ensure both `api` and `vipps-mock` are on the `brygge` network in `deploy/docker-compose.yml`. Check logs:
+**Fix**: Ensure both `api` and `vipps-mock` are on the `brygge` network in `deploy/docker-compose.dev.yml`. Check logs:
 ```bash
-docker compose -f deploy/docker-compose.yml logs vipps-mock
-docker compose -f deploy/docker-compose.yml logs api | grep -i vipps
+docker compose -f deploy/docker-compose.dev.yml logs vipps-mock
+docker compose -f deploy/docker-compose.dev.yml logs api | grep -i vipps
 ```
 
 ### SPA routes return 404
@@ -99,18 +101,19 @@ docker compose -f deploy/docker-compose.yml logs api | grep -i vipps
 
 **Fix**: This is handled by the `handleSPAFallback` middleware in `cmd/api/main.go`. If you see this issue, ensure the Vue dist was properly embedded during build (`just build`).
 
-### Container won't start after update
+### Service won't start after a deploy
 
-**Symptom**: API container exits immediately after `docker compose up -d`.
+**Symptom**: `brygge.service` fails or restarts in a loop after `just deploy`.
 
-**Fix**: Check logs for the specific error:
+**Fix**: Check the unit state and logs for the specific error:
 ```bash
-docker compose -f deploy/docker-compose.yml logs api --tail 50
+ssh root@<host> 'systemctl --failed'
+ssh root@<host> journalctl -u brygge -n 50 --no-pager
+ssh root@<host> journalctl -u brygge-migrate --no-pager
 ```
 Common causes:
-- Missing environment variables in `deploy/.env`
-- Database not ready yet (check `db` container health)
-- Migration needed (run `docker compose -f deploy/docker-compose.yml run --rm migrate`)
+- Missing environment variables in `/etc/brygge/env`
+- A failed migration: `brygge.service` requires `brygge-migrate.service` (see "Dirty migration state" above)
 
 ---
 
@@ -169,22 +172,16 @@ Common causes:
 
 ## Nuke and rebuild
 
-If all else fails, you can reset the entire local or production environment:
+If all else fails, you can reset the local environment:
 
 ```bash
-# Local dev
 just down
-docker volume rm $(docker volume ls -q | grep brygge) 2>/dev/null
+docker compose -f deploy/docker-compose.dev.yml down -v   # deletes the local db and redis volumes
 just setup
-
-# Production (destructive — loses all data)
-docker compose -f deploy/docker-compose.yml down -v
-docker compose -f deploy/docker-compose.yml up -d db redis
-docker compose -f deploy/docker-compose.yml run --rm migrate
-docker compose -f deploy/docker-compose.yml run --rm --entrypoint /brygge-seed api
-docker compose -f deploy/docker-compose.yml up -d
 ```
+
+To rebuild production, follow [deploy.md § Rebuild on a new server](deploy.md#rebuild-on-a-new-server) and restore from a backup.
 
 ---
 
-See also: [deploy.md](deploy.md) | [CONTRIBUTING.md](../../CONTRIBUTING.md) | [setup.md](setup.md)
+See also: [deploy.md](deploy.md) | [CONTRIBUTING.md](../../CONTRIBUTING.md)

@@ -1,6 +1,6 @@
-# Standalone Collector (docker-compose)
+# Local Collector for the dev stack (docker-compose)
 
-A self-contained dev/standalone setup: OTel Collector + Prometheus + Grafana running alongside Brygge in `docker-compose.yml`. Use this if you don't have an upstream collector and just want to see telemetry locally.
+A self-contained local setup: OTel Collector + Prometheus + Grafana running alongside the local dev stack in `deploy/docker-compose.dev.yml`. Use this if you don't have an upstream collector and just want to see telemetry locally. Production on NixOS uses the host collector in [local-collector.md](local-collector.md).
 
 ## docker-compose snippet
 

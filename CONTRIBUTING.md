@@ -52,11 +52,14 @@ nix develop
 # Install frontend dependencies
 cd frontend && npm install && cd ..
 
+# Local env file for the dev stack
+cp deploy/.env.example deploy/.env
+
 # Start the full local stack
-just dev
+just up
 ```
 
-`just dev` starts PostgreSQL, Redis, the Go API, and the Vue dev server using Docker Compose with the development overlay (`deploy/docker-compose.dev.yml`).
+`just up` starts PostgreSQL, Redis, the Go API, MailPit, the Vipps mock and the Vue dev server. It uses the local dev Compose stack (`deploy/docker-compose.dev.yml`). Production runs on NixOS, not Compose (see [docs/developer/deploy.md](docs/developer/deploy.md)).
 
 The API is available at `http://localhost:8080` and the Vue dev server at `http://localhost:5173` (with hot module replacement).
 
@@ -90,16 +93,14 @@ The API is available at `http://localhost:8080` and the Vue dev server at `http:
 │   └── sqlc.yaml               sqlc configuration
 │
 ├── deploy/
-│   ├── docker-compose.yml      Production Compose file
-│   ├── docker-compose.dev.yml  Development overlay
-│   ├── .env.example            Documented configuration template
-│   └── traefik/                Traefik config templates
+│   ├── docker-compose.dev.yml  Local development stack
+│   └── .env.example            Environment variable reference
 │
-├── scripts/
-│   └── brygge.sh               Deployment CLI wrapper
+├── nix/                        NixOS production host and service modules
+├── terraform/                  Terranix infrastructure (Hetzner VM, DNS)
+├── scripts/                    Deploy, migration-check and docs-check helpers
 │
 ├── docs/
-│   ├── setup.md                Non-developer deployment guide
 │   ├── contributing.md         This file
 │   ├── deploy.md               Deployment guide with provider instructions
 │   └── k8s.md                  Kubernetes portability notes
@@ -107,7 +108,7 @@ The API is available at `http://localhost:8080` and the Vue dev server at `http:
 ├── flake.nix                   Nix dev shell definition
 ├── flake.lock                  Pinned Nix inputs
 ├── justfile                    Task runner recipes
-├── Dockerfile                  Production container image
+├── Dockerfile                  Dev API image (dev target)
 └── .github/workflows/ci.yml   GitHub Actions CI pipeline
 ```
 
@@ -122,7 +123,7 @@ The API is available at `http://localhost:8080` and the Vue dev server at `http:
    git checkout -b feat/your-feature
    ```
 
-2. Make your changes. The Vue dev server hot-reloads. For Go changes, restart the API container or re-run `just dev`.
+2. Make your changes. The Vue dev server hot-reloads. For Go changes, restart the API container or re-run `just up`.
 
 3. Run linting and tests before committing:
    ```bash
@@ -134,7 +135,7 @@ The API is available at `http://localhost:8080` and the Vue dev server at `http:
 
 | Recipe            | Description                                  |
 |-------------------|----------------------------------------------|
-| `just dev`        | Start the full local development stack       |
+| `just up`         | Start the full local development stack       |
 | `just down`       | Stop the local development stack             |
 | `just test`       | Run all tests (Go + Vitest + Playwright)     |
 | `just test-go`    | Run Go tests only                            |

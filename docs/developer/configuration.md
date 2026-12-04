@@ -1,6 +1,6 @@
 # Configuration
 
-Brygge is configured entirely via environment variables. In production, set these in `deploy/.env` (see `deploy/.env.example` for a template).
+Brygge is configured entirely via environment variables. In production (NixOS), the systemd unit sets the non-secret values from `clubConfig`, and the secrets go in `/etc/brygge/env` (see [deploy.md](deploy.md), step 6). For local development, copy `deploy/.env.example` to `deploy/.env`. `deploy/.env.example` is the template for both.
 
 ---
 
@@ -14,12 +14,12 @@ Brygge is configured entirely via environment variables. In production, set thes
 | `DEV_QUERY_TOKENS_ENABLED` | No | `false`           | Mounts `POST /api/v1/dev/query` for developer bearer tokens and allows admins to mint them (Admin → Developer tokens), so an external tool can query without a session or SSH (BRY-115). Off by default; requires `DEV_QUERY_DATABASE_URL`. See [security/dev-query.md](security/dev-query.md). |
 | `REDIS_URL`    | Yes      | —                       | Redis connection string                           |
 | `FRONTEND_URL` | No       | `http://localhost:5173` | Base URL for frontend (used in magic link emails) |
-| `TRUSTED_PROXY_CIDRS` | No | `127.0.0.0/8,::1/128` | Comma-separated CIDRs of reverse proxies whose `X-Forwarded-For` is believed for the client IP (rate limits, sessions, audit). Replaces the default. Leave unset behind Caddy on the same host; the docker-compose/Traefik deploy sets `172.16.0.0/12`, and the compose dev overlay sets `127.0.0.0/8,::1/128,172.16.0.0/12` so the Vite dev proxy counts (the E2E rate-limit isolation relies on it). A malformed entry stops the API at startup. See [invariants.md](reference/invariants.md#the-client-ip-is-rremoteaddr-set-only-from-a-trusted-proxy). |
+| `TRUSTED_PROXY_CIDRS` | No | `127.0.0.0/8,::1/128` | Comma-separated CIDRs of reverse proxies whose `X-Forwarded-For` is believed for the client IP (rate limits, sessions, audit). Replaces the default. Leave unset behind Caddy on the same host; the local dev stack sets `127.0.0.0/8,::1/128,172.16.0.0/12` so the Vite dev proxy counts (the E2E rate-limit isolation relies on it). A malformed entry stops the API at startup. See [invariants.md](reference/invariants.md#the-client-ip-is-rremoteaddr-set-only-from-a-trusted-proxy). |
 | `CLUB_SLUG`    | No       | `brygge`                | Selects the club row; per-club DB settings and feature overrides are read by this slug. A deployment serves one club: the background jobs that act for "the club" (the automatic booking run, the Stripe balance sync) resolve it by this slug |
 | `CLUB_NAME`    | Yes      | —                       | Human-readable club name in the UI and email subjects. Unset → the NavBar says "Brygge" and emails say "your club" |
 | `DOMAIN`       | Yes      | `localhost`             | Public domain, used in email footers and canonical URLs |
 | `DISABLE_API_DOCS` | No   | —                       | `true` stops mounting the OpenAPI docs at `/api/docs` |
-| `TZ`           | No       | the host's zone         | The process's local time zone. It must be the club's: Stripe postings are dated on the local calendar day of the transaction (`created_at` in `time.Local`), and a membership cancelled online ends on 31 December of the local year, with the daily job deactivating from the next local day (BRY-633). NixOS sets it through `time.timeZone = clubConfig.timezone` (no env var needed); the docker-compose deploy sets `TZ` in `deploy/.env` |
+| `TZ`           | No       | the host's zone         | The process's local time zone. It must be the club's: Stripe postings are dated on the local calendar day of the transaction (`created_at` in `time.Local`), and a membership cancelled online ends on 31 December of the local year, with the daily job deactivating from the next local day (BRY-633). NixOS sets it through `time.timeZone = clubConfig.timezone` (no env var needed); for local dev, set `TZ` in `deploy/.env` |
 
 In NixOS deploys `CLUB_SLUG`, `CLUB_NAME` and `DOMAIN` come from `clubConfig` (see the env-layering rules in the repo's `AGENTS.md`); don't put them in the secrets env file.
 
@@ -69,7 +69,7 @@ Required with `ses`: `SES_REGION`, `SES_CONFIGURATION_SET`, `AWS_ACCESS_KEY_ID`,
 
 ### Contact form recipient
 
-The public contact form (`POST /api/v1/contact`) mails each message to the club's **secretary** address, falling back to the **chairman** address. Both are club settings, edited under Admin > Site settings (`secretary_email`, `chairman_email` on the `clubs` row); nothing is configured through the environment, so Compose and NixOS deploys behave the same. Nothing is hard-coded: a club with neither address set gets no delivery.
+The public contact form (`POST /api/v1/contact`) mails each message to the club's **secretary** address, falling back to the **chairman** address. Both are club settings, edited under Admin > Site settings (`secretary_email`, `chairman_email` on the `clubs` row); nothing is configured through the environment, so local dev and NixOS behave the same. Nothing is hard-coded: a club with neither address set gets no delivery.
 
 - The mail comes from `EMAIL_FROM`; the submitter's address is set as `Reply-To` (this replaces `EMAIL_REPLY_TO` for these messages), so answering from the inbox reaches the visitor.
 - With neither address set the form answers 503 `contact_recipient_not_configured`, and without `SMTP_HOST`/`EMAIL_FROM` it answers 503 `mail_not_configured`. A failed send answers 502 `contact_delivery_failed`. The page tells the visitor to retry or use the addresses listed on it; nothing is queued or retried.
@@ -271,4 +271,4 @@ Feature flags have two layers since migration 000049: env-var defaults (set at d
 
 ---
 
-See also: [deploy.md](deploy.md) | [mail/setup.md](mail/setup.md) | [otel/index.md](otel/index.md) | [setup.md](setup.md)
+See also: [deploy.md](deploy.md) | [mail/setup.md](mail/setup.md) | [otel/index.md](otel/index.md)

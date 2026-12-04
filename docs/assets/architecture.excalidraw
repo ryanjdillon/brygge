@@ -26,7 +26,7 @@
       "y": 30,
       "width": 160,
       "height": 50,
-      "text": "Traefik\nTLS & Routing",
+      "text": "Caddy\nTLS & Routing",
       "fontSize": 18,
       "fontFamily": 1,
       "textAlign": "center",

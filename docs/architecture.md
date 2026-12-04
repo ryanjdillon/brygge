@@ -37,4 +37,4 @@ Turning a flag off removes both the routes and the navigation entries — no dea
 
 ## Deployment shape
 
-A single VPS runs the Brygge image, Postgres, Redis, Traefik, Stalwart (mail), and optionally Dendrite for the forum. Backups live on S3-compatible object storage. The standard target is a Hetzner CAX11 — see [developer/deploy.md](developer/deploy.md) for the full walkthrough.
+A single Hetzner VM runs NixOS with the Brygge binary, Postgres, Redis, Caddy (reverse proxy and TLS), Stalwart (mail), and optionally Dendrite for the forum, all as systemd services. Backups live on S3-compatible object storage. See [developer/deploy.md](developer/deploy.md) for the full walkthrough.

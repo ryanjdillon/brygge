@@ -2,9 +2,9 @@
   <!-- ── Background ── -->
   <rect width="840" height="440" fill="#ffffff" rx="8"/>
 
-  <!-- ── Traefik ── -->
+  <!-- ── Caddy ── -->
   <rect x="290" y="24" width="230" height="68" rx="12" fill="#e0e7ff" stroke="#6366f1" stroke-width="2"/>
-  <text x="405" y="52" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="600" fill="#1e293b">Traefik</text>
+  <text x="405" y="52" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="600" fill="#1e293b">Caddy</text>
   <text x="405" y="74" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" fill="#64748b">TLS termination &amp; routing</text>
 
   <!-- ── Go API ── -->
@@ -32,7 +32,7 @@
   <text x="398" y="353" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="600" fill="#1e293b">Redis 7</text>
   <text x="398" y="375" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" fill="#64748b">Cache &amp; sessions</text>
 
-  <!-- ── Arrows: Traefik → services ── -->
+  <!-- ── Arrows: Caddy → services ── -->
   <path d="M 350,92 C 340,120 260,140 240,164" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
   <polygon points="236,158 240,168 246,160" fill="#94a3b8"/>
 

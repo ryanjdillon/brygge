@@ -22,8 +22,9 @@ A high level inventory. For why and how the pieces connect see [architecture.md]
 
 ## Infrastructure
 
-- **Docker Compose** with **Traefik v2.11** as the edge proxy (auto TLS via Let's Encrypt)
-- Multi-stage `Dockerfile` produces a distroless image; the production binary embeds the Vue dist via `go:embed`
+- **NixOS** on one Hetzner VM, deployed from the flake (`just deploy`); **Caddy** is the edge proxy (auto TLS via Let's Encrypt)
+- The production binary embeds the Vue dist via `go:embed`; Nix builds it
+- **Docker Compose** runs the local dev stack only (`deploy/docker-compose.dev.yml`)
 - **Dendrite** (Matrix) + **Element Web** for the integrated forum
 - **Stalwart** for self-hosted SMTP; **MailPit** in dev so nothing ever escapes the host
 - **GitHub Actions** for lint, test, security scan, build, deploy

@@ -44,9 +44,6 @@ terraform/terraform.tfvars
 terraform/terraform.tfvars.*.bak
 terraform/terraform.tfvars.old
 
-# Docker
-deploy/traefik/acme.json
-
 # Testing
 coverage/
 frontend/coverage/

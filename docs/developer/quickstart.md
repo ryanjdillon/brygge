@@ -20,6 +20,9 @@ nix develop
 
 cd frontend && npm install && cd ..
 
+# Env file for the dev stack (the API container reads it)
+cp deploy/.env.example deploy/.env
+
 # Postgres + Redis + Go API (hot reload) + Vite dev server
 just up
 ```
@@ -47,15 +50,14 @@ just generate          # regenerate sqlc Go from queries
 just api-types         # regenerate frontend types from OpenAPI
 
 just build             # production binary with embedded SPA
-just docker-build      # ARM64 image
 ```
 
 ## Where things live
 
 - `backend/` — Go API, migrations, sqlc queries
 - `frontend/` — Vue 3 SPA
-- `deploy/` — Compose files + Traefik config
-- `scripts/brygge.sh` — deploy CLI used in production
+- `deploy/` — local dev Compose stack + `.env.example` (the env var reference)
+- `nix/`, `flake.nix`, `terraform/` — the NixOS production deploy (see [deploy.md](deploy.md))
 - `docs/` — everything you're reading
 
 For the deeper tour see [../architecture.md](../architecture.md) and [contributing](../../CONTRIBUTING.md).

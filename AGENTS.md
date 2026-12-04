@@ -191,7 +191,7 @@ GitHub Actions on push/PR to main: lint (nix + golangci-lint + eslint), test-go 
 
 ## Deployment
 
-Production deploys go through the flake (NixOS on a Hetzner VM): `just deploy <host>`, see [docs/developer/deploy.md](docs/developer/deploy.md). The docker-compose path (`deploy/docker-compose.yml`), its services and its operations commands are in [deploy.md § docker-compose deploys](docs/developer/deploy.md#docker-compose-deploys).
+Production deploys go through the flake (NixOS on a Hetzner VM): `just deploy <host>`, see [docs/developer/deploy.md](docs/developer/deploy.md). This is the only production install path; `deploy/docker-compose.dev.yml` is the local dev stack only.
 
 Direct psql on a NixOS host needs peer auth as the `brygge` OS user (root gets "Peer authentication failed"): `sudo -u brygge psql "postgres:///brygge?host=/run/postgresql&sslmode=disable" -c "<SQL>"`.
 
@@ -227,8 +227,6 @@ Each runtime variable Brygge reads lives in **exactly one** of three layers. Kee
 - A var must NOT appear in two layers — drift risk; precedence falls out of systemd unit ordering and isn't intentional.
 - The env file must NOT carry non-secret config — when forgotten, the site silently defaults instead of failing loudly. (Symptom: NavBar shows literal "Brygge", magic-link emails say "your club".)
 - The systemd unit must NOT carry secrets — anything in `services.X.environment` ends up in `/nix/store`, which is world-readable.
-
-**docker-compose deploys** are a separate path. `deploy/.env` (copied from `.env.example`) carries all three layers' worth of values for that path — there's no nix to inject. The `[nix-injected]` tags in `.env.example` mark which lines exist only for compose deploys.
 
 ## Known issues (non-blocking)
 

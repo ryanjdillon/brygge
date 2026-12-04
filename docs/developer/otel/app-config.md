@@ -23,7 +23,7 @@ OTEL_TRACES_SAMPLER_ARG=0.1
 
 | Deployment | Where |
 |------------|-------|
-| Local dev / docker-compose | `deploy/.env` or `environment:` block of the `api` service in `deploy/docker-compose.yml` |
+| Local dev (docker-compose) | `deploy/.env` or `environment:` block of the `api` service in `deploy/docker-compose.dev.yml` |
 | NixOS VM | `services.brygge.extraEnvironment` in `nix/host.nix` (already wired to the local collector at `http://127.0.0.1:4317`) |
 
 ## NixOS production defaults
