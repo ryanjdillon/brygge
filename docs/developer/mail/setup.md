@@ -120,7 +120,7 @@ Operator one-time setup per club:
 #    Stalwart on first run (idempotent — repeat runs are no-ops).
 #    Stalwart 0.15 generates a 2048-bit RSA keypair internally; there
 #    is no flag to choose another size.
-nix run .#deploy
+just deploy <host>
 
 # 2. Derive the chunked TXT value on the server and save it locally.
 #    Two non-obvious bits inside the SSH script:
@@ -225,6 +225,8 @@ Guards: the flake refuses to evaluate with `dkim_ed25519_sign = true` and an emp
 Check a sent message: Gmail's "Show original" still shows only `dkim=pass header.s=mail` (Gmail doesn't verify ed25519). The raw headers carry two `DKIM-Signature:` headers, one `a=rsa-sha256; s=mail` and one `a=ed25519-sha256; s=mail-ed25519`. A receiver that verifies ed25519 (for example an [RFC 8463](https://www.rfc-editor.org/rfc/rfc8463) test service) should report `pass` for both.
 
 To roll back, set `dkim_ed25519_sign = false` and deploy. Leave the DNS record in place: it does no harm, and turning signing on again needs it.
+
+**Rebuilding the host or restoring Stalwart's database:** the unit then creates a new `mail-ed25519` key that does not match the DNS record, and the `WARN` above goes only to the unit's journal, which no alert reads. Set `dkim_ed25519_sign = false` before that deploy, then repeat steps 2 to 5. After the switch goes on, read Yahoo's aggregate reports for a week: Yahoo does not verify ed25519 and records `perm_fail` for it ([ADR MAIL-5](../../adr/mail.md#mail-5-dkim-is-dual-signed-rsa-2048--ed25519)).
 
 #### How signing is selected
 
