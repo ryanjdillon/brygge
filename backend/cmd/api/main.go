@@ -511,7 +511,7 @@ func main() {
 		serveFrontend(r, frontendFS)
 	}
 
-	addr := fmt.Sprintf(":%d", cfg.Port)
+	addr := cfg.ListenAddr()
 	srv := &http.Server{
 		Addr:         addr,
 		Handler:      r,
