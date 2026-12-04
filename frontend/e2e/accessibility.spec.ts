@@ -9,6 +9,7 @@ const publicPages = [
   { name: 'Pricing', path: '/pricing' },
   { name: 'Contact', path: '/contact' },
   { name: 'Directions', path: '/directions' },
+  { name: 'Not found', path: '/no-such-page' },
 ]
 
 for (const page of publicPages) {
