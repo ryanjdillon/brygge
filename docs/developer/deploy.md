@@ -25,7 +25,7 @@ Brygge is deployed to a single Hetzner Cloud VM running **NixOS**, provisioned d
                                            ┌─────────────────────────────┐
                                            │ services.brygge (systemd)   │
                                            │ postgres • redis • caddy    │
-                                           │ dendrite • element • kuma   │
+                                           │ dendrite • stalwart • kuma  │
                                            └─────────────────────────────┘
 ```
 
@@ -179,25 +179,20 @@ Host <server-ip> <domain> brygge
 
 ### 6. Install secrets
 
-The `brygge` and `brygge-migrate` systemd units read a root-owned EnvironmentFile at `/etc/brygge/env`. Create it on the server:
+The `brygge` and `brygge-migrate` systemd units read a root-owned EnvironmentFile at `/etc/brygge/env`. The file holds the secrets and the mail settings. The NixOS unit sets the other values (`DOMAIN`, `DATABASE_URL`, `REDIS_URL`, `CLUB_*`, `S3_*`, `FEATURE_*`, `OTEL_*`) from `clubConfig`. They are the lines tagged `[nix-injected]` in [`deploy/.env.example`](../../deploy/.env.example), which lists every variable. Create the file on the server:
 
 ```bash
-JWT_SECRET=$(openssl rand -base64 48)
 ssh root@<server-ip> 'install -m 0400 -o root -g root /dev/stdin /etc/brygge/env' <<EOF
-JWT_SECRET=${JWT_SECRET}
+# Encrypts the admin TOTP secrets (openssl rand -hex 32). Do not rotate after enrolment.
+TOTP_ENCRYPTION_KEY=
 
-# Database and cache — NixOS uses Unix sockets (not docker hostnames)
-DATABASE_URL=postgres:///brygge?host=/run/postgresql&sslmode=disable
-REDIS_URL=unix:///run/redis-brygge/redis.sock
-
-# Matrix (brygge talks to dendrite on loopback; public URL is matrix.<domain>)
-MATRIX_HOMESERVER_URL=http://127.0.0.1:8008
-
-# Vipps (client ID/secret, MSN, subscription key — from vippsmobilepay.com)
+# Vipps ePayment (portal.vipps.no). VIPPS_WEBHOOK_SECRET comes from
+# just vipps-webhook-register, after the credentials verify.
 VIPPS_CLIENT_ID=
 VIPPS_CLIENT_SECRET=
 VIPPS_SUBSCRIPTION_KEY=
 VIPPS_MSN=
+VIPPS_WEBHOOK_SECRET=
 
 # Mail (self-hosted Stalwart; see docs/developer/mail/setup.md).
 # The relay@ principal is provisioned declaratively from
@@ -210,20 +205,17 @@ SMTP_PASSWORD=
 EMAIL_FROM=<Club Name> <relay@<domain>>
 EMAIL_REPLY_TO=post@<domain>
 
-# S3-compatible object storage (documents, chart tiles, etc.)
-S3_ENDPOINT=https://nbg1.your-objectstorage.com
-S3_BUCKET=brygge-documents
-S3_ACCESS_KEY=
-S3_SECRET_KEY=
-S3_REGION=nbg1
+# Matrix forum and web push
+DENDRITE_SERVICE_TOKEN=
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
 EOF
 ```
 
 Critical notes on the env file format:
 
 - **systemd's parser is stricter than a docker `.env` parser.** No `export` prefix, no inline `#` comments on value lines, quoted values only with `"..."` (not `'...'`).
-- **Unix sockets for DB/Redis.** If you copy a local dev `deploy/.env`, replace `DATABASE_URL=postgres://brygge:brygge@db:5432/...` with the socket form above. The module does NOT default this — systemd's `EnvironmentFile` overrides any `Environment=` directive set in Nix.
-- **Do not set `DOMAIN`** in this file. The Nix module passes it in from `clubConfig.domain`; the EnvironmentFile would override it.
+- **Do not set the `[nix-injected]` variables** in this file, for example `DOMAIN`, `DATABASE_URL` or `REDIS_URL`. The EnvironmentFile overrides the values that the Nix module sets. A local dev `deploy/.env` names the docker hostnames `db` and `redis`, so do not copy it to the server.
 - **The legal bucket's retention is yours to set.** `S3_BUCKET_LEGAL` holds faktura PDFs and bilag vouchers, which bokføringsloven requires kept for the retention period. Neither terraform nor the nix module sets a lifecycle or retention policy on it: set one on the bucket by hand (no expiry rule shorter than the legal period; object lock if you want deletes refused) and check it after any bucket change. See [configuration.md](configuration.md).
 
 Kick off the services:
@@ -268,16 +260,15 @@ Follow [mail/setup.md](mail/setup.md) for:
 
 Once `SMTP_HOST`/`SMTP_PASSWORD` are filled in `/etc/brygge/env` and `brygge.service` is restarted, magic-link login via self-hosted mail works end-to-end.
 
-All four should respond 200 within ~60 seconds:
+All three should respond 200 within ~60 seconds:
 
 ```bash
 curl -sI https://klubb.no/api/health
 curl -sI https://matrix.klubb.no/_matrix/client/versions
-curl -sI https://element.klubb.no
 curl -sI https://status.klubb.no
 ```
 
-### 8. Seed demo data (optional)
+### 9. Seed demo data (optional)
 
 ```bash
 ssh root@<server-ip> 'sudo -u brygge brygge-seed'
@@ -290,10 +281,10 @@ ssh root@<server-ip> 'sudo -u brygge brygge-seed'
 Every change — app code, service config, kernel upgrade — goes through one command:
 
 ```bash
-nix run .#deploy -- <server-ip-or-hostname>
+just deploy klokkarvikbaatlag.no    # just migrate-check, then nix run .#deploy
 ```
 
-Under the hood, deploy-rs:
+`nix run .#deploy -- <server-ip-or-hostname>` runs the deploy without the `migrate-check` gate. Under the hood, deploy-rs:
 - builds the new system closure on your workstation
 - copies the closure to the server
 - activates it with a health check and an automatic rollback window
@@ -426,7 +417,6 @@ All point to the brygge server's IPv4:
 |-------|----------------------|----------------------------------------|
 | A     | `@`                  | Main site, API                         |
 | A     | `matrix`             | Dendrite (Matrix)                      |
-| A     | `element`            | Element Web                            |
 | A     | `status`             | Uptime Kuma                            |
 | A     | `mail`               | Stalwart (SMTP/IMAP/JMAP)              |
 | A     | `webmail`            | Bulwark webmail                        |
@@ -496,7 +486,7 @@ The server itself is disposable — rebuild it from the flake at any time. Data 
 - `/var/lib/uptime-kuma` — monitor config and history
 - `/etc/brygge/env` — secrets file (not declared in Nix)
 
-Enable **Hetzner Snapshots** (20% of server cost, daily automatic) for filesystem-level protection, and run pg_dump on a cron for logical backups:
+The host runs a nightly `pg_dump` to S3 (`services.brygge.backup`, see [database.md § Automated backups](database.md#automated-backups)). Enable **Hetzner Snapshots** (20% of server cost, daily automatic) for filesystem-level protection. For a manual logical backup:
 
 ```bash
 ssh root@<host> 'sudo -u postgres pg_dumpall | gzip' > backup-$(date +%Y%m%d).sql.gz
@@ -538,11 +528,7 @@ zcat backup-YYYYMMDD.sql.gz | ssh root@<new-ip> 'sudo -u postgres psql'
 
 ### `brygge-migrate-start[...]: error: failed to open database: dial tcp: lookup db`
 
-Your env file has a `DATABASE_URL` that references a docker hostname (`db`). Replace with the Unix socket form:
-
-```
-DATABASE_URL=postgres:///brygge?host=/run/postgresql&sslmode=disable
-```
+`/etc/brygge/env` sets a `DATABASE_URL` that names a docker hostname (`db`). Remove the line: the Nix module sets the Unix socket form.
 
 ### Caddy: `contact email has invalid domain`
 

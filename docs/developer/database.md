@@ -131,7 +131,9 @@ Local dev:
 
 ```sh
 just migrate         # apply all pending up migrations
-just migrate-down 1  # roll back N
+# roll back N (here 1); there is no just recipe for this
+docker compose -f deploy/docker-compose.dev.yml run --rm migrate -path=/migrations \
+  -database 'postgres://brygge:brygge@db:5432/brygge?sslmode=disable' down 1
 ```
 
 Manually on the server (almost never needed — the deploy does it):

@@ -145,13 +145,13 @@ For single-test examples and full dev workflow, see [CONTRIBUTING.md](CONTRIBUTI
 
 ### Backend (`backend/`)
 
-- **Go 1.25** with **chi/v5** router, **PostgreSQL 16** (pgx/v5 + sqlc), **Redis 7** (cache/sessions)
+- **Go 1.26** with **chi/v5** router, **PostgreSQL 16** (pgx/v5 + sqlc), **Redis 7** (cache/sessions)
 - Routes in `cmd/api/routes.go` (`newRouter`), one handler struct per domain, auth via server-side sessions (`middleware.AuthenticateSession`)
 - Claims: `middleware.GetClaims(ctx)` → `*middleware.Claims` (UserID, ClubID, Roles)
 - Pagination: `shared.PaginatedResponse` → `{ items, limit, offset, has_more }`
-- Feature flags: `cfg.Features.{Bookings, Projects, Calendar, Commerce, Communications}`
+- Feature flags: `cfg.Features.{Bookings, Projects, Calendar, Commerce, Accounting, DemoAuth}`
 - Rate limiting: strict (5/min), standard (30/min), authed (120/min)
-- Migrations: single baseline `000001_init` (consolidated), sqlc queries in `queries/`, generated code in `gen/`
+- Migrations: consolidated baseline `000001_init` plus sequential files after it, sqlc queries in `queries/`, generated code in `gen/`
 
 ### Frontend (`frontend/`)
 
@@ -159,7 +159,7 @@ For single-test examples and full dev workflow, see [CONTRIBUTING.md](CONTRIBUTI
 - **Shadcn-vue** + TailwindCSS 4, **lucide-vue-next** icons, **MapLibre GL** for maps
 - **openapi-fetch** typed client in `src/lib/apiClient.ts` → `useApiClient()` + `unwrap()`
 - Composables in `src/composables/` wrap API calls with TanStack Query
-- Routes: public `/`, portal `/portal/` (16 pages), admin `/admin/` (25 pages)
+- Routes (`src/router/index.ts`): public `/`, portal `/portal/`, admin `/admin/`
 - Legacy `fetchApi` in `useApi.ts` for 2 endpoints not yet in OpenAPI spec
 
 ### OpenAPI pipeline
@@ -187,7 +187,7 @@ Spec generation (`backend/cmd/openapi/main.go`) → `just api-types` → `fronte
 
 ## CI Pipeline
 
-GitHub Actions on push/PR to main: lint (nix + golangci-lint + eslint), test-go (with coverage profiling), test-vue, api-types (spec freshness), build, nix flake check. Security scans: `govulncheck` and `npm audit` block merges; `gosec` and `trivy` run as `continue-on-error`. Renovate updates Go modules, npm deps, GitHub Actions, and Docker images (the shared preset in `ryanjdillon/workflows`); `update-flake-lock.yml` updates `flake.lock` weekly.
+GitHub Actions on push/PR to main: lint (nix + golangci-lint + eslint), test-go (with coverage profiling), test-vue, api-types (spec freshness), build, docs (`scripts/check-docs.sh`), nix flake check. Security scans: `gosec`, `govulncheck` and `npm audit` block merges; only `trivy` runs as `continue-on-error`. Renovate updates Go modules, npm deps, GitHub Actions, and Docker images (the shared preset in `ryanjdillon/workflows`); `update-flake-lock.yml` updates `flake.lock` weekly.
 
 ## Deployment
 
@@ -241,7 +241,7 @@ Real issues that have been encountered in passing but are deliberately out of sc
 - **Go integration tests**: Real Postgres/Redis via testcontainers. Run with `-count=1` to bypass cache
 - **Vue tests**: `mountWithPlugins()` from `src/test/test-utils.ts`, mock lucide-vue-next icons
 - **E2E**: Playwright specs in `frontend/e2e/`. Not yet in CI (local only). Stack helpers (psql via `docker exec`, Mailpit, per-test rate-limit IP) in `frontend/e2e/support/stack.ts`; env vars in CONTRIBUTING.md §6
-- **CI**: `api-types` freshness check catches stale OpenAPI types. Security jobs are `continue-on-error` — failures don't block merge
+- **CI**: `api-types` freshness check catches stale OpenAPI types. Only the `scan-trivy` job is `continue-on-error`; the other security jobs block merge
 
 # SYSTEM.md
 
