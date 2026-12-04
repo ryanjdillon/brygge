@@ -150,13 +150,19 @@ journalctl -u brygge-migrate -e        # check the result
   current version. Don't `INSERT` extra rows into it manually — golang-
   migrate treats anything but a single row as a corrupted state.
 
-If a deploy fails mid-migration, the table is left in `dirty=true`. Fix
-the SQL, then:
+If a deploy fails mid-migration, the table is left at version N with
+`dirty=true`, and N did not finish. Fix the SQL of migration N (keep every
+statement idempotent), then set the version back to N-1 so that N runs
+again:
 
 ```sh
-sudo -u postgres psql brygge -c "UPDATE schema_migrations SET dirty = false;"
+sudo -u brygge psql "postgres:///brygge?host=/run/postgresql&sslmode=disable" \
+  -c "UPDATE schema_migrations SET version = <N-1>, dirty = false;"
 systemctl restart brygge-migrate
 ```
+
+Do not only clear `dirty`: golang-migrate then treats N as applied and
+skips the rest of it.
 
 ## Automated backups
 

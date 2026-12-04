@@ -27,7 +27,7 @@ If you prefer not to use Nix, install the following tools manually:
 | sqlc              | latest  | SQL-to-Go code generation        |
 | golang-migrate    | latest  | Database migration CLI           |
 | golangci-lint     | latest  | Go linting                       |
-| Docker + Compose  | latest  | Local services and deployment    |
+| Docker + Compose  | latest  | Local services (dev stack)       |
 | just              | latest  | Task runner                      |
 | psql              | 16      | PostgreSQL client (optional)     |
 | redis-cli         | 7       | Redis client (optional)          |

@@ -1,14 +1,14 @@
 # Kubernetes Portability Notes
 
-Brygge is designed for Docker Compose on a single VPS, but the architecture has no Docker-specific dependencies. This document outlines how to migrate to Kubernetes if your deployment outgrows a single server.
+Production runs on one NixOS VM with Caddy ([deploy.md](deploy.md)). The architecture has no host-specific dependencies. This document is a sketch of how Brygge could move to Kubernetes if a deployment outgrows a single server. Nothing here is in use.
 
 ---
 
 ## Traefik labels to IngressRoute CRDs
 
-The Docker Compose setup uses Traefik labels for routing. These map directly to Traefik IngressRoute custom resources on Kubernetes. Traefik is also an official Kubernetes Ingress Controller, so the mental model carries over.
+The removed Docker Compose setup (BRY-697) used Traefik labels for routing. They are kept here as an example, because they map directly to Traefik IngressRoute custom resources on Kubernetes. Traefik is also an official Kubernetes Ingress Controller, so the mental model carries over.
 
-### Docker Compose label (current)
+### Docker Compose label (former setup, for reference)
 
 ```yaml
 labels:
