@@ -7,7 +7,7 @@ Spin up a local Brygge stack for development.
 - Docker (with the Compose plugin)
 - One of:
   - [Nix](https://nixos.org/) with flakes enabled (provides every other tool at the right version)
-  - Or, manually: Go 1.25+, Node.js 22+, [`just`](https://just.systems/)
+  - Or, manually: Go 1.26+, Node.js 22+, [`just`](https://just.systems/)
 
 ## First run
 

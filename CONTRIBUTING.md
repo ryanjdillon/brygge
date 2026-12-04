@@ -22,7 +22,7 @@ If you prefer not to use Nix, install the following tools manually:
 
 | Tool              | Version | Purpose                          |
 |-------------------|---------|----------------------------------|
-| Go                | 1.25+   | Backend                          |
+| Go                | 1.26+   | Backend                          |
 | Node.js           | 22+     | Frontend                         |
 | sqlc              | latest  | SQL-to-Go code generation        |
 | golang-migrate    | latest  | Database migration CLI           |
@@ -31,12 +31,6 @@ If you prefer not to use Nix, install the following tools manually:
 | just              | latest  | Task runner                      |
 | psql              | 16      | PostgreSQL client (optional)     |
 | redis-cli         | 7       | Redis client (optional)          |
-
-Atlas is not yet in nixpkgs. Install it separately if you need migration linting:
-
-```bash
-curl -sSf https://atlasgo.sh | sh
-```
 
 ---
 
@@ -72,7 +66,7 @@ The API is available at `http://localhost:8080` and the Vue dev server at `http:
 ├── frontend/                   Vue 3 + TypeScript SPA
 │   ├── src/
 │   │   ├── components/ui/      Shadcn-vue components (source-owned)
-│   │   ├── locales/            i18n translation files (nb.json, en.json)
+│   │   ├── locales/            i18n translation files (8 locales, nb primary)
 │   │   ├── views/              Route-level page components
 │   │   ├── stores/             Pinia stores
 │   │   └── router/             Vue Router configuration
@@ -95,16 +89,18 @@ The API is available at `http://localhost:8080` and the Vue dev server at `http:
 ├── deploy/
 │   ├── docker-compose.dev.yml  Local development stack
 │   └── .env.example            Environment variable reference
+├── dev/vipps-mock/             Vipps API mock for the dev stack
 │
 ├── nix/                        NixOS production host and service modules
 ├── terraform/                  Terranix infrastructure (Hetzner VM, DNS)
-├── scripts/                    Deploy, migration-check and docs-check helpers
+├── scripts/                    Deploy dry-run, migration-check, alerts and docs-check helpers
 │
-├── docs/
-│   ├── contributing.md         This file
-│   ├── deploy.md               Deployment guide with provider instructions
+├── docs/                       All docs, indexed at docs/index.md
+│   ├── developer/              Setup, deploy, configuration, reference
+│   ├── user/                   In-app guides
+│   └── adr/                    Decision records
 │
-├── flake.nix                   Nix dev shell definition
+├── flake.nix                   Nix dev shell, package, NixOS host and deploy apps
 ├── flake.lock                  Pinned Nix inputs
 ├── justfile                    Task runner recipes
 ├── Dockerfile                  Dev API image (dev target)
@@ -122,7 +118,7 @@ The API is available at `http://localhost:8080` and the Vue dev server at `http:
    git checkout -b feat/your-feature
    ```
 
-2. Make your changes. The Vue dev server hot-reloads. For Go changes, restart the API container or re-run `just up`.
+2. Make your changes. The Vue dev server hot-reloads. For Go changes, rebuild the API container (`just up` does `up -d --build`).
 
 3. Run linting and tests before committing:
    ```bash
@@ -137,7 +133,8 @@ The API is available at `http://localhost:8080` and the Vue dev server at `http:
 | `just up`         | Start the full local development stack       |
 | `just down`       | Stop the local development stack             |
 | `just test`       | Run all tests (Go + Vitest + Playwright)     |
-| `just test-go`    | Run Go tests only                            |
+| `just test-go`    | Run Go unit tests only                       |
+| `just test-go-integration` | Run Go tests against real Postgres/Redis |
 | `just test-vue`   | Run Vue component tests only                 |
 | `just test-e2e`   | Run Playwright end-to-end tests              |
 | `just lint`       | Lint Go and Vue code                         |
@@ -227,7 +224,7 @@ The auth routes are limited to 5 requests a minute per IP, and locally every req
 
 ### CI
 
-GitHub Actions runs all of the above on every push and pull request to `main`. The CI pipeline uses the Nix flake for linting and `nix flake check` for flake integrity. Go tests run with real PostgreSQL and Redis service containers. The Postgres data lives on tmpfs with durability turned off. The jobs run in parallel; `build` does not wait for the test jobs.
+GitHub Actions runs the Go and Vue tests on every push and pull request to `main`. The Playwright specs are not in CI; run them locally. The CI pipeline uses the Nix flake for linting and `nix flake check` for flake integrity. Go tests run with real PostgreSQL and Redis service containers. The Postgres data lives on tmpfs with durability turned off. The jobs run in parallel; `build` does not wait for the test jobs.
 
 ---
 
@@ -267,11 +264,11 @@ This runs `sqlc generate` to regenerate type-safe Go code from your SQL queries.
 ### Migration best practices
 
 - Each migration should be a single logical change.
-- The schema starts from a single consolidated baseline (`000001_init`). New migrations start at `000002`.
+- The schema starts from a consolidated baseline (`000001_init`). Give a new migration the next free number after the highest file in `backend/migrations/`.
 - Never modify an existing migration that has been merged to `main`. Create a new migration instead.
 - Test both up and down migrations locally.
 - Avoid destructive changes (dropping columns, renaming tables) without a multi-step migration plan.
-- Atlas is used in CI to lint migrations and catch dangerous patterns before merge.
+- Run `just migrate-check` before you push. It applies every migration to an empty database. CI does not lint migrations.
 
 ---
 
@@ -308,11 +305,16 @@ Keep the first line under 72 characters. Add a blank line and further explanatio
 
 All of the following must pass before a PR can be merged:
 
-- `lint` -- golangci-lint and ESLint/Prettier
+- `lint` -- golangci-lint and ESLint
 - `test-go` -- Go tests with real database
 - `test-vue` -- Vitest component tests
+- `security-go`, `vuln-go`, `audit-npm` -- gosec, govulncheck and `npm audit --audit-level=high`
+- `api-types` -- the committed TypeScript types match the generated OpenAPI spec
 - `build` -- Full production build (frontend + Go binary with embedded dist)
-- `nix-check` -- Flake integrity
+- `docs` -- `scripts/check-docs.sh`
+- `nix-check` -- `nix flake check`
+
+`scan-trivy` also runs, but its failures do not block a merge.
 
 If a check fails, look at the CI output, fix the issue locally, and push again.
 

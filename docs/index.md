@@ -108,10 +108,10 @@ Brygge is a **monorepo** with a Go API backend and a Vue 3 SPA frontend. In prod
 
 ### Backend
 
-- **Go 1.25** with **chi/v5** router and **Huma** for OpenAPI 3.1 spec generation
+- **Go 1.26** with **chi/v5** router and **Huma** for OpenAPI 3.1 spec generation
 - **PostgreSQL 16** via pgx/v5 — raw SQL with sqlc code generation (no ORM)
 - **Redis 7** for caching, sessions, and rate limiting
-- JWT authentication with Vipps Login integration
+- Server-side sessions; login by magic link or passkey, TOTP step-up for admin actions. Vipps is used for payments only
 - Feature flags toggle entire route groups (`FEATURE_BOOKINGS`, `FEATURE_PROJECTS`, etc.)
 - Rate limiting in 3 tiers: strict (5/min), standard (30/min), authenticated (120/min)
 
@@ -126,7 +126,7 @@ Brygge is a **monorepo** with a Go API backend and a Vue 3 SPA frontend. In prod
 ### Infrastructure
 
 - **NixOS** on one Hetzner VM, deployed from the flake; **Caddy** reverse proxy (auto TLS via Let's Encrypt)
-- **Dendrite** (Matrix homeserver) and **Element Web** for integrated forum
+- **Dendrite** (Matrix homeserver) for the integrated forum
 - **Uptime Kuma** for status monitoring
 - **Docker Compose** for the local dev stack only (`deploy/docker-compose.dev.yml`)
 - GitHub Actions CI: lint, test, security scan, build
