@@ -256,6 +256,8 @@ Feature flags have two layers since migration 000049: env-var defaults (set at d
 
 **Env gates routes, DB gates UI.** The env value decides whether a module's routes are registered in `cmd/api/routes.go` at all; the DB value (`clubs.feature_*`) only decides what the SPA shows. With the env flag on, admins can freely hide or show the module; with it off, the DB switch can be flipped but the routes are unreachable. A club that uses accounting must therefore deploy with `FEATURE_ACCOUNTING=true`. The feedback module (`clubs.feature_feedback`) has no env flag and is DB-only. The slip-issue report follows the split: the endpoint refuses on the env flag, the button hides on the DB flag, so switching Projects off only in Site settings hides the button but leaves the endpoint answering until `FEATURE_PROJECTS=false` is deployed.
 
+**On the NixOS host** the flags come from the `features` object in `terraform/terraform.tfvars.json` (keys `bookings`, `projects`, `calendar`, `commerce`, `accounting`, `demoAuth`; leave out a key to keep its default), which `nix/module.nix` maps to the env names above. Communications has no flag: it has been always on since migration 000071, and a `communications` key left in tfvars is ignored. `demoAuth = true` fails the production host's evaluation (BRY-703).
+
 ## AI (Optional)
 
 | Variable            | Required | Default | Description                              |

@@ -28,7 +28,7 @@ Brygge is organised around feature modules, each gated by a two-layer flag syste
 | Bookings         | Guest slips, motorhome spots, club rooms, hoist scheduling                           |
 | Accounting       | Invoices (faktura), KID/OCR, dues, electricity, member-tiered pricing                |
 | Commerce         | Vipps payments, merchandise shop, overdue tracking                                   |
-| Communications   | Broadcast email, web push                                                            |
+| Communications   | Broadcast email, web push (always on; no flag since migration 000071)                |
 | Projects         | Dugnad (working day) tracking, kanban boards, shopping lists                         |
 | Calendar         | Events, iCal export, RSVP, regattas                                                  |
 | Admin            | RBAC (7 roles), audit log, slips, waiting list, feature flags                        |

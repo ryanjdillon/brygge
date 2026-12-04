@@ -1020,6 +1020,12 @@ A new group is created just before the faktura built-in and the positions are re
 
 **Failure mode:** every admin gets locked out of 2FA. Manual DB intervention required to recover.
 
+### The NixOS unit sets exactly the `FEATURE_*` names Go reads, with demo login off
+
+**Rule (BRY-703):** `nix/module.nix` maps each `services.brygge.features.<name>` option to an env var through the explicit `featureEnvNames` list, and that list must match the `envBool("FEATURE_*")` calls in `backend/internal/config/config.go`. The flake check `feature-env` diffs the two and fails when `FEATURE_DEMO_AUTH` is not `"false"`; `nix/host.nix` also asserts `features.demoAuth` is off, so a `demoAuth = true` in tfvars stops the deploy.
+
+**Failure mode:** an option whose env name Go does not read has no effect, silently. `demoAuth` was emitted as `FEATURE_DEMOAUTH` (from `toUpper`) and `communications` as `FEATURE_COMMUNICATIONS` after Go stopped reading it. Fixing the name alone would have switched demo login on for any host with `demoAuth = true` in tfvars.
+
 ### `audit_log.resource_id` is TEXT, not UUID
 
 **Rule:** `audit_log.resource_id` is a `TEXT` column even though every callsite passes a UUID. When joining `audit_log` against a UUID column (e.g. `invoices.id`), explicitly cast — `resource_id = invoices.id::text` — or Postgres returns `ERROR: operator does not exist: text = uuid`.

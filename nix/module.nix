@@ -7,6 +7,20 @@
 
 let
   cfg = config.services.brygge;
+
+  # Feature option -> the env var backend/internal/config reads. Spelled
+  # out, not derived with toUpper: demoAuth must become FEATURE_DEMO_AUTH,
+  # and toUpper gave FEATURE_DEMOAUTH, which Go never read (BRY-703).
+  # The flake check `feature-env` fails when this list and the Go
+  # envBool("FEATURE_*") calls drift apart.
+  featureEnvNames = {
+    bookings   = "FEATURE_BOOKINGS";
+    projects   = "FEATURE_PROJECTS";
+    calendar   = "FEATURE_CALENDAR";
+    commerce   = "FEATURE_COMMERCE";
+    accounting = "FEATURE_ACCOUNTING";
+    demoAuth   = "FEATURE_DEMO_AUTH";
+  };
 in
 {
   imports = [ ./backup.nix ];
@@ -88,13 +102,12 @@ in
           projects       = lib.mkOption { type = lib.types.bool; default = true;  description = "Project + task management."; };
           calendar       = lib.mkOption { type = lib.types.bool; default = true;  description = "Club calendar."; };
           commerce       = lib.mkOption { type = lib.types.bool; default = true;  description = "Product catalog and orders (Vipps ePayment)."; };
-          communications = lib.mkOption { type = lib.types.bool; default = true;  description = "Member broadcasts and notifications."; };
           accounting     = lib.mkOption { type = lib.types.bool; default = false; description = "Norwegian accounting (kontoplan, momskompensasjon)."; };
           demoAuth       = lib.mkOption { type = lib.types.bool; default = false; description = "Demo-user login (testing only — never in production)."; };
         };
       };
       default = { };
-      description = "Feature flag toggles (mapped to FEATURE_* env vars).";
+      description = "Feature flag toggles (mapped to FEATURE_* env vars by featureEnvNames).";
     };
 
     migrate = {
@@ -173,9 +186,9 @@ in
         DEV_QUERY_DATABASE_URL = cfg.devQueryDatabaseUrl;
         REDIS_URL = cfg.redisUrl;
       }
-      // lib.mapAttrs' (name: enabled:
-        lib.nameValuePair "FEATURE_${lib.toUpper name}" (if enabled then "true" else "false")
-      ) cfg.features
+      // lib.mapAttrs' (name: envName:
+        lib.nameValuePair envName (if cfg.features.${name} then "true" else "false")
+      ) featureEnvNames
       // cfg.extraEnvironment;
 
       serviceConfig = {

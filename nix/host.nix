@@ -71,6 +71,15 @@ in
         || builtins.match "[A-Za-z0-9+/]{43}=" clubConfig.dkimEd25519PublicKey != null;
       message = "dkim_ed25519_public_key must be the bare 44-character base64 key that `stalwart-cli dkim get-public-key mail-ed25519` prints, without v=DKIM1, k= or p=";
     }
+    {
+      # This is the production host. Demo login lets anyone sign in as a
+      # seeded user. Until BRY-703 the option was emitted as
+      # FEATURE_DEMOAUTH, which Go never read, so a `demoAuth = true` in
+      # tfvars had no effect; now that it reaches FEATURE_DEMO_AUTH, refuse
+      # it here instead of turning it on with a deploy.
+      assertion = !config.services.brygge.features.demoAuth;
+      message = "features.demoAuth is true in terraform/terraform.tfvars.json: demo login must stay off on the production host (BRY-703). Remove the key.";
+    }
   ];
 
   system.stateVersion = "25.05";
@@ -279,7 +288,8 @@ in
     environmentFile = "/etc/brygge/env";
     # Per-club feature flags from tfvars. Defaults live in nix/module.nix's
     # submodule (everything on except accounting + demoAuth); tfvars
-    # carries only the keys this deployment overrides.
+    # carries only the keys this deployment overrides. demoAuth = true is
+    # refused by the assertion above.
     features = clubConfig.features;
   };
 
