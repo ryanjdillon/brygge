@@ -213,12 +213,14 @@ services.brygge.backup = {
 
 ### Required environment-file keys
 
-Add these to `/etc/brygge/env` (the same file used by `services.brygge.environmentFile`,
-or a separate path set via `services.brygge.backup.environmentFile`).
+Add these to `/etc/brygge/env` (the same file used by `services.brygge.environmentFile`).
+`just deploy` checks that they are set there (BRY-699). Never set them through the
+`s3AccessKey`/`s3SecretKey` options: an assertion refuses them, because a value there
+lands in the world-readable `/nix/store`.
 The file must be `chmod 0400` and owned by root.
 
 ```sh
-# Backup bucket credentials — kept separate from app S3 creds
+# Backup bucket credentials (one key pair can serve the app and the backups)
 BACKUP_S3_ACCESS_KEY=<your-key-id>
 BACKUP_S3_SECRET_KEY=<your-secret-key>
 

@@ -6,7 +6,15 @@
 }:
 
 let
-  repoRoot = lib.cleanSource ../.;
+  # Only backend/ goes into the Go build source, and only backend/migrations
+  # into the runtime closure. The whole repo must never reach the store as a
+  # runtime dependency: the working copy holds terraform/terraform.tfvars.json
+  # with real secrets, and the deployed /nix/store is world-readable (BRY-699).
+  backendSrc = lib.fileset.toSource {
+    root = ../.;
+    fileset = ../backend;
+  };
+  migrationsSrc = lib.cleanSource ../backend/migrations;
 
   frontend = buildNpmPackage {
     pname = "brygge-frontend";
@@ -29,7 +37,7 @@ let
   # Shared Go build attributes for every brygge binary.
   goCommon = {
     version = "0.1.0";
-    src = repoRoot;
+    src = backendSrc;
     modRoot = "backend";
     vendorHash = null;
     ldflags = [
@@ -85,7 +93,7 @@ buildGoModule (
 
     passthru = {
       inherit frontend tools;
-      migrations = "${repoRoot}/backend/migrations";
+      migrations = "${migrationsSrc}";
     };
 
     meta = with lib; {
