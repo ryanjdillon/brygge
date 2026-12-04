@@ -248,18 +248,6 @@ const routes: RouteRecordRaw[] = [
         name: 'portal-security',
         component: () => import('@/views/portal/SecurityView.vue'),
       },
-      {
-        path: 'forum',
-        name: 'forum',
-        component: () => import('@/views/portal/ForumView.vue'),
-        children: [
-          {
-            path: ':roomId',
-            name: 'forum-room',
-            component: () => import('@/views/portal/ForumRoomView.vue'),
-          },
-        ],
-      },
     ],
   },
   {

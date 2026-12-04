@@ -15,7 +15,6 @@
     "club": "Club",
     "history": "Historique",
     "merchandise": "Boutique",
-    "forum": "Forum",
     "logout": "Se déconnecter",
     "ariaMainNav": "Navigation principale",
     "ariaLogout": "Se déconnecter",
@@ -131,7 +130,6 @@
     "phone": "Téléphone",
     "vhf": "Canal VHF",
     "email": "E-mail",
-    "matrixRoom": "Salon de discussion public (Matrix)",
     "formName": "Nom",
     "formEmail": "E-mail",
     "formSubject": "Objet",
@@ -487,7 +485,6 @@
       "slip": "Poste d'amarrage",
       "bookings": "Réservations",
       "featureRequests": "Demandes de fonctionnalités",
-      "forum": "Forum",
       "invoices": "Factures"
     },
     "dashboard": {
@@ -2114,22 +2111,6 @@
     "submitError": "Impossible de soumettre la demande",
     "voteSuccess": "Vote enregistré",
     "voteError": "Impossible d'enregistrer le vote"
-  },
-  "forum": {
-    "title": "Forum",
-    "loading": "Chargement du forum...",
-    "selectRoom": "Sélectionnez un canal pour commencer",
-    "noMessages": "Aucun message pour le moment",
-    "messagePlaceholder": "Écrire un message...",
-    "send": "Envoyer",
-    "loadMore": "Charger les messages précédents",
-    "rooms": {
-      "general": "Général",
-      "events": "Événements",
-      "forsale": "À vendre",
-      "harbor": "Port",
-      "board": "Bureau"
-    }
   },
   "volunteer": {
     "title": "Journée de travaux",

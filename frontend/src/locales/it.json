@@ -15,7 +15,6 @@
     "club": "Circolo",
     "history": "Storia",
     "merchandise": "Shop",
-    "forum": "Forum",
     "logout": "Esci",
     "ariaMainNav": "Navigazione principale",
     "ariaLogout": "Esci",
@@ -131,7 +130,6 @@
     "phone": "Telefono",
     "vhf": "Canale VHF",
     "email": "Email",
-    "matrixRoom": "Chat pubblica (Matrix)",
     "formName": "Nome",
     "formEmail": "Email",
     "formSubject": "Oggetto",
@@ -487,7 +485,6 @@
       "slip": "Ormeggio",
       "bookings": "Prenotazioni",
       "featureRequests": "Richieste funzionalità",
-      "forum": "Forum",
       "invoices": "Fatture"
     },
     "dashboard": {
@@ -2115,22 +2112,6 @@
     "submitError": "Impossibile inviare la richiesta",
     "voteSuccess": "Voto registrato",
     "voteError": "Impossibile registrare il voto"
-  },
-  "forum": {
-    "title": "Forum",
-    "loading": "Caricamento forum...",
-    "selectRoom": "Seleziona un canale per iniziare",
-    "noMessages": "Nessun messaggio",
-    "messagePlaceholder": "Scrivi un messaggio...",
-    "send": "Invia",
-    "loadMore": "Carica messaggi precedenti",
-    "rooms": {
-      "general": "Generale",
-      "events": "Eventi",
-      "forsale": "In vendita",
-      "harbor": "Porto",
-      "board": "Consiglio"
-    }
   },
   "volunteer": {
     "title": "Giornata di lavoro",

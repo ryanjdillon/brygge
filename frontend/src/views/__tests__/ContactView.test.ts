@@ -8,7 +8,6 @@ vi.mock('lucide-vue-next', () => ({
   Phone: { template: '<span data-icon="phone" />' },
   Radio: { template: '<span data-icon="radio" />' },
   Mail: { template: '<span data-icon="mail" />' },
-  MessageCircle: { template: '<span data-icon="messagecircle" />' },
   Map: { template: '<span data-icon="map" />' },
 }))
 
@@ -29,11 +28,6 @@ describe('ContactView', () => {
   it('renders contact info section', () => {
     const wrapper = mountWithPlugins(ContactView)
     expect(wrapper.text()).toContain('contact.title')
-  })
-
-  it('hides the Matrix room row while the forum is disabled (BRY-191)', () => {
-    const wrapper = mountWithPlugins(ContactView)
-    expect(wrapper.text()).not.toContain('contact.matrixRoom')
   })
 
   it('limits field lengths to what the server accepts', () => {
