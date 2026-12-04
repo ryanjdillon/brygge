@@ -28,7 +28,7 @@ Brygge is organised around feature modules, each gated by a two-layer flag syste
 | Bookings         | Guest slips, motorhome spots, club rooms, hoist scheduling                           |
 | Accounting       | Invoices (faktura), KID/OCR, dues, electricity, member-tiered pricing                |
 | Commerce         | Vipps payments, merchandise shop, overdue tracking                                   |
-| Communications   | Broadcast email, web push, integrated forum (Matrix)                                 |
+| Communications   | Broadcast email, web push                                                            |
 | Projects         | Dugnad (working day) tracking, kanban boards, shopping lists                         |
 | Calendar         | Events, iCal export, RSVP, regattas                                                  |
 | Admin            | RBAC (7 roles), audit log, slips, waiting list, feature flags                        |
@@ -37,4 +37,4 @@ Turning a flag off removes both the routes and the navigation entries — no dea
 
 ## Deployment shape
 
-A single Hetzner VM runs NixOS with the Brygge binary, Postgres, Redis, Caddy (reverse proxy and TLS), Stalwart (mail), and optionally Dendrite for the forum, all as systemd services. Backups live on S3-compatible object storage. See [developer/deploy.md](developer/deploy.md) for the full walkthrough.
+A single Hetzner VM runs NixOS with the Brygge binary, Postgres, Redis, Caddy (reverse proxy and TLS), Stalwart (mail), and Uptime Kuma (status page), all as systemd services. Backups live on S3-compatible object storage. See [developer/deploy.md](developer/deploy.md) for the full walkthrough.

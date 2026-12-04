@@ -94,36 +94,6 @@
       "containerId": "element-box"
     },
     {
-      "id": "dendrite-box",
-      "type": "rectangle",
-      "x": 610,
-      "y": 160,
-      "width": 160,
-      "height": 80,
-      "strokeColor": "#7c3aed",
-      "backgroundColor": "#f3e8ff",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "roundness": { "type": 3 },
-      "boundElements": [
-        { "type": "text", "id": "dendrite-label" }
-      ]
-    },
-    {
-      "id": "dendrite-label",
-      "type": "text",
-      "x": 630,
-      "y": 175,
-      "width": 120,
-      "height": 50,
-      "text": "Dendrite\n(Matrix)",
-      "fontSize": 18,
-      "fontFamily": 1,
-      "textAlign": "center",
-      "verticalAlign": "middle",
-      "containerId": "dendrite-box"
-    },
-    {
       "id": "pg-box",
       "type": "rectangle",
       "x": 80,
@@ -204,17 +174,6 @@
       "strokeColor": "#374151",
       "strokeWidth": 2,
       "points": [[0, 0], [50, 70]]
-    },
-    {
-      "id": "arrow-traefik-dendrite",
-      "type": "arrow",
-      "x": 470,
-      "y": 90,
-      "width": 220,
-      "height": 70,
-      "strokeColor": "#374151",
-      "strokeWidth": 2,
-      "points": [[0, 0], [220, 70]]
     },
     {
       "id": "arrow-api-pg",
