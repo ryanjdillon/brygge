@@ -235,6 +235,8 @@ func Load() Config {
 		SESEventsQueueName:  envStr("SES_EVENTS_QUEUE_NAME", ""),
 		SESEventsDLQName:    envStr("SES_EVENTS_DLQ_NAME", ""),
 
+		// Read every FEATURE_* flag here with envBool: the flake check
+		// feature-env greps these calls to match nix/module.nix.
 		Features: Features{
 			Bookings:   envBool("FEATURE_BOOKINGS", true),
 			Projects:   envBool("FEATURE_PROJECTS", true),
