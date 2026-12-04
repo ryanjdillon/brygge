@@ -227,7 +227,7 @@ export function nextClientIp(workerIndex: number): string {
  * Gives the context its own client IP for the API's per-IP rate limiters
  * and returns it. Locally the API's TCP peer is the Vite dev proxy, which
  * the API treats as a trusted proxy (TRUSTED_PROXY_CIDRS: loopback for a
- * native `go run`, plus the docker range the compose dev overlay adds), so
+ * native `go run`, plus the docker range the compose dev stack adds), so
  * it takes the client IP from X-Forwarded-For. Each test then has its own
  * strict 5/min auth budget instead of all workers sharing the proxy's.
  */
@@ -259,7 +259,7 @@ export async function assertRateLimitIsolation(workerIndex: number): Promise<voi
   if (second === 429) {
     throw new Error(
       'The API ignores X-Forwarded-For from the dev proxy, so all tests share one 5/min auth budget. ' +
-        'Add the proxy to TRUSTED_PROXY_CIDRS (the compose dev overlay sets 127.0.0.0/8,::1/128,172.16.0.0/12).',
+        'Add the proxy to TRUSTED_PROXY_CIDRS (the compose dev stack sets 127.0.0.0/8,::1/128,172.16.0.0/12).',
     )
   }
   if (second !== 410) {

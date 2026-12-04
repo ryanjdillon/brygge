@@ -48,7 +48,6 @@ Audience: deployers, contributors, and anyone troubleshooting at the OS/protocol
 | Document | Description |
 |----------|-------------|
 | [developer/quickstart.md](developer/quickstart.md) | Local dev environment in five minutes |
-| [developer/setup.md](developer/setup.md) | Single-VPS deployment walkthrough (DNS, SSH, Hetzner) |
 | [developer/deploy.md](developer/deploy.md) | Production deploy: Nix flake, deploy-rs, magic-rollback |
 | [developer/configuration.md](developer/configuration.md) | Environment variables and feature flags |
 | [developer/database.md](developer/database.md) | Postgres ops: connecting, scripts, migrations, backups |
@@ -127,10 +126,10 @@ Brygge is a **monorepo** with a Go API backend and a Vue 3 SPA frontend. In prod
 
 ### Infrastructure
 
-- **Docker Compose** with Traefik v2.11 reverse proxy (auto TLS via Let's Encrypt)
+- **NixOS** on one Hetzner VM, deployed from the flake; **Caddy** reverse proxy (auto TLS via Let's Encrypt)
 - **Dendrite** (Matrix homeserver) and **Element Web** for integrated forum
 - **Uptime Kuma** for status monitoring
-- Multi-stage Dockerfile producing a distroless container image
+- **Docker Compose** for the local dev stack only (`deploy/docker-compose.dev.yml`)
 - GitHub Actions CI: lint, test, security scan, build
 
 ### Data Flow
@@ -148,7 +147,7 @@ All configuration is done via environment variables. See [deploy/.env.example](.
 Key variable groups:
 
 - **Domain & club** — `DOMAIN`, `CLUB_SLUG`, `CLUB_NAME`
-- **Database** — `DATABASE_URL`, `POSTGRES_*`
+- **Database** — `DATABASE_URL` (`POSTGRES_*` only for the local dev container)
 - **Auth** — `TOTP_ENCRYPTION_KEY`, `AUTH_FRESH_TOTP_WINDOW`, `VIPPS_*`
 - **Storage** — `S3_*` (`S3_BUCKET_DOCS` for documents and charts, `S3_BUCKET_LEGAL` for faktura PDFs and bilag vouchers; its retention policy is an operator step, see [developer/configuration.md](developer/configuration.md))
 - **Email** — `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM` (self-hosted Stalwart; see [developer/mail/setup.md](developer/mail/setup.md))

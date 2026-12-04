@@ -1,8 +1,6 @@
 ## Deployment Guide
 
-Brygge is deployed to a single Hetzner Cloud VM running **NixOS**, provisioned declaratively with **Terranix** (infrastructure) and **nixos-anywhere** + **deploy-rs** (operating system). There are no container images or long-running shell sessions — every change to the server goes through the flake.
-
-For the non-developer club administrator walkthrough, see [setup.md](setup.md).
+Brygge is deployed to a single Hetzner Cloud VM running **NixOS**, provisioned declaratively with **Terranix** (infrastructure) and **nixos-anywhere** + **deploy-rs** (operating system). There are no container images or long-running shell sessions — every change to the server goes through the flake. This is the only supported production install path. The docker-compose file in `deploy/` is for local development only.
 
 ---
 
@@ -223,8 +221,8 @@ EOF
 
 Critical notes on the env file format:
 
-- **systemd's parser is stricter than docker-compose's.** No `export` prefix, no inline `#` comments on value lines, quoted values only with `"..."` (not `'...'`).
-- **Unix sockets for DB/Redis.** If you copy an old docker-compose `.env`, replace `DATABASE_URL=postgres://brygge:brygge@db:5432/...` with the socket form above. The module does NOT default this — systemd's `EnvironmentFile` overrides any `Environment=` directive set in Nix.
+- **systemd's parser is stricter than a docker `.env` parser.** No `export` prefix, no inline `#` comments on value lines, quoted values only with `"..."` (not `'...'`).
+- **Unix sockets for DB/Redis.** If you copy a local dev `deploy/.env`, replace `DATABASE_URL=postgres://brygge:brygge@db:5432/...` with the socket form above. The module does NOT default this — systemd's `EnvironmentFile` overrides any `Environment=` directive set in Nix.
 - **Do not set `DOMAIN`** in this file. The Nix module passes it in from `clubConfig.domain`; the EnvironmentFile would override it.
 - **The legal bucket's retention is yours to set.** `S3_BUCKET_LEGAL` holds faktura PDFs and bilag vouchers, which bokføringsloven requires kept for the retention period. Neither terraform nor the nix module sets a lifecycle or retention policy on it: set one on the bucket by hand (no expiry rule shorter than the legal period; object lock if you want deletes refused) and check it after any bucket change. See [configuration.md](configuration.md).
 
@@ -519,46 +517,6 @@ zcat backup-YYYYMMDD.sql.gz | ssh root@<new-ip> 'sudo -u postgres psql'
 
 ---
 
-## docker-compose deploys
-
-An alternative to the NixOS path above, for a host that runs Docker. `deploy/.env` (copied from `.env.example`) carries every value, because there is no nix to inject them (see [Env var layering](../../AGENTS.md#env-var-layering)).
-
-### Services
-
-The stack in `deploy/docker-compose.yml`:
-
-| Service | Image | Purpose |
-|---------|-------|---------|
-| api | built from source | Go API + embedded SPA (`/brygge` + `/brygge-seed`) |
-| db | postgres:16-alpine | Primary database |
-| redis | redis:7-alpine | Cache, sessions, rate limiting |
-| traefik | traefik:v2.11 | Reverse proxy, auto TLS (Let's Encrypt) |
-| vipps-mock | custom build | Vipps OAuth/payment simulator (demo) |
-| migrate | migrate/migrate:v4.18.2 | One-shot migration runner |
-| dendrite | matrixdotorg/dendrite-monolith | Matrix homeserver (forum) |
-| element | vectorim/element-web | Matrix web client |
-| uptime-kuma | louislam/uptime-kuma:1 | Status page |
-
-Multi-stage Dockerfile: build frontend → embed in Go binary → distroless runtime. The Go binary serves the SPA with an `index.html` fallback for unmatched routes. CSP headers allow MapLibre, Kartverket, OSM, and Yr.no.
-
-### Operations
-
-```bash
-# Deploy on the server (pull, build, migrate, restart). `just deploy` is the NixOS path, not this one.
-ssh brygge 'cd /opt/brygge && git pull --ff-only origin main && docker compose -f deploy/docker-compose.yml build api && docker compose -f deploy/docker-compose.yml run --rm migrate && docker compose -f deploy/docker-compose.yml up -d api'
-
-# Seed demo data in production
-docker compose -f deploy/docker-compose.yml run --rm --entrypoint /brygge-seed api
-
-# Force-fix dirty migration state (e.g. stuck at version 1 dirty)
-docker compose -f deploy/docker-compose.yml run --rm migrate -path=/migrations -database "$DATABASE_URL" force 1
-
-# Nuke DB and re-seed (destructive)
-docker compose -f deploy/docker-compose.yml down -v && docker compose -f deploy/docker-compose.yml up -d db redis && docker compose -f deploy/docker-compose.yml run --rm migrate && docker compose -f deploy/docker-compose.yml run --rm --entrypoint /brygge-seed api
-```
-
----
-
 ## Cost
 
 | Resource                           | Monthly (EUR) |
@@ -580,7 +538,7 @@ docker compose -f deploy/docker-compose.yml down -v && docker compose -f deploy/
 
 ### `brygge-migrate-start[...]: error: failed to open database: dial tcp: lookup db`
 
-Your env file has a `DATABASE_URL` that references a docker-compose hostname. Replace with the Unix socket form:
+Your env file has a `DATABASE_URL` that references a docker hostname (`db`). Replace with the Unix socket form:
 
 ```
 DATABASE_URL=postgres:///brygge?host=/run/postgresql&sslmode=disable

@@ -10,12 +10,12 @@ the mock or the Vipps test environment described below — never prod.
 
 ## 1. Local mock (default, recommended)
 
-The dev overlay runs a `vipps-mock` service (`dev/vipps-mock`) that simulates the
+The dev stack runs a `vipps-mock` service (`dev/vipps-mock`) that simulates the
 ePayment API and fires **HMAC-signed** webhooks back to the API. No internet, no
 Vipps account, no money, no tunnel.
 
 ```bash
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up
+just up   # or: docker compose -f deploy/docker-compose.dev.yml up
 ```
 
 Wiring (already in `deploy/docker-compose.dev.yml`):
@@ -41,7 +41,7 @@ To test a payment:
    `captured` → the order flips to `paid`.
 4. It appears under **Economy → Payments** (recent-payments) within seconds.
 
-Watch the mock: `docker compose ... logs -f vipps-mock` (it logs every call and
+Watch the mock: `docker compose -f deploy/docker-compose.dev.yml logs -f vipps-mock` (it logs every call and
 webhook, including the send status code — a non-2xx means the signature or
 secret is wrong).
 

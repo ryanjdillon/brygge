@@ -23,7 +23,7 @@
 #   services.brygge.backup.s3Prefix on the host (dumps live at <prefix>/daily/).
 set -euo pipefail
 
-COMPOSE=(docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml)
+COMPOSE=(docker compose -f deploy/docker-compose.dev.yml)
 CHECK_DB="brygge_migrate_check_prod"
 LOCAL_DUMP="${1:-}"
 

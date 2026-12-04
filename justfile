@@ -4,7 +4,7 @@ set dotenv-load
 default:
     @just --list
 
-compose := "docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml"
+compose := "docker compose -f deploy/docker-compose.dev.yml"
 
 # SSH login account and host for the production recipes. Precedence: the
 # BRYGGE_SSH_USER / BRYGGE_PROD_HOST environment, then the deployer's

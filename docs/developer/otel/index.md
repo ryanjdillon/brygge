@@ -12,7 +12,7 @@ Brygge exports metrics, traces, and logs via OTLP. The SDK lives in the Go API; 
 | [upstream-contract.md](upstream-contract.md) | Contract the VM expects from the upstream collector (transport, auth, signals). Hand to a cluster-side operator |
 | [alerting.md](alerting.md) | Prometheus alert rules for mail and host health, ntfy routing, the label/job contract, the home-cluster operator recipe, `just alerts-check` |
 | [alerts-runbook.md](alerts-runbook.md) | What each alert means and what to do when it fires |
-| [docker-collector.md](docker-collector.md) | Self-contained docker-compose example collector with Prometheus + Grafana (for dev/standalone deploys) |
+| [docker-collector.md](docker-collector.md) | Self-contained docker-compose example collector with Prometheus + Grafana (for local dev) |
 
 ## Quick orientation
 

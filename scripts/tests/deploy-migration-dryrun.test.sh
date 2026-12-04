@@ -14,7 +14,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPT="$ROOT/scripts/deploy-migration-dryrun.sh"
 DB="brygge_dryrun_test"
-COMPOSE=(docker compose -f "$ROOT/deploy/docker-compose.yml" -f "$ROOT/deploy/docker-compose.dev.yml")
+COMPOSE=(docker compose -f "$ROOT/deploy/docker-compose.dev.yml")
 
 tmp="$(mktemp -d)"
 cleanup() {

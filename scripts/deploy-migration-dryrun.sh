@@ -72,7 +72,7 @@ DRYRUN_TIMEOUT="${DRYRUN_TIMEOUT:-90}"
 if [[ ! "$DRYRUN_TIMEOUT" =~ ^[0-9]+$ ]] || (( DRYRUN_TIMEOUT < 30 )); then
     DRYRUN_TIMEOUT=30
 fi
-COMPOSE=(docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml)
+COMPOSE=(docker compose -f deploy/docker-compose.dev.yml)
 
 # The canary is created first inside the dry-run's transaction. It can only
 # exist afterwards if something committed that transaction, so its presence
