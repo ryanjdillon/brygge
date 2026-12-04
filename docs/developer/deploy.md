@@ -25,7 +25,7 @@ Brygge is deployed to a single Hetzner Cloud VM running **NixOS**, provisioned d
                                            ┌─────────────────────────────┐
                                            │ services.brygge (systemd)   │
                                            │ postgres • redis • caddy    │
-                                           │ dendrite • stalwart • kuma  │
+                                           │ stalwart • kuma             │
                                            └─────────────────────────────┘
 ```
 
@@ -83,7 +83,7 @@ The account that deploy tooling logs into is a setting, not hardcoded `root`. It
 
 The resolved account always replaces a `User` set in `~/.ssh/config` for the host (default `root`, so a `User` there is ignored unless `ssh_user` matches it). `BRYGGE_SSH_USER` is the way to override the account for a deploy; don't pass `--ssh-user` through `just deploy`, because the app already adds it.
 
-`nix run .#deploy`, `deploy-rs` and the `gen-dendrite-token` app all use the resolved account. `nix run .#install` always uses `root`: Hetzner rescue mode offers nothing else and the installed system does not exist yet.
+`nix run .#deploy` and `deploy-rs` both use the resolved account. `nix run .#install` always uses `root`: Hetzner rescue mode offers nothing else and the installed system does not exist yet.
 
 A non-root account needs, on the host:
 
@@ -210,8 +210,7 @@ EMAIL_REPLY_TO=post@<domain>
 # The shared inbox and the mail queue metrics need it.
 STALWART_ADMIN_PASSWORD=
 
-# Matrix forum and web push
-DENDRITE_SERVICE_TOKEN=
+# Web push
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 EOF
@@ -265,11 +264,10 @@ Follow [mail/setup.md](mail/setup.md) for:
 
 Once `SMTP_HOST`/`SMTP_PASSWORD` are filled in `/etc/brygge/env` and `brygge.service` is restarted, magic-link login via self-hosted mail works end-to-end.
 
-All three should respond within ~60 seconds: 200 for the API and Matrix, a redirect for the status page.
+Both should respond within ~60 seconds: 200 for the API, a redirect for the status page.
 
 ```bash
 curl -sI https://klubb.no/api/health
-curl -sI https://matrix.klubb.no/_matrix/client/versions
 curl -sI https://status.klubb.no
 ```
 
@@ -314,12 +312,12 @@ Or directly on the server: `nixos-rebuild switch --rollback`.
    * `CI_BOT_PRIVATE_KEY`: the whole `.pem` contents.
 5. Run the workflow once with `gh workflow run update-flake-lock`. It should open a PR labelled `dependencies` and `automated`, and CI should start on it.
 
-Review a bump before merging: check the closure diff for major version changes in Postgres, Stalwart, Caddy and Dendrite. Deploy it like any other change.
+Review a bump before merging: check the closure diff for major version changes in Postgres, Stalwart and Caddy. Deploy it like any other change.
 
 **If the bump changes glibc**, Postgres warns afterwards that each database "has a collation version mismatch". Text indexes were built in the old sort order and may misbehave until they're rebuilt. Plan a quiet moment after the deploy, take a snapshot (`systemctl start brygge-pre-deploy-backup`), then on the host:
 
 ```bash
-for db in brygge dendrite postgres template1; do
+for db in brygge postgres template1; do
   sudo -u postgres psql -d "$db" -v ON_ERROR_STOP=1 \
     -c "REINDEX DATABASE \"$db\";" \
     -c "ALTER DATABASE \"$db\" REFRESH COLLATION VERSION;"
@@ -421,7 +419,6 @@ All point to the brygge server's IPv4:
 | Type  | Name                 | Purpose                                |
 |-------|----------------------|----------------------------------------|
 | A     | `@`                  | Main site, API                         |
-| A     | `matrix`             | Dendrite (Matrix)                      |
 | A     | `status`             | Uptime Kuma                            |
 | A     | `mail`               | Stalwart (SMTP/IMAP/JMAP)              |
 | A     | `webmail`            | Bulwark webmail                        |
@@ -448,9 +445,8 @@ Mail-specific DNS setup is covered in [mail/setup.md](mail/setup.md).
 | `caddy.service`       | 80, 443          | Reverse proxy + Let's Encrypt ACME |
 | `brygge.service`      | 8080 (loopback)  | Go API + embedded Vue SPA   |
 | `brygge-migrate.service` | —             | Oneshot, runs before brygge |
-| `postgresql.service`  | unix socket      | brygge + dendrite databases (peer auth) |
+| `postgresql.service`  | unix socket      | brygge database (peer auth) |
 | `redis-brygge.service`| unix socket      | Cache, sessions, rate limit |
-| `dendrite.service`    | 8008 (loopback)  | Matrix homeserver           |
 | `uptime-kuma.service` | 3001 (loopback)  | Status page                 |
 | `stalwart.service`    | 25, 465, 587, 993 public; 8088 loopback | Stalwart mail server (SMTP/IMAP/JMAP) |
 | `podman-bulwark.service` | 3000 (loopback) | Bulwark webmail (JMAP client) |
@@ -486,8 +482,7 @@ Peer-authenticated Unix socket, no password.
 
 The server itself is disposable — rebuild it from the flake at any time. Data that needs real backups:
 
-- `/var/lib/postgresql` — both `brygge` and `dendrite` databases
-- `/var/lib/dendrite` — matrix signing keys (`matrix_key.pem`)
+- `/var/lib/postgresql` — the `brygge` database
 - `/var/lib/uptime-kuma` — monitor config and history
 - `/etc/brygge/env` — secrets file (not declared in Nix)
 

@@ -16,13 +16,6 @@
       ttl     = 300;
       records = [{ value = "\${hcloud_server.brygge.ipv4_address}"; }];
     };
-    matrix = {
-      zone    = "\${var.domain}";
-      name    = "matrix";
-      type    = "A";
-      ttl     = 300;
-      records = [{ value = "\${hcloud_server.brygge.ipv4_address}"; }];
-    };
     status = {
       zone    = "\${var.domain}";
       name    = "status";

@@ -24,8 +24,8 @@ in
       default = "example.invalid";
       example = "klubb.no";
       description = ''
-        Primary domain (used for Caddy virtualhosts, Matrix server name,
-        cookies, CORS, and email links). Override in
+        Primary domain (used for Caddy virtualhosts, cookies, CORS, and
+        email links). Override in
         nix/configuration.local.nix before deploying.
       '';
     };

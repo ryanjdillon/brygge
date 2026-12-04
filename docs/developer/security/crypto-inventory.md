@@ -26,11 +26,10 @@ Last checked on 2026-12-04 against klokkarvikbaatlag.no, with the clients OpenSS
 |-----|-----------|----------|----------|
 | SSH host key | Ed25519 (since BRY-693; the old `/etc/ssh/ssh_host_rsa_key{,.pub}` stays on disk unused and can be deleted) | `/etc/ssh/ssh_host_ed25519_key` on the host | Delete the file and restart sshd (NixOS makes a new one), then replace the line for the host in every client `known_hosts` |
 | SSH admin keys | Ed25519 | `admin_ssh_keys` in `terraform/terraform.tfvars.json`: root's `authorized_keys` (via `clubConfig.adminSshKeys`) and the Hetzner `hcloud_ssh_key` resources | Add the new key, `just deploy` and `nix run .#tf-apply`, log in with it, then remove the old key the same way. Only `ssh-ed25519` keys |
-| TLS certificates | ECDSA P-256 | Web (apex, `matrix.`, `status.`, `webmail.`): Caddy's built-in ACME (Let's Encrypt, ZeroSSL fallback). Mail (`mail.<domain>`): `security.acme` (default `keyType` ec256, not overridden) | Automatic renewal every 60–90 days |
+| TLS certificates | ECDSA P-256 | Web (apex, `status.`, `webmail.`): Caddy's built-in ACME (Let's Encrypt, ZeroSSL fallback). Mail (`mail.<domain>`): `security.acme` (default `keyType` ec256, not overridden) | Automatic renewal every 60–90 days |
 | DKIM | RSA-2048, selector `mail` | Stalwart's database; the public key in `terraform/hetzner/dns.nix` | [../mail/setup.md § 4](../mail/setup.md#4-provision-dkim). An added ed25519 signature is BRY-696 |
 | Web Push (VAPID) | ECDSA P-256 (RFC 8292 requires it) | `VAPID_PRIVATE_KEY` in `/etc/brygge/env` | New key pair, update the env file, restart. Every browser must subscribe again |
 | Passkeys (WebAuthn) | The authenticator's choice, usually ES256 or EdDSA | Public keys in the `webauthn_credentials` table; private keys on the members' devices | Members register a new passkey |
-| Matrix federation signing key (Dendrite) | Ed25519 | `/var/lib/dendrite/matrix_key.pem` | A new key changes the server's identity to other Matrix servers; back it up, do not rotate without reason |
 | Provider TLS and API keys (Vipps ePayment, Stripe) | The provider's choice | The provider | Not ours to rotate. Vipps Login is not used (removed in DIL-28) |
 
 ## Symmetric secrets
@@ -50,7 +49,6 @@ Last checked on 2026-12-04 against klokkarvikbaatlag.no, with the clients OpenSS
 | Provider API secrets | Shared secrets sent over TLS: `VIPPS_CLIENT_SECRET`, `VIPPS_SUBSCRIPTION_KEY`, `STRIPE_SECRET_KEY`, `ANTHROPIC_API_KEY` | `/etc/brygge/env` | Make a new secret in the provider's portal, update the env file, restart `brygge` |
 | Object storage keys | `S3_ACCESS_KEY` / `S3_SECRET_KEY` (documents) and `BACKUP_S3_*` (backups) | The app keys come from `terraform.tfvars.json` through `clubConfig` into the systemd environment, so the secret is in the world-readable `/nix/store` (BRY-699) | New key in the Hetzner console, update tfvars, `just deploy` |
 | Mail service secrets | `SMTP_PASSWORD` (relay principal), the Stalwart admin password (`/etc/stalwart/admin-password`) and the shared-mailbox passwords (`/etc/stalwart/board-mailbox-passwords.json`) | Files on the host; the relay password must match `/etc/stalwart/relay-password` | See [../mail/setup.md](../mail/setup.md) |
-| Matrix secrets | `DENDRITE_SERVICE_TOKEN` (`/etc/brygge/env`) and the registration shared secret (`/etc/dendrite/env`) | Files on the host | New value in both places, restart both services |
 | Database backups | No client-side encryption. Transport is TLS to the S3-compatible store | `nix/backup.nix` | Not applicable. Client-side encryption of the dumps is not done today |
 
 ## Rules
