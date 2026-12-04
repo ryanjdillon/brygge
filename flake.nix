@@ -221,7 +221,6 @@
             go
             golangci-lint
             nodejs_22
-            sqlc
             go-migrate
             postgresql_16
             redis

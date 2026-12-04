@@ -24,7 +24,6 @@ If you prefer not to use Nix, install the following tools manually:
 |-------------------|---------|----------------------------------|
 | Go                | 1.26+   | Backend                          |
 | Node.js           | 22+     | Frontend                         |
-| sqlc              | latest  | SQL-to-Go code generation        |
 | golang-migrate    | latest  | Database migration CLI           |
 | golangci-lint     | latest  | Go linting                       |
 | Docker + Compose  | latest  | Local services (dev stack)       |
@@ -80,11 +79,8 @@ The API is available at `http://localhost:8080` and the Vue dev server at `http:
 │   │   ├── handlers/           HTTP handlers
 │   │   └── web/dist/           Placeholder for embedded Vue build
 │   ├── migrations/             golang-migrate SQL files
-│   ├── queries/                sqlc SQL query definitions
-│   ├── gen/                    sqlc-generated Go code (committed)
 │   ├── embed.go                go:embed directive (production)
-│   ├── embed_noembed.go        Empty FS for separate frontend deploys
-│   └── sqlc.yaml               sqlc configuration
+│   └── embed_noembed.go        Empty FS for separate frontend deploys
 │
 ├── deploy/
 │   ├── docker-compose.dev.yml  Local development stack
@@ -140,7 +136,6 @@ The API is available at `http://localhost:8080` and the Vue dev server at `http:
 | `just lint`       | Lint Go and Vue code                         |
 | `just fmt`        | Format all code                              |
 | `just migrate`    | Run pending database migrations              |
-| `just generate`   | Run sqlc code generation                     |
 | `just seed`       | Load demo/seed data                          |
 | `just build`      | Build Go binary with embedded Vue dist       |
 
@@ -168,9 +163,7 @@ The API is available at `http://localhost:8080` and the Vue dev server at `http:
 
 ### SQL
 
-- Migrations and queries use plain SQL (no ORM).
-- sqlc query definitions live in `backend/queries/`. Follow existing naming conventions: one file per domain (e.g. `health.sql`, `users.sql`, `slips.sql`).
-- Use `-- name: GetUser :one` style annotations. See [sqlc documentation](https://docs.sqlc.dev/) for the full syntax.
+- Migrations and queries use plain SQL (no ORM, no code generation). Queries are written inline in Go and run through `pgx/v5`.
 
 ---
 
@@ -250,16 +243,6 @@ Write your SQL in the up file. Always write a corresponding down migration that 
 ```bash
 just migrate
 ```
-
-### Updating generated Go code
-
-After changing queries or schema:
-
-```bash
-just generate
-```
-
-This runs `sqlc generate` to regenerate type-safe Go code from your SQL queries. The generated code in `backend/gen/` is committed to the repository so that contributors without sqlc installed can still build the project.
 
 ### Migration best practices
 

@@ -138,10 +138,6 @@ migrate:
     # (repeatable, applied after the numbered migrations — see the file header).
     {{compose}} exec -T db psql -U brygge -d brygge -v ON_ERROR_STOP=1 -f - < backend/migrations/repeatable/dev_masked.sql
 
-# Run sqlc code generation
-generate:
-    cd backend && sqlc generate
-
 # Load demo/seed data
 seed:
     cd backend && go run ./cmd/seed

@@ -129,7 +129,6 @@ All `just` commands run from the repo root (`/home/ryan/code/personal/brygge`). 
 | `just lint` | Lint all (golangci-lint + eslint) |
 | `just fmt` | Format all (gofmt + prettier) |
 | `just migrate` | Apply pending DB migrations |
-| `just generate` | Regenerate sqlc code |
 | `just seed` | Load demo data |
 | `just build` | Build production binary with embedded SPA |
 | `just openapi-spec` | Generate OpenAPI 3.1 spec (JSON to stdout) |
@@ -145,13 +144,13 @@ For single-test examples and full dev workflow, see [CONTRIBUTING.md](CONTRIBUTI
 
 ### Backend (`backend/`)
 
-- **Go 1.26** with **chi/v5** router, **PostgreSQL 16** (pgx/v5 + sqlc), **Redis 7** (cache, rate limits; sessions are in PostgreSQL)
+- **Go 1.26** with **chi/v5** router, **PostgreSQL 16** (pgx/v5, raw SQL, no codegen), **Redis 7** (cache, rate limits; sessions are in PostgreSQL)
 - Routes in `cmd/api/routes.go` (`newRouter`), one handler struct per domain, auth via server-side sessions (`middleware.AuthenticateSession`)
 - Claims: `middleware.GetClaims(ctx)` → `*middleware.Claims` (UserID, ClubID, Roles)
 - Pagination: `shared.PaginatedResponse` → `{ items, limit, offset, has_more }`
 - Feature flags: `cfg.Features.{Bookings, Projects, Calendar, Commerce, Accounting, DemoAuth}`
 - Rate limiting: strict (5/min), standard (30/min), authed (120/min)
-- Migrations: consolidated baseline `000001_init` plus sequential files after it, sqlc queries in `queries/`, generated code in `gen/`
+- Migrations: consolidated baseline `000001_init` plus sequential files after it
 
 ### Frontend (`frontend/`)
 
@@ -173,7 +172,6 @@ Spec generation (`backend/cmd/openapi/main.go`) → `just api-types` → `fronte
 - **Responses**: `handlers.JSON(w, status, data)` and `handlers.Error(w, status, msg)`
 - **i18n**: When adding/modifying locale keys, update all 8 JSON files. Norwegian (nb) has unicode — use jq or Python for safe JSON editing
 - **Migrations**: Sequential numbered files (`000002_feature.up.sql` / `.down.sql`)
-- **After schema changes**: `just generate` to update sqlc code in `backend/gen/`
 - **After OpenAPI changes**: `just api-types` to regenerate types. Register new endpoints in `backend/internal/openapi/register.go`, add wrapper types in `openapi/types.go`
 - **API calls in views**: `const client = useApiClient()` + `unwrap(await client.GET(...))`. Only use `fetchApi` for endpoints not in OpenAPI spec
 - **TOTP gating (frontend UX)**: action buttons that trigger sensitive operations (anything behind `RequireFreshTOTP` middleware on the server) must call `ensureFreshTotp()` at **click time**, not on form submit. Pattern: prompt the step-up first, then show the confirm dialog (or open the form modal), then run the action. The backend middleware is the hard gate; the frontend prompt is just so users re-verify before they fill in a form, not after

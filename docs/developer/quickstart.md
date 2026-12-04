@@ -46,7 +46,6 @@ just lint              # golangci-lint + ESLint
 just fmt               # format both stacks
 
 just migrate           # apply pending migrations
-just generate          # regenerate sqlc Go from queries
 just api-types         # regenerate frontend types from OpenAPI
 
 just build             # production binary with embedded SPA
@@ -54,7 +53,7 @@ just build             # production binary with embedded SPA
 
 ## Where things live
 
-- `backend/` — Go API, migrations, sqlc queries
+- `backend/` — Go API and migrations
 - `frontend/` — Vue 3 SPA
 - `deploy/` — local dev Compose stack + `.env.example` (the env var reference)
 - `nix/`, `flake.nix`, `terraform/` — the NixOS production deploy (see [deploy.md](deploy.md))
