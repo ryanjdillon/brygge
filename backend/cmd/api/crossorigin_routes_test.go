@@ -57,7 +57,7 @@ func TestCrossOriginGuard(t *testing.T) {
 
 	refused := map[string]map[string]string{
 		"Sec-Fetch-Site cross-site": {"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example.test"},
-		// A sibling subdomain (webmail, matrix) is same-site, not same-origin.
+		// A sibling subdomain (such as webmail) is same-site, not same-origin.
 		"Sec-Fetch-Site same-site":       {"Sec-Fetch-Site": "same-site", "Origin": "https://mail.example.test"},
 		"Sec-Fetch-Site same-site alone": {"Sec-Fetch-Site": "same-site"},
 		"Origin null":                    {"Origin": "null"},

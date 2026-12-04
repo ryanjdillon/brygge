@@ -220,7 +220,7 @@ Each runtime variable Brygge reads lives in **exactly one** of three layers. Kee
 |-------|----------------|----------|-----|
 | `clubConfig` (`flake.nix`, sourced from `terraform/terraform.tfvars.json`) | Per-club identity and config known at deploy time, not secret | `domain`, `slug`, `name`, `hostname`, `timezone`, `adminEmail`, `adminSshKeys` | Declarative per club; tfvars-driven; survives redeploy |
 | `services.brygge.{environment, extraEnvironment}` (NixOS, in `nix/host.nix`) | Connection wiring + values derived from `clubConfig` | `DATABASE_URL`, `REDIS_URL`, `FRONTEND_URL`, `OTEL_*`, `FEATURE_*`, `DOMAIN` | Single source per host; in source control; survives redeploy |
-| `/etc/brygge/env` (root-owned 0400, outside `/nix/store`) | Secrets only | `SMTP_PASSWORD`, `TOTP_ENCRYPTION_KEY`, `S3_SECRET_KEY`, `VAPID_PRIVATE_KEY`, `VIPPS_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY`, `DENDRITE_SERVICE_TOKEN` | World-readable `/nix/store` is the wrong place; rotates independently of the nix config |
+| `/etc/brygge/env` (root-owned 0400, outside `/nix/store`) | Secrets only | `SMTP_PASSWORD`, `TOTP_ENCRYPTION_KEY`, `S3_SECRET_KEY`, `VAPID_PRIVATE_KEY`, `VIPPS_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY` | World-readable `/nix/store` is the wrong place; rotates independently of the nix config |
 
 **Anti-rules:**
 

@@ -175,13 +175,6 @@ condition, and points at test mode (`/test`) for a test key.
 | `S3_ACCESS_KEY` | For uploads | —        | Access key                 |
 | `S3_SECRET_KEY` | For uploads | —        | Secret key                 |
 
-## Dendrite (Matrix Forum)
-
-| Variable                 | Required  | Default                | Description                          |
-|----------                |---------- |---------               |-------------                         |
-| `DENDRITE_INTERNAL_URL`  | No        | `http://dendrite:8008` | Dendrite API URL (Docker network)    |
-| `DENDRITE_SERVICE_TOKEN` | For forum | —                      | Service token for Dendrite admin API |
-
 ## Web Push (VAPID)
 
 | Variable            | Required | Default | Description       |

@@ -21,7 +21,7 @@ const codeCrossSiteRequest = "cross_site_request"
 // or Sec-Fetch-Site needs an entry (a server that sends neither passes
 // anyway); see docs/developer/checklists/add-route.md. Never list a route
 // that a session cookie authenticates: for the same-site sibling subdomains
-// (webmail, matrix) the SameSite=Lax cookie is sent, and this guard is the
+// (such as webmail) the SameSite=Lax cookie is sent, and this guard is the
 // only thing that stops them.
 var crossOriginBypass = []string{
 	// Payment provider webhooks, verified by their HMAC signatures.
@@ -40,7 +40,7 @@ var crossOriginBypass = []string{
 // header an Origin whose host is not the request's), unless the Origin is
 // cfg.FrontendURL or the route is in crossOriginBypass. Requests carrying
 // neither header (servers, curl, old clients) and GET, HEAD and OPTIONS pass.
-// A sibling subdomain (webmail, matrix) is same-site, not same-origin, and is
+// A sibling subdomain (such as webmail) is same-site, not same-origin, and is
 // refused too. The refusal is a JSON 403 {"error":"cross_site_request"}.
 func crossOriginGuard(cfg *config.Config, log zerolog.Logger) func(http.Handler) http.Handler {
 	cop := http.NewCrossOriginProtection()

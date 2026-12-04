@@ -103,7 +103,7 @@ keep `moneyGate` (treasurer/admin + fresh step-up).
 `/auth/me`, `/auth/session/*`, `/members/me/*`, `/portal/slip-shares/*`,
 `/waiting-list/*` (member actions), `/bookings/me*`, `/push/*`,
 `POST /notifications/test` (own subscriptions only, 5/min per user, BRY-682),
-`/forum/*`, `/projects` + `/tasks` (read + self-join),
+`/projects` + `/tasks` (read + self-join),
 `/feature-requests` (read + vote), `/documents` (read + comment),
 `/shopping-lists/*`. These are correctly member-scoped; ownership checks
 live in the handlers.

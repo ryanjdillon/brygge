@@ -10,7 +10,7 @@ func TestLoadDefaults(t *testing.T) {
 	// for the integration tests) so the defaults are exercised hermetically.
 	for _, k := range []string{
 		"PORT", "DATABASE_URL", "REDIS_URL", "CLUB_SLUG",
-		"VIPPS_TEST_MODE", "S3_BUCKET_DOCS", "DENDRITE_INTERNAL_URL",
+		"VIPPS_TEST_MODE", "S3_BUCKET_DOCS",
 	} {
 		t.Setenv(k, "")
 	}
@@ -28,7 +28,6 @@ func TestLoadDefaults(t *testing.T) {
 		{"ClubSlug", cfg.ClubSlug, "brygge"},
 		{"VippsTestMode", cfg.VippsTestMode, true},
 		{"S3BucketDocs", cfg.S3BucketDocs, "brygge"},
-		{"DendriteInternalURL", cfg.DendriteInternalURL, "http://dendrite:8008"},
 		{"KartverketMunicipalityURL", cfg.KartverketMunicipalityURL, "https://ws.geonorge.no/kommuneinfo/v1"},
 	}
 
