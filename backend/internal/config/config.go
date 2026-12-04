@@ -2,6 +2,7 @@ package config
 
 import (
 	"math"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -16,6 +17,9 @@ const DefaultKartverketAddressURL = "https://ws.geonorge.no/adresser/v1"
 const DefaultKartverketMunicipalityURL = "https://ws.geonorge.no/kommuneinfo/v1"
 
 type Config struct {
+	// Host is the address the HTTP server binds to. Empty means every
+	// interface; the NixOS unit sets 127.0.0.1 so only Caddy reaches it.
+	Host        string
 	Port        int
 	DatabaseURL string
 	// DevQueryDatabaseURL is a SEPARATE DSN that connects as the
@@ -160,6 +164,7 @@ type Features struct {
 
 func Load() Config {
 	return Config{
+		Host:                  strings.TrimSpace(os.Getenv("HOST")),
 		Port:                  envInt("PORT", 8080),
 		DatabaseURL:           envStr("DATABASE_URL", "postgres://brygge:brygge@localhost:5432/brygge?sslmode=disable"),
 		DevQueryDatabaseURL:   envStr("DEV_QUERY_DATABASE_URL", ""),
@@ -292,6 +297,11 @@ func cleanBaseURL(s string) string {
 	s = strings.Trim(s, `"'`)
 	s = strings.TrimSpace(s)
 	return strings.TrimRight(s, "/")
+}
+
+// ListenAddr is the host:port the HTTP server listens on.
+func (c Config) ListenAddr() string {
+	return net.JoinHostPort(c.Host, strconv.Itoa(c.Port))
 }
 
 func envStr(key, fallback string) string {

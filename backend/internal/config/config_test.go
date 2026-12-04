@@ -9,7 +9,7 @@ func TestLoadDefaults(t *testing.T) {
 	// Clear any ambient config env (CI sets DATABASE_URL/REDIS_URL job-wide
 	// for the integration tests) so the defaults are exercised hermetically.
 	for _, k := range []string{
-		"PORT", "DATABASE_URL", "REDIS_URL", "CLUB_SLUG",
+		"HOST", "PORT", "DATABASE_URL", "REDIS_URL", "CLUB_SLUG",
 		"VIPPS_TEST_MODE", "S3_BUCKET_DOCS",
 	} {
 		t.Setenv(k, "")
@@ -23,6 +23,7 @@ func TestLoadDefaults(t *testing.T) {
 		want any
 	}{
 		{"Port", cfg.Port, 8080},
+		{"ListenAddr", cfg.ListenAddr(), ":8080"},
 		{"DatabaseURL", cfg.DatabaseURL, "postgres://brygge:brygge@localhost:5432/brygge?sslmode=disable"},
 		{"RedisURL", cfg.RedisURL, "redis://localhost:6379/0"},
 		{"ClubSlug", cfg.ClubSlug, "brygge"},
@@ -152,5 +153,13 @@ func TestVippsLive(t *testing.T) {
 		if got := tc.cfg.VippsLive(); got != tc.want {
 			t.Errorf("%s: VippsLive() = %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+func TestListenAddrHost(t *testing.T) {
+	t.Setenv("HOST", "127.0.0.1")
+	t.Setenv("PORT", "9090")
+	if got := Load().ListenAddr(); got != "127.0.0.1:9090" {
+		t.Errorf("ListenAddr() = %q, want %q", got, "127.0.0.1:9090")
 	}
 }
