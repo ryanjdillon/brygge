@@ -112,10 +112,26 @@ in
 
   services.openssh = {
     enable = true;
+    # ed25519 only: no RSA host key (BRY-693). Every client known_hosts
+    # entry for the host already has the ed25519 key.
+    hostKeys = [
+      {
+        type = "ed25519";
+        path = "/etc/ssh/ssh_host_ed25519_key";
+      }
+    ];
     settings = {
       PermitRootLogin = "prohibit-password";
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
+      # Post-quantum hybrid key exchange only (BRY-693): a client without
+      # one of these (OpenSSH older than 9.0) cannot connect. Recover
+      # through the Hetzner console if that happens.
+      KexAlgorithms = [
+        "mlkem768x25519-sha256"
+        "sntrup761x25519-sha512"
+        "sntrup761x25519-sha512@openssh.com"
+      ];
     };
   };
 
@@ -125,7 +141,6 @@ in
   # `fatal:` lines are not matched and stay. Dropped lines are gone for good,
   # so debug with `sshd -D -e` (alerts-runbook.md, JournalRetentionShort).
   systemd.services.sshd.serviceConfig.LogFilterPatterns = [
-    "~^WARNING: connection from .* is not using a post-quantum key exchange algorithm"
     "~^Invalid user"
     "~^(Received disconnect from|Disconnected from (invalid|authenticating) user|Connection (closed|reset) by) .*\\[preauth\\]$"
     "~^banner exchange: Connection from"
