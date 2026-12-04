@@ -103,7 +103,6 @@ The API is available at `http://localhost:8080` and the Vue dev server at `http:
 ├── docs/
 │   ├── contributing.md         This file
 │   ├── deploy.md               Deployment guide with provider instructions
-│   └── k8s.md                  Kubernetes portability notes
 │
 ├── flake.nix                   Nix dev shell definition
 ├── flake.lock                  Pinned Nix inputs

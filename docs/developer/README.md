@@ -9,7 +9,6 @@ Audience: deployers, contributors, and anyone troubleshooting at the OS / protoc
 | [quickstart.md](quickstart.md) | Local dev environment in five minutes |
 | [vipps-local-testing.md](vipps-local-testing.md) | Testing Vipps payment flows locally (mock + MT tunnel) |
 | [deploy.md](deploy.md) | Production deploy: Nix flake, deploy-rs, magic-rollback |
-| [k8s.md](k8s.md) | Kubernetes migration notes for scaling beyond a single VPS |
 
 ## Configuration & data
 

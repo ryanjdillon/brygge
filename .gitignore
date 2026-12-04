@@ -3,7 +3,7 @@
 *.exe
 .go/
 
-# Embedded frontend build (populated by Dockerfile / build step)
+# Embedded frontend build (populated by `just build-frontend` / the Nix build)
 backend/internal/web/dist/
 !backend/internal/web/dist/.gitkeep
 

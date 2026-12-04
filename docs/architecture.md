@@ -4,7 +4,7 @@
   <img src="assets/architecture.svg" alt="Architecture diagram" width="700" />
 </p>
 
-Brygge is a monorepo. The Go binary embeds the Vue production build via `go:embed` and serves both the API (`/api/v1/*`) and the SPA from a single process. For Kubernetes-style deployments where you'd rather run them separately, build with the `noembed` tag and serve the frontend from any static host — see [developer/k8s.md](developer/k8s.md).
+Brygge is a monorepo. The Go binary embeds the Vue production build via `go:embed` and serves both the API (`/api/v1/*`) and the SPA from a single process. To serve the frontend from a separate static host, build with the `noembed` tag.
 
 ## Request flow
 

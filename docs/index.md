@@ -59,7 +59,6 @@ Audience: deployers, contributors, and anyone troubleshooting at the OS/protocol
 | [developer/batch-loop.md](developer/batch-loop.md) | Agent workflow: process a backlog of issues fast — one branch per issue in a self-paced `/loop`, then merge least-conflict-first |
 | [developer/rescue-recover-ssh-access.md](developer/rescue-recover-ssh-access.md) | Recovering SSH access when locked out |
 | [developer/troubleshooting.md](developer/troubleshooting.md) | Common dev + deploy issues |
-| [developer/k8s.md](developer/k8s.md) | Kubernetes migration notes for scaling beyond a single VPS |
 
 ### Source-tree subsystem READMEs
 
