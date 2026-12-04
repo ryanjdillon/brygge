@@ -539,6 +539,12 @@ const routes: RouteRecordRaw[] = [
       },
     ],
   },
+  // Any path no route matches, for example a removed page.
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: () => import('@/views/NotFoundView.vue'),
+  },
 ]
 
 export const router = createRouter({

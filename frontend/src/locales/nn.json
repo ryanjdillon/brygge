@@ -3592,5 +3592,10 @@
     "complete": {
       "navLabel": "Fullfør innmeldinga"
     }
+  },
+  "notFound": {
+    "title": "Fann ikkje sida",
+    "body": "Sida finst ikkje, eller ho er flytta.",
+    "home": "Til framsida"
   }
 }

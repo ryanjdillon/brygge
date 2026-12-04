@@ -2573,5 +2573,10 @@
       "rateLimited": "Troppe notifiche di prova. Attendi un minuto e riprova.",
       "error": "Impossibile inviare la notifica di prova. Riprova più tardi."
     }
+  },
+  "notFound": {
+    "title": "Pagina non trovata",
+    "body": "La pagina non esiste o è stata spostata.",
+    "home": "Vai alla pagina iniziale"
   }
 }

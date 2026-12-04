@@ -37,6 +37,8 @@ test.describe('Directions / Sjokart page', () => {
   })
 
   test('aria-hidden on decorative icons', async ({ page }) => {
+    // Wait for the headings to render; count() does not wait.
+    await expect(page.locator('h2')).toHaveCount(2)
     const decorativeIcons = page.locator('h2 svg[aria-hidden="true"], h2 [aria-hidden="true"]')
     expect(await decorativeIcons.count()).toBeGreaterThanOrEqual(2)
   })

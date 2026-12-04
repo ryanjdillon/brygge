@@ -3708,5 +3708,10 @@
     "complete": {
       "navLabel": "Fullfør innmeldingen"
     }
+  },
+  "notFound": {
+    "title": "Fant ikke siden",
+    "body": "Siden finnes ikke, eller den er flyttet.",
+    "home": "Til forsiden"
   }
 }

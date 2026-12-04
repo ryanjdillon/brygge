@@ -3712,5 +3712,10 @@
     "complete": {
       "navLabel": "Complete membership"
     }
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The page does not exist, or it has moved.",
+    "home": "Go to the home page"
   }
 }
