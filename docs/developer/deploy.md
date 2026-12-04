@@ -64,6 +64,7 @@ Required values:
 | `server_name` | terraform, NixOS | Hetzner server name + NixOS hostname |
 | `server_type`, `location`, `timezone` | terraform, NixOS | Defaults: `cx23`, `nbg1`, `Europe/Oslo` |
 | `dkim_public_value`, `dmarc_policy` | terraform | Mail DNS records (see [mail/setup.md](mail/setup.md)) |
+| `dkim_ed25519_public_key`, `dkim_ed25519_sign` *(optional)* | terraform, NixOS | The ed25519 DKIM key next to RSA: the key publishes `mail-ed25519._domainkey` (empty publishes nothing); `dkim_ed25519_sign` (default `false`) makes Stalwart sign with it. Turn the switch on only after `tf-apply` has published the key: [mail/setup.md § 4](mail/setup.md#4-provision-dkim) |
 | `stripe_email_verification`, `stripe_email_dkim_tokens` *(optional)* | terraform | Stripe custom email domain DNS records (see [mail/setup.md](mail/setup.md#stripe-custom-email-domain)). Empty publishes nothing |
 | `club_slug` | terraform, NixOS | Short club identifier (`CLUB_SLUG`); also names the SES/SQS/IAM resources. Lowercase letters, digits, hyphens |
 | `ses_enabled`, `aws_region`, `aws_access_key`, `aws_secret_key` *(optional)* | terraform, NixOS | Amazon SES app mail and its delivery-event queue. `ses_enabled` defaults to `false` (nothing created on AWS); the keys are a Terraform admin principal, never Brygge's runtime key. Keep it `true` once applied: the deploy reads it too (event worker), and switching it off fails the plan rather than tearing SES down. Account, IAM policy and keys: [aws-setup.md](aws-setup.md) |
@@ -432,7 +433,8 @@ All point to the brygge server's IPv4:
 | MX    | `@` → mail           | Inbound mail to the server             |
 | TXT   | `@`                  | SPF                                    |
 | TXT   | `_dmarc`             | DMARC policy                           |
-| TXT   | `mail._domainkey`    | DKIM public key                        |
+| TXT   | `mail._domainkey`    | DKIM public key (RSA-2048)             |
+| TXT   | `mail-ed25519._domainkey` | DKIM public key (ed25519; only with `dkim_ed25519_public_key`) |
 | CNAME | `autoconfig`         | Thunderbird autoconfig                 |
 | SRV   | `_imaps._tcp`        | IMAPS service record                   |
 | SRV   | `_submission._tcp`   | SMTP submission service record         |

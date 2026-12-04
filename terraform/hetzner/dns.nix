@@ -123,6 +123,17 @@
       ttl     = 300;
       records = [{ value = "\${var.dkim_public_value}"; }];
     };
+    # Second DKIM selector, ed25519 (BRY-696, ADR MAIL-5). Stalwart signs
+    # with it only once dkim_ed25519_sign is on, after this is applied.
+    # The 66-character value fits one TXT string.
+    mail_dkim_ed25519 = {
+      count   = "\${var.dkim_ed25519_public_key != \"\" ? 1 : 0}";
+      zone    = "\${var.domain}";
+      name    = "mail-ed25519._domainkey";
+      type    = "TXT";
+      ttl     = 300;
+      records = [{ value = "\"v=DKIM1; k=ed25519; p=\${var.dkim_ed25519_public_key}\""; }];
+    };
     dmarc = {
       zone    = "\${var.domain}";
       name    = "_dmarc";

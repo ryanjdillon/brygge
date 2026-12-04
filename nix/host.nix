@@ -15,6 +15,16 @@ let
   };
   inherit (mailBounce) bounceAddress;
   caddyLog = import ./caddy-log.nix { };
+  # DKIM signatures (BRY-696, ADR MAIL-5). Each id is also its DNS
+  # selector. RSA `mail` always signs; ed25519 `mail-ed25519` is always
+  # created but signs only once dkimEd25519Sign is set, after its public
+  # key is in DNS. RSA stays first: Gmail, Microsoft 365 and Yahoo verify
+  # only RSA.
+  dkimRsaId = "mail";
+  dkimEd25519Id = "mail-ed25519";
+  dkimSignIds = [ dkimRsaId ] ++ lib.optional clubConfig.dkimEd25519Sign dkimEd25519Id;
+  # Stalwart expression for an array of signature ids: ['mail', 'mail-ed25519']
+  dkimSignExpr = "[" + lib.concatMapStringsSep ", " (id: "'${id}'") dkimSignIds + "]";
   caddyHosts = [
     cfg.domain
     "status.${cfg.domain}"
@@ -45,6 +55,21 @@ in
         && lib.all (host: config.services.caddy.virtualHosts.${host}.logFormat == caddyLog.logFormat host)
           (lib.attrNames config.services.caddy.virtualHosts);
       message = "the Caddy global log and every virtualHost must log through nix/caddy-log.nix (BRY-657): a URL token must not reach the access log";
+    }
+    {
+      # Signing with a key receivers can't look up makes that signature
+      # fail. The tfvars key is only a proxy for "published": tf-apply it
+      # before switching this on (docs/developer/mail/setup.md § 4).
+      assertion = !clubConfig.dkimEd25519Sign || clubConfig.dkimEd25519PublicKey != "";
+      message = "dkim_ed25519_sign is true but dkim_ed25519_public_key is empty: publish the ed25519 key with tf-apply first (BRY-696, docs/developer/mail/setup.md § 4)";
+    }
+    {
+      # Same rule as the Terraform validation; the key is also pasted
+      # into the stalwart-dkim-config script.
+      assertion =
+        clubConfig.dkimEd25519PublicKey == ""
+        || builtins.match "[A-Za-z0-9+/]{43}=" clubConfig.dkimEd25519PublicKey != null;
+      message = "dkim_ed25519_public_key must be the bare 44-character base64 key that `stalwart-cli dkim get-public-key mail-ed25519` prints, without v=DKIM1, k= or p=";
     }
   ];
 
@@ -455,25 +480,27 @@ in
         secret = "%{file:/run/credentials/stalwart.service/admin_password}%";
       };
 
-      # DKIM signing uses the DB-held signature `mail` that
-      # stalwart-dkim-config (below) creates. Left unset, 0.15 defaults to
+      # DKIM signing uses the DB-held signatures that stalwart-dkim-config
+      # (below) creates: `mail` (RSA), plus `mail-ed25519` once
+      # dkim_ed25519_sign is on (dkimSignExpr, top of file). Stalwart adds
+      # one DKIM-Signature header per id. Left unset, 0.15 defaults to
       # `['rsa-' + sender_domain, 'ed25519-' + sender_domain]`; those ids
       # don't exist, so Stalwart logs "DKIM signer not found" and sends
       # unsigned. Keys set here shadow the same DB keys at boot and on
       # reload, so a web-admin edit of them has no effect. Never set
       # `config.local-keys` — it replaces the whole default list.
       auth.dkim.sign = [
-        { "if" = "sender_domain == '${cfg.domain}'"; "then" = "['mail']"; }
+        { "if" = "sender_domain == '${cfg.domain}'"; "then" = dkimSignExpr; }
         { "else" = "false"; }
       ];
       # ARC sealing, report/DSN signing and Sieve-generated mail default
-      # to the same missing ids.
-      auth.arc.seal = "'mail'";
-      report.dmarc.sign = "['mail']";
-      report.dmarc.aggregate.sign = "['mail']";
-      report.tls.aggregate.sign = "['mail']";
-      report.dsn.sign = "['mail']";
-      sieve.trusted.sign = "['mail']";
+      # to the same missing ids. ARC takes one id, so it stays RSA.
+      auth.arc.seal = "'${dkimRsaId}'";
+      report.dmarc.sign = dkimSignExpr;
+      report.dmarc.aggregate.sign = dkimSignExpr;
+      report.tls.aggregate.sign = dkimSignExpr;
+      report.dsn.sign = dkimSignExpr;
+      sieve.trusted.sign = dkimSignExpr;
 
       # Parse the DMARC aggregate reports sent to dmarc-reports@ (the rua
       # in terraform/hetzner/dns.nix) so each one logs a "DMARC report
@@ -579,57 +606,59 @@ in
     '';
   };
 
-  # Provision a fixed-selector DKIM signature in Stalwart so outbound
-  # mail signs with the `mail._domainkey.<domain>` key whose public
-  # part is published by terraform/hetzner/dns.nix. Without this, Stalwart's
-  # default behaviour can rotate keys under selectors DNS doesn't know
-  # about, so receivers see DKIM=permerror and DMARC passes only on
-  # the weaker SPF leg — disqualifying the message from BIMI rendering
-  # on stricter providers (Yahoo / Apple) and weighing into spam
-  # scores at every major receiver.
+  # Provision fixed-selector DKIM signatures in Stalwart so outbound
+  # mail signs with keys whose public parts terraform/hetzner/dns.nix
+  # publishes: RSA-2048 `mail` at `mail._domainkey.<domain>` and ed25519
+  # `mail-ed25519` at `mail-ed25519._domainkey.<domain>` (BRY-696, ADR
+  # MAIL-5). Without this, Stalwart's default behaviour can rotate keys
+  # under selectors DNS doesn't know about, so receivers see
+  # DKIM=permerror and DMARC passes only on the weaker SPF leg —
+  # disqualifying the message from BIMI rendering on stricter providers
+  # (Yahoo / Apple) and weighing into spam scores at every major receiver.
   #
   # Implementation note (Stalwart 0.15.x):
-  #   The 0.15 CLI's `dkim create` subcommand generates its own
-  #   keypair and stores it inside Stalwart's DB. There is no way to
-  #   import an externally-managed private key via the CLI in this
-  #   release. So the flow inverts compared to a typical IaC pattern:
-  #   Stalwart owns the keypair, and the operator copies the public
-  #   half out to DNS via tfvars.
+  #   The 0.15 CLI's `dkim create <rsa|ed25519> <domain> [id] [selector]`
+  #   generates its own keypair and stores it inside Stalwart's DB as
+  #   `signature.<id>.*`. There is no way to import an externally-managed
+  #   private key via the CLI in this release. So the flow inverts
+  #   compared to a typical IaC pattern: Stalwart owns the keypairs, and
+  #   the operator copies the public halves out to DNS via tfvars.
   #
-  # The signature only exists in the DB; outbound mail is signed with it
-  # because `auth.dkim.sign` in services.stalwart.settings (above) names
-  # it.
+  # The signatures only exist in the DB; outbound mail is signed with
+  # them because `auth.dkim.sign` in services.stalwart.settings (above)
+  # names them. Both are always created; `mail-ed25519` signs only once
+  # dkim_ed25519_sign is on, so the key can reach DNS first.
   #
-  # Operator one-time setup per club instance:
-  #   1. Deploy this host config. The unit runs `stalwart-cli dkim
-  #      create rsa <domain> mail mail`, which is idempotent — the
-  #      "already exists" failure on subsequent boots is swallowed.
-  #   2. Pull the generated public key out of Stalwart (as root on the
-  #      mail host; `stalwart-cli` is on PATH via systemPackages):
+  # Operator one-time setup per club instance (docs/developer/mail/setup.md § 4):
+  #   1. Deploy this host config. The unit creates both signatures; the
+  #      "already exists" failure on later runs is swallowed.
+  #   2. Pull each public key out of Stalwart (as root on the mail host;
+  #      `stalwart-cli` is on PATH via systemPackages):
   #        stalwart-cli --url http://127.0.0.1:8088 \
   #          --credentials "admin:$(cat /etc/stalwart/admin-password)" \
-  #          dkim get-public-key mail
-  #      It prints `Public DKIM key for signature mail: "<base64>"` on
-  #      stderr — the bare base64 `p=` value, no `v=DKIM1` prefix. The key is
-  #      2048-bit RSA (hard-coded in 0.15), too long for one 255-byte
-  #      TXT string, so DNS carries it as two strings.
-  #   3. Wrap it as `v=DKIM1; k=rsa; p=<base64>` split into two quoted
-  #      strings and put it in terraform/terraform.tfvars.json as
-  #      `dkim_public_value`.
-  #   4. `nix run .#tf-apply` to publish the public key at
-  #      mail._domainkey.<domain>.
+  #          dkim get-public-key mail      # or mail-ed25519
+  #      It prints `Public DKIM key for signature <id>: "<base64>"` on
+  #      stderr — the bare base64 `p=` value, no `v=DKIM1` prefix.
+  #   3. RSA: the key is 2048-bit (hard-coded in 0.15), too long for one
+  #      255-byte TXT string, so wrap it as `v=DKIM1; k=rsa; p=<base64>`
+  #      split into two quoted strings in tfvars `dkim_public_value`.
+  #      ed25519: put the bare 44-character base64 in tfvars
+  #      `dkim_ed25519_public_key`; dns.nix adds `v=DKIM1; k=ed25519; p=`.
+  #   4. `nix run .#tf-apply` to publish the records.
+  #   5. Once `dig` shows the ed25519 record, set tfvars
+  #      `dkim_ed25519_sign = true` and deploy again.
   #
-  # See docs/mail/setup.md and docs/mail/bimi.md for the operator
-  # walkthrough and verification flow.
+  # See docs/developer/mail/setup.md and docs/developer/mail/bimi.md for
+  # the operator walkthrough and verification flow.
   systemd.services.stalwart-dkim-config = {
-    description = "Provision a fixed-selector DKIM signature in Stalwart";
+    description = "Provision fixed-selector DKIM signatures in Stalwart";
     after = [ "stalwart.service" "stalwart-relay-account.service" ];
     wants = [ "stalwart.service" ];
     wantedBy = [ "multi-user.target" ];
     # stalwartCliPkg is the pinned 0.15.x stalwart package (provides the
     # `stalwart-cli` binary matching the 0.15.5 server); newer nixpkgs split the
     # CLI out and jumped it to an incompatible 1.x. See flake.nix / BRY-278.
-    path = [ stalwartCliPkg pkgs.curl pkgs.jq pkgs.coreutils ];
+    path = [ stalwartCliPkg pkgs.curl pkgs.jq pkgs.coreutils pkgs.gnugrep ];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
@@ -641,7 +670,7 @@ in
       if [ ! -s "$ADMIN_FILE" ]; then
         echo "WARN: required file missing or empty: $ADMIN_FILE" >&2
         echo "  Skipping DKIM convergence — admin bootstrap not complete." >&2
-        echo "  Set the admin password (see docs/mail/setup.md) and run:" >&2
+        echo "  Set the admin password (see docs/developer/mail/setup.md) and run:" >&2
         echo "    systemctl restart stalwart-dkim-config" >&2
         exit 0
       fi
@@ -664,37 +693,65 @@ in
         sleep 1
       done
 
-      # Idempotent create. The CLI exits non-zero when a signature with
-      # the given id already exists; we swallow that so the unit
-      # converges across reboots. Capture output to a variable instead
-      # of piping to tee — `cmd | tee` masks cmd's exit code with
-      # tee's, hiding real CLI failures behind a green "Finished".
+      # Idempotent create of one signature whose id is also its selector.
+      # The CLI exits non-zero when a signature with the given id already
+      # exists; we swallow that so the unit converges across reboots.
+      # Capture output to a variable instead of piping to tee — `cmd |
+      # tee` masks cmd's exit code with tee's, hiding real CLI failures
+      # behind a green "Finished".
       #
       # NOTE: the CLI's "already exists" error payload contains the
       # existing signature including the private-key PEM. We must NOT
       # log $OUT unconditionally — that would leak the private key
       # into journald. Only log a sanitised summary or the first
       # short line in the error path.
-      OUT=$(stalwart-cli \
-              --url "$BASE_URL" \
-              --credentials "admin:$ADMIN_PW" \
-              dkim create rsa "$DOMAIN" mail mail 2>&1) && RC=0 || RC=$?
-      if [ "$RC" -eq 0 ]; then
-        echo "DKIM signature created."
+      CREATED=0
+      ensure_signature() {
+        ALGO=$1
+        ID=$2
+        OUT=$(stalwart-cli \
+                --url "$BASE_URL" \
+                --credentials "admin:$ADMIN_PW" \
+                dkim create "$ALGO" "$DOMAIN" "$ID" "$ID" 2>&1) && RC=0 || RC=$?
+        if [ "$RC" -eq 0 ]; then
+          echo "DKIM signature $ID ($ALGO) created."
+          CREATED=1
+        elif printf '%s' "$OUT" | grep -qiE 'already exists|duplicate'; then
+          echo "DKIM signature $ID ($ALGO) already present — nothing to do."
+        else
+          echo "ERROR: stalwart-cli dkim create $ALGO ($ID) failed (exit $RC)." >&2
+          # First line only — enough to diagnose without spilling a PEM.
+          printf '%s' "$OUT" | head -n 1 >&2
+          exit 1
+        fi
+      }
+      ensure_signature rsa ${dkimRsaId}
+      ensure_signature ed25519 ${dkimEd25519Id}
+
+      if [ "$CREATED" -eq 1 ]; then
         # Signatures are parsed only at boot or reload, so without this a
         # fresh host would send unsigned until the next restart.
         if curl -fsS -o /dev/null -u "admin:$ADMIN_PW" "$ADMIN_URL/reload"; then
-          echo "Stalwart config reloaded; the new signature is active."
+          echo "Stalwart config reloaded; the new signatures are active."
         else
-          echo "WARN: Stalwart reload failed; the signature takes effect on the next restart." >&2
+          echo "WARN: Stalwart reload failed; the signatures take effect on the next restart." >&2
         fi
-      elif printf '%s' "$OUT" | grep -qiE 'already exists|duplicate'; then
-        echo "DKIM signature already present — nothing to do."
-      else
-        echo "ERROR: stalwart-cli dkim create failed (exit $RC)." >&2
-        # First line only — enough to diagnose without spilling a PEM.
-        printf '%s' "$OUT" | head -n 1 >&2
-        exit 1
+      fi
+
+      # The ed25519 key in tfvars must be the one Stalwart signs with,
+      # or every ed25519 signature fails once dkim_ed25519_sign is on.
+      # GET /api/dkim/<id> returns {"data": "<base64>"}, the public key
+      # only.
+      EXPECTED="${clubConfig.dkimEd25519PublicKey}"
+      if [ -n "$EXPECTED" ]; then
+        ACTUAL=$(curl -fsS -u "admin:$ADMIN_PW" "$ADMIN_URL/dkim/${dkimEd25519Id}" \
+                   | jq -r '.data // empty') || ACTUAL=""
+        if [ "$ACTUAL" = "$EXPECTED" ]; then
+          echo "ed25519 public key matches tfvars dkim_ed25519_public_key."
+        else
+          echo "WARN: Stalwart's ${dkimEd25519Id} public key differs from tfvars dkim_ed25519_public_key ('$ACTUAL')." >&2
+          echo "  Put Stalwart's key in tfvars, tf-apply, then deploy (docs/developer/mail/setup.md § 4)." >&2
+        fi
       fi
     '';
   };

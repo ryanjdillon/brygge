@@ -91,7 +91,23 @@
     dkim_public_value = {
       type        = "string";
       default     = "";
-      description = "DKIM public key TXT record value for selector `mail._domainkey`. Empty until first boot of simple-nixos-mailserver has generated the key at /var/dkim/<domain>.mail.txt — fetch it then paste and tf-apply again.";
+      description = "DKIM RSA public key TXT record value for selector `mail._domainkey`: `v=DKIM1; k=rsa; p=<base64>` as two quoted strings. Empty until the first deploy has created the `mail` signature in Stalwart — fetch it with `stalwart-cli dkim get-public-key mail` (docs/developer/mail/setup.md § 4), then tf-apply. Empty publishes nothing.";
+    };
+    dkim_ed25519_public_key = {
+      type        = "string";
+      default     = "";
+      description = "Bare base64 ed25519 DKIM public key of Stalwart's `mail-ed25519` signature, as `stalwart-cli dkim get-public-key mail-ed25519` prints it. Published as `v=DKIM1; k=ed25519; p=<key>` at `mail-ed25519._domainkey`. Empty publishes nothing.";
+      validation = {
+        condition     = "\${var.dkim_ed25519_public_key == \"\" || can(regex(\"^[A-Za-z0-9+/]{43}=$\", var.dkim_ed25519_public_key))}";
+        error_message = "dkim_ed25519_public_key must be the bare 44-character base64 key, without v=DKIM1, k= or p=.";
+      };
+    };
+    # Read by the flake (clubConfig.dkimEd25519Sign), not by any resource:
+    # it is declared so the shared tfvars file carries no undeclared key.
+    dkim_ed25519_sign = {
+      type        = "bool";
+      default     = false;
+      description = "Sign outbound mail with the ed25519 DKIM key as well as RSA. Turn on only after tf-apply has published dkim_ed25519_public_key, then deploy. Consumed by nix/host.nix; Terraform does not use it.";
     };
     dmarc_policy = {
       type        = "string";
