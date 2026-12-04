@@ -75,7 +75,7 @@ pkgs.runCommand "brygge-caddy-log-check"
   req "/api/v1/betal/SECRET-G/kvittering"
   req "/api/v1/checkout/SECRET-H/pay"
   req "/qr/SECRET-I/pay"
-  req "/_matrix/client/v3/sync?access_token=SECRET-P"
+  req "/api/v1/events?access_token=SECRET-P"
   req "/go/pay"
   req "/go/qr"
   # A failed request is written to the global error log with its URI.

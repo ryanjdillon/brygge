@@ -17,7 +17,6 @@ let
   caddyLog = import ./caddy-log.nix { };
   caddyHosts = [
     cfg.domain
-    "matrix.${cfg.domain}"
     "status.${cfg.domain}"
     "mail.${cfg.domain}"
     "webmail.${cfg.domain}"
@@ -184,10 +183,6 @@ in
     postgresql_16
     redis
     go-migrate
-    # Dendrite admin helpers (create-account, etc.) — needed by
-    # `nix run .#gen-dendrite-token` and any manual recovery work.
-    # NixOS doesn't put them on PATH automatically.
-    dendrite
     # Only `stalwart-cli` from the pinned 0.15 package: it also ships a
     # `bin/stalwart` server binary that would collide with the running
     # service's on PATH.
@@ -203,16 +198,11 @@ in
 
     ensureDatabases = [
       "brygge"
-      "dendrite"
     ];
 
     ensureUsers = [
       {
         name = "brygge";
-        ensureDBOwnership = true;
-      }
-      {
-        name = "dendrite";
         ensureDBOwnership = true;
       }
     ];
@@ -227,7 +217,6 @@ in
       system-to-pg root     postgres
       system-to-pg postgres postgres
       system-to-pg brygge   brygge
-      system-to-pg dendrite dendrite
       # The API (OS user brygge) opens a second pool as the restricted
       # read-only role for /admin/dev/query (DEV_QUERY_DATABASE_URL).
       system-to-pg brygge   brygge_dev_ro
@@ -271,78 +260,6 @@ in
 
   users.users.brygge.extraGroups = [ config.services.redis.servers.brygge.user ];
 
-  services.dendrite = {
-    enable = true;
-    httpPort = 8008;
-    # NixOS dendrite reads $REGISTRATION_SHARED_SECRET out of this file
-    # at activation time and substitutes it into the rendered config.
-    # Provisioned by `nix run .#gen-dendrite-token` on first run.
-    # Without it, create-account fails with "Shared secret registration
-    # is not enabled" because the placeholder substitutes to empty.
-    environmentFile = "/etc/dendrite/env";
-    settings = {
-      global = {
-        server_name = "matrix.${cfg.domain}";
-        private_key = "/var/lib/dendrite/matrix_key.pem";
-        trusted_third_party_id_servers = [
-          "matrix.org"
-          "vector.im"
-        ];
-        database = {
-          connection_string = "postgres:///dendrite?host=/run/postgresql&sslmode=disable";
-        };
-      };
-      client_api = {
-        registration_disabled = true;
-        registration_shared_secret = "$REGISTRATION_SHARED_SECRET";
-      };
-      logging = [
-        {
-          type = "std";
-          level = "info";
-        }
-      ];
-    };
-  };
-
-  systemd.services.dendrite = {
-    after = [ "postgresql.service" "dendrite-secret-init.service" ];
-    requires = [ "postgresql.service" "dendrite-secret-init.service" ];
-    preStart = lib.mkAfter ''
-      if [ ! -f /var/lib/dendrite/matrix_key.pem ]; then
-        ${pkgs.dendrite}/bin/generate-keys -private-key /var/lib/dendrite/matrix_key.pem
-      fi
-    '';
-  };
-
-  # Bootstraps /etc/dendrite/env with a randomly-generated
-  # REGISTRATION_SHARED_SECRET on first activation. Dendrite's
-  # environmentFile setting REQUIRES this file to exist, so without
-  # this oneshot the service can't start on a fresh deploy. Writes
-  # the file once and leaves it alone on subsequent deploys (the
-  # secret must persist; rotating it would invalidate any
-  # outstanding registration tokens).
-  systemd.services.dendrite-secret-init = {
-    description = "Bootstrap dendrite registration shared secret";
-    before = [ "dendrite.service" ];
-    wantedBy = [ "dendrite.service" ];
-    path = with pkgs; [ openssl coreutils ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-    };
-    script = ''
-      mkdir -p /etc/dendrite
-      if [ ! -s /etc/dendrite/env ]; then
-        SECRET=$(openssl rand -base64 48 | tr -d '\n')
-        echo "REGISTRATION_SHARED_SECRET=$SECRET" > /etc/dendrite/env
-        chmod 0400 /etc/dendrite/env
-        chown dendrite:dendrite /etc/dendrite/env 2>/dev/null || true
-        echo "provisioned /etc/dendrite/env with a fresh shared secret"
-      fi
-    '';
-  };
-
   services.uptime-kuma = {
     enable = true;
     settings = {
@@ -361,10 +278,6 @@ in
     virtualHosts."${cfg.domain}".extraConfig = ''
       encode gzip zstd
       reverse_proxy 127.0.0.1:${toString cfg.port}
-    '';
-
-    virtualHosts."matrix.${cfg.domain}".extraConfig = ''
-      reverse_proxy 127.0.0.1:8008
     '';
 
     virtualHosts."status.${cfg.domain}".extraConfig = ''

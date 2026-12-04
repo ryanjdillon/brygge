@@ -12,7 +12,7 @@ Some URLs carry a bearer secret. A log line that records the URL records the sec
 | `/betal/{token}`, `/betal/{token}/kvittering`, `/betal/bruker/{token}` | pay and payables tokens | until paid; payables are durable |
 | `/checkout/{token}`, `/qr/{token}`, `/qr/{token}/pay` | checkout and QR order tokens | until the order settles |
 | `?cid=` on the passkey endpoints | one-shot challenge id | minutes |
-| `?access_token=` on Matrix client API calls (`/_matrix/...` on `matrix.<domain>`) | Matrix session token | until logout |
+| `?access_token=` on any path | a bearer token; no Brygge route uses it, but the name is redacted as a guard (it was the Matrix client API's until PLAT-5) | — |
 
 Each path form exists with and without the `/api/v1` prefix (the SPA page and the API call share the token). Dev tokens and session cookies travel in `Authorization` and `Cookie` headers, not in URLs.
 

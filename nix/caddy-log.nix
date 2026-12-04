@@ -14,7 +14,7 @@
 { }:
 let
   # Query parameters that hold a secret or a one-shot challenge id
-  # (access_token is the Matrix client API's).
+  # (access_token is the usual name for a bearer token in a URL).
   queryParams = [ "token" "cid" "access_token" ];
 
   # Path prefixes followed by a token segment, with or without /api/v1.
