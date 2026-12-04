@@ -2573,5 +2573,10 @@
       "rateLimited": "Te veel testmeldingen. Wacht een minuut en probeer het opnieuw.",
       "error": "De testmelding kon niet worden verstuurd. Probeer het later opnieuw."
     }
+  },
+  "notFound": {
+    "title": "Pagina niet gevonden",
+    "body": "De pagina bestaat niet of is verplaatst.",
+    "home": "Naar de startpagina"
   }
 }

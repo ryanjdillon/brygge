@@ -2573,5 +2573,10 @@
       "rateLimited": "Zu viele Testbenachrichtigungen. Warte eine Minute und versuche es erneut.",
       "error": "Die Testbenachrichtigung konnte nicht gesendet werden. Versuche es später erneut."
     }
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "body": "Die Seite existiert nicht oder wurde verschoben.",
+    "home": "Zur Startseite"
   }
 }

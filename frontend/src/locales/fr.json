@@ -2572,5 +2572,10 @@
       "rateLimited": "Trop de notifications de test. Attendez une minute et réessayez.",
       "error": "Impossible d'envoyer la notification de test. Réessayez plus tard."
     }
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "body": "La page n’existe pas ou a été déplacée.",
+    "home": "Aller à l’accueil"
   }
 }

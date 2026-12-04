@@ -2544,5 +2544,10 @@
       "rateLimited": "Zbyt wiele powiadomień testowych. Odczekaj minutę i spróbuj ponownie.",
       "error": "Nie udało się wysłać powiadomienia testowego. Spróbuj ponownie później."
     }
+  },
+  "notFound": {
+    "title": "Nie znaleziono strony",
+    "body": "Strona nie istnieje lub została przeniesiona.",
+    "home": "Przejdź do strony głównej"
   }
 }

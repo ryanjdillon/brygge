@@ -204,6 +204,7 @@ describe('the public join routes', () => {
   })
 
   it.each(['/bli-medlem/stadfest', '/bli-medlem/fullfor'])('no longer serves %s', (path) => {
-    expect(appRouter.resolve(path).matched).toHaveLength(0)
+    // Only the catch-all matches: the page shows "not found".
+    expect(appRouter.resolve(path).name).toBe('not-found')
   })
 })

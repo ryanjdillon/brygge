@@ -158,7 +158,7 @@ function roleColor(role: string): string {
               <div class="w-full border-t border-gray-200" />
             </div>
             <div class="relative flex justify-center text-sm">
-              <span class="bg-white px-3 text-gray-400">{{ t('login.or') }}</span>
+              <span class="bg-white px-3 text-gray-500">{{ t('login.or') }}</span>
             </div>
           </div>
         </div>
@@ -213,7 +213,7 @@ function roleColor(role: string): string {
               <div class="w-full border-t border-gray-200" />
             </div>
             <div class="relative flex justify-center text-sm">
-              <span class="bg-white px-3 text-gray-400">{{ t('login.or') }}</span>
+              <span class="bg-white px-3 text-gray-500">{{ t('login.or') }}</span>
             </div>
           </div>
           <button

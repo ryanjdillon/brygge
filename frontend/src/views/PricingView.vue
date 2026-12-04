@@ -81,7 +81,7 @@ function seasonLabel(metadata: Record<string, string> | unknown): string | null 
                 </span>
               </div>
               <p v-if="row.description" class="mt-0.5 text-sm text-slate-500">{{ row.description }}</p>
-              <p v-if="unitLabel(row.unit)" class="mt-0.5 text-xs text-slate-400">{{ unitLabel(row.unit) }}</p>
+              <p v-if="unitLabel(row.unit)" class="mt-0.5 text-xs text-slate-500">{{ unitLabel(row.unit) }}</p>
             </template>
 
             <!-- Standard single-price row -->
@@ -96,7 +96,7 @@ function seasonLabel(metadata: Record<string, string> | unknown): string | null 
               <p v-if="row.description" class="mt-0.5 text-sm text-slate-500">
                 {{ row.description }}
               </p>
-              <p v-if="seasonLabel(row.metadata)" class="mt-0.5 text-xs text-slate-400">
+              <p v-if="seasonLabel(row.metadata)" class="mt-0.5 text-xs text-slate-500">
                 {{ t('pricing.period') }}: {{ seasonLabel(row.metadata) }}
               </p>
               <p v-if="row.installments_allowed" class="mt-0.5 text-xs text-brand-600">

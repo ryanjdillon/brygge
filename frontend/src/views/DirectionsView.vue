@@ -39,13 +39,13 @@ const hasCoordinates = computed(
             {{ t('common.loading') }}
           </div>
         </div>
-        <div class="mt-4 rounded-lg border border-slate-200 p-4">
+        <dl class="mt-4 rounded-lg border border-slate-200 p-4">
           <dt class="flex items-center gap-2 text-sm font-medium text-slate-500">
             <Info class="h-4 w-4" aria-hidden="true" />
             {{ t('directions.landInstructionsTitle') }}
           </dt>
           <dd class="mt-1 text-slate-600">{{ t('directions.landInstructions') }}</dd>
-        </div>
+        </dl>
       </section>
 
       <section>
