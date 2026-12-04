@@ -179,12 +179,19 @@ Host <server-ip> <domain> brygge
 
 ### 6. Install secrets
 
-The `brygge` and `brygge-migrate` systemd units read a root-owned EnvironmentFile at `/etc/brygge/env`. The file holds the secrets and the mail settings. Do not put a value there that the NixOS unit already sets (`services.brygge.environment` and `extraEnvironment` in `nix/module.nix` and `nix/host.nix`): for example `DOMAIN`, `FRONTEND_URL`, `DATABASE_URL`, `REDIS_URL`, `CLUB_*`, `S3_*`, `FEATURE_*`, `OTEL_*` and the Stalwart paths. A value in both places is the drift that AGENTS.md "Env var layering" forbids. The S3 keys come from `terraform.tfvars.json` today; BRY-699 moves them to this file. [`deploy/.env.example`](../../deploy/.env.example) tags the injected lines `[nix-injected]`, and [configuration.md](configuration.md) lists the optional settings (SES, Stripe, Anthropic and others). Create the file on the server:
+The `brygge` and `brygge-migrate` systemd units read a root-owned EnvironmentFile at `/etc/brygge/env`. The file holds the secrets and the mail settings. Do not put a value there that the NixOS unit already sets (`services.brygge.environment` and `extraEnvironment` in `nix/module.nix` and `nix/host.nix`): for example `DOMAIN`, `FRONTEND_URL`, `DATABASE_URL`, `REDIS_URL`, `CLUB_*`, `S3_ENDPOINT`, `S3_BUCKET_*`, `FEATURE_*`, `OTEL_*` and the Stalwart paths. A value in both places is the drift that AGENTS.md "Env var layering" forbids. The object storage keys are secrets and go in this file: the Nix config does not carry them, because a value there lands in the world-readable `/nix/store` (BRY-699). `just deploy` refuses to run while they are missing. [`deploy/.env.example`](../../deploy/.env.example) tags the injected lines `[nix-injected]`, and [configuration.md](configuration.md) lists the optional settings (SES, Stripe, Anthropic and others). Create the file on the server:
 
 ```bash
 ssh root@<server-ip> 'install -m 0400 -o root -g root /dev/stdin /etc/brygge/env' <<EOF
 # Encrypts the admin TOTP secrets (openssl rand -hex 32). Do not rotate after enrolment.
 TOTP_ENCRYPTION_KEY=
+
+# Hetzner Object Storage keys: documents (S3_*) and the nightly backup
+# (BACKUP_S3_*). One key pair can serve both.
+S3_ACCESS_KEY=
+S3_SECRET_KEY=
+BACKUP_S3_ACCESS_KEY=
+BACKUP_S3_SECRET_KEY=
 
 # Vipps ePayment (portal.vipps.no). VIPPS_WEBHOOK_SECRET comes from
 # just vipps-webhook-register, after the credentials verify.

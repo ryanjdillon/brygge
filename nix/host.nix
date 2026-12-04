@@ -1151,8 +1151,10 @@ in
   # see telemetry.Options. Sampler arg overrides the in-code default (0.1) —
   # bump during incident debugging if needed.
   # Nightly GFS backup → Hetzner S3 (s3_bucket_backups in tfvars).
-  # Credentials and bucket name come from clubConfig (tfvars) — no
-  # separate env file entry needed.
+  # The bucket name comes from clubConfig (tfvars). The credentials are
+  # secrets: BACKUP_S3_ACCESS_KEY and BACKUP_S3_SECRET_KEY in
+  # /etc/brygge/env, never in this file (it lands in the world-readable
+  # /nix/store; BRY-699).
   # Pre-deploy snapshots are kept locally on the server; the deploy script
   # also pulls the latest to ~/brygge-backups/ on the deployer's machine.
   services.brygge.backup = {
@@ -1160,8 +1162,6 @@ in
     s3Endpoint = "https://nbg1.your-objectstorage.com";
     s3Bucket = clubConfig.s3BucketBackups;
     s3Prefix = "brygge/backups";
-    s3AccessKey = clubConfig.s3AccessKey;
-    s3SecretKey = clubConfig.s3SecretKey;
     preDeployBackup.enable = true;
   };
 
@@ -1230,9 +1230,8 @@ in
     # (missing CLUB_NAME → NavBar shows "Brygge", emails say "your club").
     CLUB_SLUG = clubConfig.slug;
     CLUB_NAME = clubConfig.name;
+    # S3_ACCESS_KEY and S3_SECRET_KEY are secrets: /etc/brygge/env (BRY-699).
     S3_ENDPOINT    = clubConfig.s3Endpoint;
-    S3_ACCESS_KEY  = clubConfig.s3AccessKey;
-    S3_SECRET_KEY  = clubConfig.s3SecretKey;
     S3_BUCKET_DOCS  = clubConfig.s3BucketDocs;
     S3_BUCKET_LEGAL = clubConfig.s3BucketLegal;
 
