@@ -594,4 +594,4 @@ If `nix eval .#nixosConfigurations.brygge.config.services.brygge.domain` returns
 
 ## Scaling
 
-The API is stateless and supports horizontal scaling. For multi-node deployments, see the [Kubernetes migration guide](k8s.md). For a single larger VM, change `server_type` in `terraform.tfvars.json` to `cx33` (4 vCPU / 8 GB) or higher and `nix run .#tf-apply` — the NixOS config is portable across Hetzner x86 instance sizes. The server is destroyed and recreated on architecture changes, so restore from pg_dump afterward.
+The API is stateless. Production runs on one VM. For more capacity, change `server_type` in `terraform.tfvars.json` to `cx33` (4 vCPU / 8 GB) or higher and `nix run .#tf-apply` — the NixOS config is portable across Hetzner x86 instance sizes. The server is destroyed and recreated on architecture changes, so restore from pg_dump afterward.
