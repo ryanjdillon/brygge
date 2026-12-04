@@ -16,7 +16,6 @@
     "club": "Club",
     "history": "History",
     "merchandise": "Shop",
-    "forum": "Forum",
     "ariaMainNav": "Main navigation",
     "ariaLogout": "Log out",
     "ariaMenu": "Menu",
@@ -155,7 +154,6 @@
     "phone": "Phone",
     "vhf": "VHF Channel",
     "email": "Email",
-    "matrixRoom": "Public chat room (Matrix)",
     "formName": "Name",
     "formEmail": "Email",
     "formSubject": "Subject",
@@ -524,7 +522,6 @@
       "harborMap": "Harbor Map",
       "bookings": "Bookings",
       "featureRequests": "Feature Requests",
-      "forum": "Forum",
       "invoices": "Invoices"
     },
     "harborMap": {
@@ -3029,22 +3026,6 @@
     "submitError": "Could not submit request",
     "voteSuccess": "Vote recorded",
     "voteError": "Could not record vote"
-  },
-  "forum": {
-    "title": "Forum",
-    "loading": "Loading forum...",
-    "selectRoom": "Select a channel to get started",
-    "noMessages": "No messages yet",
-    "messagePlaceholder": "Write a message...",
-    "send": "Send",
-    "loadMore": "Load older messages",
-    "rooms": {
-      "general": "General",
-      "events": "Events",
-      "forsale": "For sale",
-      "harbor": "Harbor",
-      "board": "Board"
-    }
   },
   "volunteer": {
     "title": "Volunteer Schedule",

@@ -15,7 +15,6 @@
     "club": "Verein",
     "history": "Geschichte",
     "merchandise": "Shop",
-    "forum": "Forum",
     "logout": "Abmelden",
     "ariaMainNav": "Hauptnavigation",
     "ariaLogout": "Abmelden",
@@ -131,7 +130,6 @@
     "phone": "Telefon",
     "vhf": "UKW-Kanal",
     "email": "E-Mail",
-    "matrixRoom": "Öffentlicher Chatraum (Matrix)",
     "formName": "Name",
     "formEmail": "E-Mail",
     "formSubject": "Betreff",
@@ -487,7 +485,6 @@
       "slip": "Liegeplatz",
       "bookings": "Buchungen",
       "featureRequests": "Funktionswünsche",
-      "forum": "Forum",
       "invoices": "Rechnungen"
     },
     "dashboard": {
@@ -2115,22 +2112,6 @@
     "submitError": "Wunsch konnte nicht eingereicht werden",
     "voteSuccess": "Stimme registriert",
     "voteError": "Stimme konnte nicht registriert werden"
-  },
-  "forum": {
-    "title": "Forum",
-    "loading": "Forum wird geladen...",
-    "selectRoom": "Wählen Sie einen Kanal, um loszulegen",
-    "noMessages": "Noch keine Nachrichten",
-    "messagePlaceholder": "Nachricht schreiben...",
-    "send": "Senden",
-    "loadMore": "Ältere Nachrichten laden",
-    "rooms": {
-      "general": "Allgemein",
-      "events": "Veranstaltungen",
-      "forsale": "Zu verkaufen",
-      "harbor": "Hafen",
-      "board": "Vorstand"
-    }
   },
   "volunteer": {
     "title": "Arbeitstag",

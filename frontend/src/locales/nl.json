@@ -15,7 +15,6 @@
     "club": "Club",
     "history": "Geschiedenis",
     "merchandise": "Winkel",
-    "forum": "Forum",
     "logout": "Uitloggen",
     "ariaMainNav": "Hoofdnavigatie",
     "ariaLogout": "Uitloggen",
@@ -131,7 +130,6 @@
     "phone": "Telefoon",
     "vhf": "VHF-kanaal",
     "email": "E-mail",
-    "matrixRoom": "Openbare chatruimte (Matrix)",
     "formName": "Naam",
     "formEmail": "E-mail",
     "formSubject": "Onderwerp",
@@ -487,7 +485,6 @@
       "slip": "Ligplaats",
       "bookings": "Reserveringen",
       "featureRequests": "Functieverzoeken",
-      "forum": "Forum",
       "invoices": "Facturen"
     },
     "dashboard": {
@@ -2115,22 +2112,6 @@
     "submitError": "Kon verzoek niet indienen",
     "voteSuccess": "Stem geregistreerd",
     "voteError": "Kon stem niet registreren"
-  },
-  "forum": {
-    "title": "Forum",
-    "loading": "Forum laden...",
-    "selectRoom": "Selecteer een kanaal om te beginnen",
-    "noMessages": "Nog geen berichten",
-    "messagePlaceholder": "Schrijf een bericht...",
-    "send": "Versturen",
-    "loadMore": "Oudere berichten laden",
-    "rooms": {
-      "general": "Algemeen",
-      "events": "Evenementen",
-      "forsale": "Te koop",
-      "harbor": "Haven",
-      "board": "Bestuur"
-    }
   },
   "volunteer": {
     "title": "Werkdag",

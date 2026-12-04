@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { MapPin, Phone, Radio, Mail, MessageCircle, Map } from 'lucide-vue-next'
+import { MapPin, Phone, Radio, Mail, Map } from 'lucide-vue-next'
 import { useClubStore } from '@/stores/club'
 import heroImg from '@/assets/hero.jpg'
 import EmailLink from '@/components/EmailLink.vue'
@@ -12,10 +12,6 @@ import FormField from '@/components/ui/form/FormField.vue'
 const { t } = useI18n()
 const club = useClubStore()
 club.ensureLoaded()
-
-// Matrix/forum chat is momentarily disabled (BRY-191); hide the row so
-// the page doesn't promise a chat that isn't running.
-const showMatrix = false
 
 interface BoardContact {
   roleKey: string
@@ -146,23 +142,6 @@ async function handleSubmit() {
                   </dd>
                 </template>
               </dl>
-            </div>
-          </div>
-
-          <div v-if="showMatrix" class="flex items-start gap-4">
-            <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-brand-100">
-              <MessageCircle class="h-5 w-5 text-brand-600" />
-            </span>
-            <div>
-              <p class="font-medium text-slate-900">{{ t('contact.matrixRoom') }}</p>
-              <a
-                href="https://matrix.to/#/#brygge:matrix.org"
-                target="_blank"
-                rel="noopener"
-                class="text-brand-600 hover:underline"
-              >
-                #brygge:matrix.org
-              </a>
             </div>
           </div>
         </div>

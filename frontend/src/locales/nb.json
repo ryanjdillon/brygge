@@ -16,7 +16,6 @@
     "club": "Klubben",
     "history": "Historie",
     "merchandise": "Nettbutikk",
-    "forum": "Forum",
     "ariaMainNav": "Hovednavigasjon",
     "ariaLogout": "Logg ut",
     "ariaMenu": "Meny",
@@ -155,7 +154,6 @@
     "phone": "Telefon",
     "vhf": "VHF-kanal",
     "email": "E-post",
-    "matrixRoom": "Offentlig chatterom (Matrix)",
     "formName": "Navn",
     "formEmail": "E-post",
     "formSubject": "Emne",
@@ -520,7 +518,6 @@
       "harborMap": "Havnekart",
       "bookings": "Bestillinger",
       "featureRequests": "Forslag og ønsker",
-      "forum": "Forum",
       "invoices": "Fakturaer"
     },
     "harborMap": {
@@ -3046,22 +3043,6 @@
     "noMarkers": "Ingen markører lagt til ennå",
     "saved": "Markør lagret",
     "deleted": "Markør slettet"
-  },
-  "forum": {
-    "title": "Forum",
-    "loading": "Laster forum...",
-    "selectRoom": "Velg en kanal for å starte",
-    "noMessages": "Ingen meldinger ennå",
-    "messagePlaceholder": "Skriv en melding...",
-    "send": "Send",
-    "loadMore": "Last inn eldre meldinger",
-    "rooms": {
-      "general": "Generelt",
-      "events": "Arrangementer",
-      "forsale": "Til salgs",
-      "harbor": "Havna",
-      "board": "Styret"
-    }
   },
   "volunteer": {
     "title": "Dugnad",
