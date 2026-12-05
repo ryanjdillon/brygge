@@ -1,0 +1,33 @@
+# air live-reload config for the dev API container (Dockerfile target "dev").
+# deploy/docker-compose.dev.yml mounts backend/ at /app, which is the working
+# directory, so every path here is relative to backend/. The build output goes
+# to backend/tmp/, which is gitignored.
+
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  # The binary embeds internal/web/dist; in git it holds only .gitkeep, so the
+  # API serves no SPA in dev (Vite on :5173 does) and the build needs no
+  # frontend. The modules come from vendor/.
+  cmd = "go build -o ./tmp/api ./cmd/api"
+  entrypoint = ["./tmp/api"]
+  include_ext = ["go", "yaml"]
+  # vendor/ changes come with a go.mod change; the frontend copy and the
+  # migrations are not part of the build.
+  include_file = ["go.mod"]
+  exclude_dir = ["tmp", "vendor", "migrations", "internal/web/dist", "scripts"]
+  exclude_regex = ["_test\\.go$"]
+  exclude_unchanged = true
+  delay = 1000
+  kill_delay = "500ms"
+  send_interrupt = true
+  # inotify works on a Linux bind mount. Set poll = true if a host does not
+  # pass file events through to the container.
+  poll = false
+
+[log]
+  time = false
+
+[misc]
+  clean_on_exit = true
