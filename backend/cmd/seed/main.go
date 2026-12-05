@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/hex"
 	"fmt"
 	"os"
 	"strings"
@@ -13,8 +12,8 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/brygge-klubb/brygge/internal/accounting"
-	"github.com/brygge-klubb/brygge/internal/auth"
 	"github.com/brygge-klubb/brygge/internal/config"
+	"github.com/brygge-klubb/brygge/internal/keyring"
 	"github.com/brygge-klubb/brygge/internal/paymentfilters"
 )
 
@@ -44,17 +43,17 @@ func ensureSeedTOTPSecret() (string, error) {
 }
 
 // enrollAdminTOTP enrolls the given user in TOTP using the real
-// encryption path (AES-256-GCM via TOTP_ENCRYPTION_KEY), so automated
+// encryption path (the keyring's TOTP subkey of TOTP_ENCRYPTION_KEY), so automated
 // screenshot/e2e runs pass the genuine /admin/verify-totp gate without
 // any middleware bypass. No-op when the key is unset (e.g. prod seed).
 func enrollAdminTOTP(ctx context.Context, db *pgxpool.Pool, cfg config.Config, userID string) {
-	if cfg.TOTPEncryptionKey == "" {
-		fmt.Println("  totp: TOTP_ENCRYPTION_KEY unset — skipping admin enrollment")
+	keys, err := keyring.FromConfig(&cfg)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "  totp: %v — skipping enrollment\n", err)
 		return
 	}
-	encKey, err := hex.DecodeString(cfg.TOTPEncryptionKey)
-	if err != nil || len(encKey) != 32 {
-		fmt.Fprintf(os.Stderr, "  totp: TOTP_ENCRYPTION_KEY must be 64 hex chars — skipping enrollment\n")
+	if keys == nil {
+		fmt.Println("  totp: TOTP_ENCRYPTION_KEY unset — skipping admin enrollment")
 		return
 	}
 	secret, err := ensureSeedTOTPSecret()
@@ -62,7 +61,7 @@ func enrollAdminTOTP(ctx context.Context, db *pgxpool.Pool, cfg config.Config, u
 		fmt.Fprintf(os.Stderr, "  totp: failed to obtain seed secret: %v\n", err)
 		return
 	}
-	encrypted, err := auth.Encrypt(encKey, []byte(secret))
+	encrypted, err := keys.TOTPSecrets().Encrypt([]byte(secret))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "  totp: failed to encrypt secret: %v\n", err)
 		return

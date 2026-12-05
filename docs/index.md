@@ -146,7 +146,7 @@ Key variable groups:
 
 - **Domain & club** — `DOMAIN`, `CLUB_SLUG`, `CLUB_NAME`
 - **Database** — `DATABASE_URL` (`POSTGRES_*` only for the local dev container)
-- **Auth** — `TOTP_ENCRYPTION_KEY`, `AUTH_FRESH_TOTP_WINDOW`
+- **Auth** — `TOTP_ENCRYPTION_KEY`, `TOTP_ENCRYPTION_KEY_PREVIOUS`, `AUTH_FRESH_TOTP_WINDOW`
 - **Payments** — `VIPPS_*`, `STRIPE_*`
 - **Storage** — `S3_*` (`S3_BUCKET_DOCS` for documents and charts, `S3_BUCKET_LEGAL` for faktura PDFs and bilag vouchers; its retention policy is an operator step, see [developer/configuration.md](developer/configuration.md))
 - **Email** — `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM` (self-hosted Stalwart; see [developer/mail/setup.md](developer/mail/setup.md))

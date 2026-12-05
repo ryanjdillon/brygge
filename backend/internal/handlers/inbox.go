@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,6 +25,7 @@ import (
 	// Aliased: the legacy broadcast handler in this package declares a
 	// type named `broadcast`, which would shadow the package name.
 	bcast "github.com/brygge-klubb/brygge/internal/broadcast"
+	"github.com/brygge-klubb/brygge/internal/keyring"
 	"github.com/brygge-klubb/brygge/internal/mail"
 	"github.com/brygge-klubb/brygge/internal/middleware"
 	"github.com/brygge-klubb/brygge/internal/unsubscribe"
@@ -54,8 +54,8 @@ type InboxHandler struct {
 
 	// frontendURL + unsubscribeSecret build per-recipient RFC 8058
 	// List-Unsubscribe links on bulk broadcast mail (BRY-61).
-	frontendURL       string
-	unsubscribeSecret []byte
+	frontendURL    string
+	unsubscribeMAC *keyring.MAC
 
 	// broadcasts persists bulk (group/BCC) sends as a parent row plus
 	// one pending delivery per recipient; the worker drains them.
@@ -79,25 +79,24 @@ type InboxHandler struct {
 	sendTargets map[string]sendTarget
 }
 
-func NewInboxHandler(db *pgxpool.Pool, jmapFact *mail.JMAPFactory, provisioner *mail.UserProvisioner, adminUser, adminPass string, passwords mail.PrincipalPasswords, clubSlug, clubName string, auditSvc *audit.Service, spec []mail.MailboxSpec, frontendURL, totpEncryptionKey string, log zerolog.Logger) *InboxHandler {
-	secret, _ := hex.DecodeString(totpEncryptionKey)
+func NewInboxHandler(db *pgxpool.Pool, jmapFact *mail.JMAPFactory, provisioner *mail.UserProvisioner, adminUser, adminPass string, passwords mail.PrincipalPasswords, clubSlug, clubName string, auditSvc *audit.Service, spec []mail.MailboxSpec, frontendURL string, unsubscribeMAC *keyring.MAC, log zerolog.Logger) *InboxHandler {
 	return &InboxHandler{
-		db:                db,
-		jmapFact:          jmapFact,
-		provisioner:       provisioner,
-		adminUser:         adminUser,
-		adminPass:         adminPass,
-		passwords:         passwords,
-		clubAbbrev:        strings.ToUpper(clubSlug),
-		clubName:          clubName,
-		audit:             auditSvc,
-		spec:              spec,
-		frontendURL:       frontendURL,
-		unsubscribeSecret: secret,
-		log:               log.With().Str("handler", "inbox").Logger(),
-		broadcasts:        bcast.NewStore(db),
-		sharedIDs:         make(map[string]string),
-		sendTargets:       make(map[string]sendTarget),
+		db:             db,
+		jmapFact:       jmapFact,
+		provisioner:    provisioner,
+		adminUser:      adminUser,
+		adminPass:      adminPass,
+		passwords:      passwords,
+		clubAbbrev:     strings.ToUpper(clubSlug),
+		clubName:       clubName,
+		audit:          auditSvc,
+		spec:           spec,
+		frontendURL:    frontendURL,
+		unsubscribeMAC: unsubscribeMAC,
+		log:            log.With().Str("handler", "inbox").Logger(),
+		broadcasts:     bcast.NewStore(db),
+		sharedIDs:      make(map[string]string),
+		sendTargets:    make(map[string]sendTarget),
 	}
 }
 
@@ -979,10 +978,10 @@ func (h *InboxHandler) SendBroadcast(ctx context.Context, sourceAddress string, 
 // /api/v1/unsubscribe endpoint verifies. Returns "" for ad-hoc recipients
 // (no member id) or when unsubscribe isn't configured.
 func (h *InboxHandler) unsubscribeURL(userID *string) string {
-	if userID == nil || h.frontendURL == "" || len(h.unsubscribeSecret) == 0 {
+	if userID == nil || h.frontendURL == "" || h.unsubscribeMAC == nil {
 		return ""
 	}
-	tok := unsubscribe.GenerateToken(*userID, "broadcast", h.unsubscribeSecret)
+	tok := unsubscribe.GenerateToken(*userID, "broadcast", h.unsubscribeMAC)
 	return h.frontendURL + "/api/v1/unsubscribe?token=" + tok
 }
 

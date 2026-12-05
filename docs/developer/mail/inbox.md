@@ -153,7 +153,7 @@ Both call `EnsureUserPrincipal(ctx, userID, email)`:
 3. Generate 32-char URL-safe password via `crypto/rand`.
 4. **bcrypt-hash** the password before sending (admin REST POST persists `secrets` verbatim — see [stalwart-internals.md § secret hashing](stalwart-internals.md#secret-hashing-on-create-vs-patch)).
 5. Create the Stalwart principal with `type=individual`, `name=slug`, `emails=[slug@<club_domain>]`, `description="Brygge user"` and `urls=["urn:brygge:managed-by:brygge-user", "urn:brygge:user:<user uuid>"]`. The user's real email (e.g. `@gmail.com`) is NOT used for Stalwart — only on the Brygge side; the user uuid in `urls` is the non-PII correlator back to Brygge. See [stalwart-internals.md § email domain validation](stalwart-internals.md#email-domain-validation).
-6. Encrypt the plaintext password with `auth.Encrypt(TOTP_ENCRYPTION_KEY)` and INSERT into `user_mail_credentials`.
+6. Encrypt the plaintext password with the keyring's mail-credential subkey of `TOTP_ENCRYPTION_KEY` (`keyring.MailCredentials().Encrypt`) and INSERT into `user_mail_credentials`.
 7. Audit `user.mail_provisioned`.
 
 At every boot `ConvergePrincipalMetadata` walks `user_mail_credentials`, reads each `bu…` principal and PATCHes `description` / `urls` only where they differ, so principals created before this shape (whose description carried the user's real email and a `managed_by` marker) converge once and later boots are read-only. A reclaimed orphan (step 2 finds an existing principal) is converged the same way.

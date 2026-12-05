@@ -203,7 +203,7 @@ func newAdminDeleteEnvWithMail(t *testing.T, fake *fakeStalwart) (e *gdprProcess
 	srv := fake.server(t)
 	prov := brmail.NewUserProvisioner(e.db,
 		brmail.NewAdminClient(srv.URL, "admin", "pw", "", zerolog.Nop()),
-		nil, make([]byte, 32), "example.invalid", zerolog.Nop())
+		nil, testKeyring(t).MailCredentials(), "example.invalid", zerolog.Nop())
 	h := NewAdminUsersHandler(e.db, &config.Config{Port: 8080}, zerolog.Nop())
 	h.MailProvisioner = prov
 	r := chi.NewRouter()

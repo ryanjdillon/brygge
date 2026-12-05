@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"testing"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/brygge-klubb/brygge/internal/auth"
 	"github.com/brygge-klubb/brygge/internal/config"
+	"github.com/brygge-klubb/brygge/internal/keyring"
 	"github.com/brygge-klubb/brygge/internal/middleware"
 )
 
@@ -116,4 +118,14 @@ func setupRoleProtectedRouter(method, pattern string, handler http.HandlerFunc, 
 // than going through a router.
 func withTestClaims(ctx context.Context, userID, clubID string, roles []string) context.Context {
 	return middleware.WithClaims(ctx, &auth.Claims{UserID: userID, ClubID: clubID, Roles: roles})
+}
+
+// testKeyring returns a keyring built from a fixed synthetic master key.
+func testKeyring(t *testing.T) *keyring.Keyring {
+	t.Helper()
+	k, err := keyring.New(strings.Repeat("42", 32), "")
+	if err != nil {
+		t.Fatalf("keyring: %v", err)
+	}
+	return k
 }

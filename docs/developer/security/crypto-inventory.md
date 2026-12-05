@@ -36,7 +36,8 @@ Last checked on 2026-12-04 against klokkarvikbaatlag.no, with the clients OpenSS
 
 | Secret | Algorithm | Lives in | Rotation |
 |--------|-----------|----------|----------|
-| `TOTP_ENCRYPTION_KEY` (one key, four uses) | AES-256-GCM: TOTP secrets at rest (`backend/internal/auth/encrypt.go`) and the per-user Stalwart/JMAP passwords (`user_mail_credentials.jmap_password_encrypted`, `backend/internal/mail/user_provisioner.go`). HMAC-SHA256 with the raw key: unsubscribe tokens (`handlers/email_prefs.go`, `handlers/inbox.go`). HKDF-SHA256 from it: the join email key (`handlers/join.go`) | `/etc/brygge/env` | **Do not rotate it without a migration.** A new key makes every stored TOTP secret and JMAP password unreadable (every admin must enrol again, every mailbox credential must be provisioned again) and makes every unsubscribe link already sent invalid. One key for both encryption and HMAC is a known gap (BRY-698) |
+| `TOTP_ENCRYPTION_KEY` (master key; no code uses it directly) | HKDF-SHA256 gives one 32-byte subkey per purpose (`backend/internal/keyring`, BRY-698). Info `brygge/totp-secret/v1`: AES-256-GCM of `users.totp_secret_encrypted`. Info `brygge/mail-credential/v1`: AES-256-GCM of `user_mail_credentials.jmap_password_encrypted`. Info `brygge/unsubscribe-token/v1`: HMAC-SHA256 of the unsubscribe tokens. Info `brygge/join-email-hmac` (from the hex text of the key, unchanged since BRY-629): the join email key. A value sealed with a subkey starts with `v2:`; a value without it was sealed with the raw key before BRY-698. Decrypt and verify still accept the raw key, so old values and links keep working | `/etc/brygge/env` | [Rotating `TOTP_ENCRYPTION_KEY`](#rotating-totp_encryption_key) below. No data is lost and nobody enrols again |
+| `TOTP_ENCRYPTION_KEY_PREVIOUS` (optional) | The master key before the last rotation. Decrypt and verify try the current key first, then this one (subkeys and raw key). Encrypt and sign never use it | `/etc/brygge/env`, only during a rotation | Remove it when the rotation is complete |
 | TOTP codes | HMAC-SHA1 (RFC 6238) | Authenticator apps | Symmetric; no change needed |
 | Sessions | 32 random bytes from `crypto/rand`, stored server-side in Redis | `backend/internal/auth/session.go` | Flush Redis to log everyone out |
 | Developer query tokens | 32 random bytes; only SHA-256 of the token is stored | `backend/internal/devtoken` | Revoke and issue a new token |
@@ -52,8 +53,32 @@ Last checked on 2026-12-04 against klokkarvikbaatlag.no, with the clients OpenSS
 | Mail service secrets | `SMTP_PASSWORD` (relay principal), the Stalwart admin password (`/etc/stalwart/admin-password`) and the shared-mailbox passwords (`/etc/stalwart/board-mailbox-passwords.json`) | Files on the host; the relay password must match `/etc/stalwart/relay-password` | See [../mail/setup.md](../mail/setup.md) |
 | Database backups | No client-side encryption. Transport is TLS to the S3-compatible store | `nix/backup.nix` | Not applicable. Client-side encryption of the dumps is not done today |
 
+## Rotating `TOTP_ENCRYPTION_KEY`
+
+Do this when the key may have leaked, or as routine hygiene. The API keeps working during the whole rotation.
+
+1. Make a new key: `openssl rand -hex 32`.
+2. In `/etc/brygge/env` on the host, move the current value to `TOTP_ENCRYPTION_KEY_PREVIOUS=` and put the new value in `TOTP_ENCRYPTION_KEY=`. Then `systemctl restart brygge`. A malformed key (not 64 hex characters) stops the API at start, so check the journal at once.
+3. At each start the API rewrites every stored TOTP secret and mail credential that is not under the current subkey (`keyring.Rekey`). Check that the pass is done:
+
+   ```bash
+   journalctl -u brygge --since -10min | grep 'keyring: rekey pass done'
+   ```
+
+   Each table logs one line with `checked`, `rewritten` and `failed`. `failed` must be `0`. A value that no key opens is left as it is: find it before you go on (the row was unreadable before the rotation too, or `TOTP_ENCRYPTION_KEY_PREVIOUS` is wrong). After one more restart every line shows `rewritten=0`.
+4. Keep `TOTP_ENCRYPTION_KEY_PREVIOUS` while unsubscribe links signed with the old key must work. Those links are in members' mailboxes and cannot be re-signed. Keep it for at least 90 days after a routine rotation. After a leak, remove it as soon as step 3 shows `failed=0`: an old link then fails, and the member unsubscribes from the profile page instead.
+5. Remove `TOTP_ENCRYPTION_KEY_PREVIOUS` from `/etc/brygge/env` and `systemctl restart brygge`.
+
+What a rotation does not cover:
+
+- The join email key follows the current key only. The join throttle counters start again, and the audit `email_hmac` of one address differs before and after the rotation.
+- Database backups taken before the rotation still hold values under the old key. After a leak, treat those backups as exposed too.
+
+The first start of a BRY-698 build rewrites every pre-BRY-698 value under its subkey, with no `TOTP_ENCRYPTION_KEY_PREVIOUS`. A build from before BRY-698 cannot read the `v2:` values. To roll back past BRY-698, restore the pre-deploy backup of the two columns, or every TOTP check and per-user mailbox fails until you do.
+
 ## Rules
 
 - Do not set `CurvePreferences`, `MaxVersion` or `GODEBUG=tlsmlkem=0` in Go code. The defaults give PQ hybrid key exchange.
 - Do not add RSA keys: new SSH keys are `ssh-ed25519`, new TLS keys are ECDSA (ACME default).
 - Add a new key or secret here when you add it to the code or the env file.
+- Use `TOTP_ENCRYPTION_KEY` only through `backend/internal/keyring`: a new purpose gets its own HKDF info label and accessor there, and a new encrypted column goes in `keyring.storedColumns` ([invariants.md](../reference/invariants.md#totp_encryption_key-is-used-only-through-internalkeyring)).

@@ -158,9 +158,9 @@ Common causes:
 
 **Symptom**: Enrollment fails with `503 TOTP not configured (missing encryption key)`.
 
-**Cause**: `TOTP_ENCRYPTION_KEY` is missing or invalid in `/etc/brygge/env`. Must be 64 hex characters (32 bytes).
+**Cause**: `TOTP_ENCRYPTION_KEY` is missing in `/etc/brygge/env`. (A malformed value, not 64 hex characters, stops the API at start instead.)
 
-**Fix**: Generate a key with `openssl rand -hex 32` and set it in the env file. Restart brygge. **Do not rotate this key once enrollments exist** — every enrolled user becomes unrecoverable.
+**Fix**: Generate a key with `openssl rand -hex 32` and set it in the env file. Restart brygge. **Never replace an existing key by hand**: follow the rotation runbook in [security/crypto-inventory.md](security/crypto-inventory.md#rotating-totp_encryption_key), or every enrolled user and mail credential becomes unreadable.
 
 ---
 

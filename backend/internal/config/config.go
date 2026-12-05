@@ -71,7 +71,12 @@ type Config struct {
 	VAPIDPrivateKey string
 
 	// TOTP
-	TOTPEncryptionKey string // 32-byte hex-encoded key for encrypting TOTP secrets
+	// Master secret for internal/keyring: 32 bytes, hex. Read it only
+	// through keyring.FromConfig, which derives one subkey per purpose.
+	TOTPEncryptionKey string
+	// The master secret before the last rotation, kept so values and
+	// links made under it stay valid (BRY-698). Empty outside a rotation.
+	TOTPEncryptionKeyPrevious string
 	// Per-action freshness window for RequireFreshTOTP gates. Default
 	// 10m. Tunable via AUTH_FRESH_TOTP_WINDOW (e.g. 5m, 15m). Surfaced
 	// to the SPA via /session/me so the in-context countdown stays in
@@ -202,10 +207,11 @@ func Load() Config {
 		VAPIDPublicKey:  envStr("VAPID_PUBLIC_KEY", ""),
 		VAPIDPrivateKey: envStr("VAPID_PRIVATE_KEY", ""),
 
-		TOTPEncryptionKey: envStr("TOTP_ENCRYPTION_KEY", ""),
-		FreshTOTPWindow:   envDuration("AUTH_FRESH_TOTP_WINDOW", 10*time.Minute),
-		BulkSendThrottle:  envDuration("BULK_SEND_THROTTLE", 1*time.Second),
-		JoinDailyMailCap:  envInt("JOIN_DAILY_MAIL_CAP", 0),
+		TOTPEncryptionKey:         envStr("TOTP_ENCRYPTION_KEY", ""),
+		TOTPEncryptionKeyPrevious: envStr("TOTP_ENCRYPTION_KEY_PREVIOUS", ""),
+		FreshTOTPWindow:           envDuration("AUTH_FRESH_TOTP_WINDOW", 10*time.Minute),
+		BulkSendThrottle:          envDuration("BULK_SEND_THROTTLE", 1*time.Second),
+		JoinDailyMailCap:          envInt("JOIN_DAILY_MAIL_CAP", 0),
 
 		KartverketAddressURL:      envStr("KARTVERKET_ADDRESS_URL", DefaultKartverketAddressURL),
 		KartverketMunicipalityURL: envStr("KARTVERKET_MUNICIPALITY_URL", DefaultKartverketMunicipalityURL),

@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"context"
-	"crypto/hkdf"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -27,6 +26,7 @@ import (
 	"github.com/brygge-klubb/brygge/internal/auth"
 	"github.com/brygge-klubb/brygge/internal/config"
 	"github.com/brygge-klubb/brygge/internal/email"
+	"github.com/brygge-klubb/brygge/internal/keyring"
 	"github.com/brygge-klubb/brygge/internal/middleware"
 	"github.com/brygge-klubb/brygge/internal/roles"
 )
@@ -68,10 +68,6 @@ const (
 	// it). It bounds what many addresses from many IPs can make the club's
 	// sender emit, which the per-address and per-IP budgets cannot.
 	joinClubDailyMailCap = 100
-
-	// joinEmailHMACInfo separates the join email key from every other use of
-	// the server secret it is derived from.
-	joinEmailHMACInfo = "brygge/join-email-hmac"
 )
 
 // joinCountScript increments a day counter and gives it its expiry in the
@@ -152,18 +148,19 @@ type JoinHandler struct {
 	async func(func())
 }
 
-// joinEmailKey derives the email HMAC key from TOTP_ENCRYPTION_KEY, the
-// server secret every deploy keeps in /etc/brygge/env. Without it (local
-// development) a random per-process key is used: the throttle then restarts
-// with the process and audit values don't match across restarts.
+// joinEmailKey takes the email HMAC key from the keyring, derived from
+// TOTP_ENCRYPTION_KEY, the server secret every deploy keeps in
+// /etc/brygge/env. Without it (local development) a random per-process key
+// is used: the throttle then restarts with the process and audit values
+// don't match across restarts.
 func joinEmailKey(cfg *config.Config, log zerolog.Logger) []byte {
-	if cfg != nil && cfg.TOTPEncryptionKey != "" {
-		key, err := hkdf.Key(sha256.New, []byte(cfg.TOTPEncryptionKey), nil, joinEmailHMACInfo, 32)
-		if err == nil {
-			return key
-		}
-		log.Error().Err(err).Msg("join: deriving the email HMAC key failed; using a random one")
-	} else {
+	keys, err := keyring.FromConfig(cfg)
+	switch {
+	case err != nil:
+		log.Error().Err(err).Msg("join: invalid TOTP encryption key; using a random email HMAC key")
+	case keys != nil:
+		return keys.JoinEmailKey()
+	default:
 		log.Warn().Msg("join: TOTP_ENCRYPTION_KEY unset; the email HMAC key is random per process")
 	}
 	key := make([]byte, 32)
