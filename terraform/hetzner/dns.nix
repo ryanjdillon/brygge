@@ -32,6 +32,17 @@
       ttl     = 300;
       records = [{ value = "\${hcloud_server.brygge.ipv4_address}"; }];
     };
+    # SPF for the HELO name. A bounce or other DSN has an empty envelope
+    # sender, so receivers check SPF on the EHLO name instead (RFC 7208
+    # sections 2.3 and 2.4). Without this record those messages get
+    # spf=none, which Google Postmaster Tools counts as SPF not set up.
+    mail_spf = {
+      zone    = "\${var.domain}";
+      name    = "mail";
+      type    = "TXT";
+      ttl     = 300;
+      records = [{ value = "\"v=spf1 a -all\""; }];
+    };
     # AAAA intentionally omitted until IPv6 is configured on the host
     # interface. Hetzner allocates a /64 but the server currently has only
     # link-local IPv6 — no global address on enp1s0 under NixOS default

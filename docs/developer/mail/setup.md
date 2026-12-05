@@ -37,6 +37,7 @@ Role mailbox data lives on the server in RocksDB, outlasting any individual boar
     mail       A   <server IP>          (plus rDNS PTR → mail.<domain>)
     webmail    A   <server IP>
     @          TXT v=spf1 mx -all
+    mail       TXT v=spf1 a -all     (SPF for the EHLO name: bounces have an empty sender)
     mail._domainkey TXT "v=DKIM1; k=rsa; p=<part 1>" "<part 2>"   (2048-bit, two strings)
     mail-ed25519._domainkey TXT "v=DKIM1; k=ed25519; p=<44 chars>"  (once dkim_ed25519_public_key is set)
     _dmarc     TXT v=DMARC1; p=quarantine; rua=mailto:dmarc-reports@<domain>; fo=1
