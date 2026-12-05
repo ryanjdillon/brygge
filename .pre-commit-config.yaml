@@ -4,7 +4,7 @@
 # core.hooksPath is .githooks (set by nix develop), so prek install refuses; run `prek run` by hand.
 repos:
   - repo: https://github.com/ryanjdillon/workflows
-    rev: f7aa26b3ffb54bb032d2710a44296ec3b82a3f7e # frozen: v1.0.0
+    rev: 0ae2525b9076d339c9d0d24fc8af69b1c703ad07 # frozen: v1.5.2
     hooks:
       - id: check-instructions
         # Temporary, until BRY-614 moves procedure sections out of AGENTS.md.
