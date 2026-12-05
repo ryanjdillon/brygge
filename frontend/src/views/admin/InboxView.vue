@@ -21,7 +21,7 @@ interface MailboxView {
   unread: number
   total: number
   can_send_as: boolean
-  // dmarc-reports@ (BRY-713): read and mark-read only; the server
+  // dmarc-reports@ (BRY-713): read and mark read/unread only; the server
   // refuses send and archive, so the reader hides those buttons.
   read_only?: boolean
 }
@@ -108,6 +108,9 @@ async function openCompose() {
 
 const selectedAddress = computed(() => (route.query.address as string) || mailboxes.value[0]?.address || '')
 const selectedThread = computed(() => (route.query.thread as string) || '')
+// Compose needs a mailbox to send from. An admin who sees only
+// dmarc-reports@ (can_send_as false, BRY-713) gets no compose button.
+const canCompose = computed(() => mailboxes.value.some((m) => m.can_send_as))
 const selectedReadOnly = computed(
   () => mailboxes.value.find((m) => m.address === selectedAddress.value)?.read_only === true,
 )
@@ -434,6 +437,7 @@ onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
       </h1>
       <div v-show="activeTab === 'inbox'" class="flex items-center gap-3">
         <button
+          v-if="canCompose"
           type="button"
           class="inline-flex items-center gap-1.5 rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
           @click="openCompose"

@@ -60,11 +60,11 @@ const dmarc = {
   read_only: true,
 }
 
-async function mountAt(address: string) {
+async function mountAt(address: string, mailboxes = [board, dmarc]) {
   const wrapper = mountWithPlugins(InboxView, {
     initialRoute: `/admin?address=${address}&thread=t1`,
     piniaOptions: {
-      initialState: { inboxUnread: { mailboxes: [board, dmarc], accessible: true } },
+      initialState: { inboxUnread: { mailboxes, accessible: true } },
     },
     global: { stubs: { ComposeModal: true, RichEditor: true, BroadcastHistory: true } },
   })
@@ -95,5 +95,15 @@ describe('InboxView read-only mailbox (BRY-713)', () => {
     const texts = headerButtons(wrapper)
     expect(texts.some((t) => t.includes('admin.inbox.reply.button'))).toBe(true)
     expect(texts.some((t) => t.includes('admin.inbox.archive'))).toBe(true)
+  })
+
+  it('hides compose when no listed mailbox can send', async () => {
+    const wrapper = await mountAt(dmarc.address, [dmarc])
+    expect(wrapper.text()).not.toContain('Ny melding')
+  })
+
+  it('shows compose when a board mailbox can send', async () => {
+    const wrapper = await mountAt(dmarc.address)
+    expect(wrapper.text()).toContain('Ny melding')
   })
 })

@@ -84,7 +84,7 @@ Fields:
 | `send_as` | Reserved for DIL-278 future polish — account-level delegation, not currently honored at JMAP layer. |
 | `bcc_members` | When `true`, outgoing sends include every role-holder as Bcc (each gets a personal copy). |
 | `managed` | When `false`, the reconciler skips the address entirely — useful for legacy mailboxes you don't want auto-managed. |
-| `read_only` | When `true`, role holders get read and mark-read only (`mayReadItems`, `maySetSeen`), and the inbox API answers 403 to send, archive and attachment upload. Used by the `dmarc-reports@` entry below; leave it off for board mailboxes. Default `false`. |
+| `read_only` | When `true`, role holders get `mayReadItems` and `maySetSeen` only, and the inbox API answers 403 to send, archive and attachment upload. Used by the `dmarc-reports@` entry below; leave it off for board mailboxes. Default `false`. |
 
 The flake reads this file directly via `lib.fakeHash` style `tfvars = builtins.fromJSON …` and threads `boardMailboxes` through `clubConfig` into `nix/host.nix`. Editing the file and `nix run .#deploy` is the deploy flow; no `tf-apply` needed for this side of things (DNS records aren't affected).
 
@@ -100,7 +100,7 @@ The flake reads this file directly via `lib.fakeHash` style `tfvars = builtins.f
 - It is not in tfvars, and a tfvars entry for the same address fails evaluation.
 - `stalwart-mailbox-config` makes the principal itself, as an individual mailbox ([ADR MAIL-6](../../adr/mail.md#mail-6-dmarc-reports-is-its-own-mailbox-and-report-parsing-stays-off-until-the-stalwart-upgrade)). Its board-mailbox loop skips this entry, so the principal is never made a group and its secret is never replaced from the loop.
 - The unit copies the secret from `/etc/stalwart/dmarc-reports-password` into `board-mailbox-passwords.json` on every run (`copied dmarc-reports secret to the inbox password map` when it changes), so the reconciler can log in as `dmarc-reports`.
-- Only users with the `admin` role see it (`hasInboxRole` matches the role exactly), with read and mark-read rights. `can_send_as` is `false` and `read_only` is `true` in `GET /mailboxes`; the SPA hides reply and archive for it.
+- Only users with the `admin` role see it (`hasInboxRole` matches the role exactly), with `mayReadItems` and `maySetSeen`. `can_send_as` is `false` and `read_only` is `true` in `GET /mailboxes`; the SPA hides reply and archive for it.
 
 ---
 
@@ -108,7 +108,7 @@ The flake reads this file directly via `lib.fakeHash` style `tfvars = builtins.f
 
 **File**: `backend/internal/mail/reconciler.go`.
 
-Goal: the `shareWith` set on each shared mailbox's Inbox should equal `{ user_id ∈ users with the mapped role AND a provisioned Stalwart principal }`, with reader+contributor rights (read and mark-read only for a `read_only` mailbox).
+Goal: the `shareWith` set on each shared mailbox's Inbox should equal `{ user_id ∈ users with the mapped role AND a provisioned Stalwart principal }`, with reader+contributor rights (`mayReadItems` and `maySetSeen` only for a `read_only` mailbox).
 
 Triggers:
 
@@ -148,7 +148,7 @@ ShareRights{
 }
 ```
 
-A `read_only` mailbox (`dmarc-reports@`) gets `MayReadItems` and `MaySetSeen` only (`mail.ShareRightsFor`). Changing the flag changes the hash, so the next pass re-applies.
+A `read_only` mailbox (`dmarc-reports@`) gets `MayReadItems` and `MaySetSeen` only (`mail.ShareRightsFor`). In Stalwart 0.15.5 `maySetSeen` is the same ACL as `maySetKeywords` (`Acl::ModifyItems`), so the grant also allows other keyword and flag changes, but no add, move or delete. The API is the real limit: it refuses send, archive and upload, and its mark-read sets only `$seen`. Users never hold JMAP credentials for the mailbox ([stalwart-internals.md](stalwart-internals.md#mailboxset-sharewith)). Changing the flag changes the hash, so the next pass re-applies.
 
 Field names match RFC 8621 exactly. `mayRead` (no `Items`) is invalid; Stalwart rejects it. See [stalwart-internals.md § Mailbox/set shareWith](stalwart-internals.md#mailboxset-sharewith).
 

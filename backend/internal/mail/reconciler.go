@@ -36,17 +36,23 @@ type MailboxSpec struct {
 	// club name as the From/signature name (e.g. "Klokkarvik Båtlag")
 	// instead of appending the role label. For the general post@ mailbox.
 	FromBrandOnly bool `json:"from_brand_only,omitempty"`
-	// ReadOnly limits the role holders to reading the mailbox and
-	// marking messages read: the reconciler grants only mayReadItems and
-	// maySetSeen, and the inbox handler refuses send, archive and upload.
+	// ReadOnly limits what role holders can do in the mailbox: the
+	// reconciler grants only mayReadItems and maySetSeen, and the inbox
+	// handler refuses send, archive and upload. The API sets only $seen.
 	// Set on the dmarc-reports@ entry that nix/host.nix adds to the spec
 	// (BRY-713); board mailboxes leave it false.
 	ReadOnly bool `json:"read_only,omitempty"`
 }
 
 // ShareRightsFor returns the rights the reconciler grants each role
-// holder on every folder of the mailbox. A ReadOnly mailbox gives read
-// and mark-read only, so a holder cannot add, move or delete messages.
+// holder on every folder of the mailbox. A ReadOnly mailbox gets
+// mayReadItems and maySetSeen. Stalwart 0.15.5 maps maySetSeen to
+// Acl::ModifyItems, the same ACL as maySetKeywords
+// (crates/jmap-proto/src/object/mailbox.rs:455), so the grant allows
+// read plus any keyword or flag change, but no add, move or delete.
+// The real limit is the API: authorizeWrite refuses send, archive and
+// upload, and mark-read sets only $seen. Users never hold JMAP
+// credentials for the mailbox.
 func ShareRightsFor(spec MailboxSpec) ShareRights {
 	if spec.ReadOnly {
 		return ShareRights{MayReadItems: true, MaySetSeen: true}
