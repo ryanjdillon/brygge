@@ -4,7 +4,7 @@ A high level inventory. For why and how the pieces connect see [architecture.md]
 
 ## Backend
 
-- **Go 1.26** with `chi/v5` for routing and `Huma` for OpenAPI 3.1 generation
+- **Go 1.27** with `chi/v5` for routing and `Huma` for OpenAPI 3.1 generation
 - **PostgreSQL 16** via `pgx/v5` — raw SQL, no ORM and no code generation
 - **Redis 7** — rate limiting and ephemeral state (sessions are in PostgreSQL)
 - Server-side sessions (session cookie); login by magic link or passkey, TOTP step-up for admin actions. Vipps is used for payments only

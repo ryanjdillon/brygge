@@ -22,7 +22,7 @@ If you prefer not to use Nix, install the following tools manually:
 
 | Tool              | Version | Purpose                          |
 |-------------------|---------|----------------------------------|
-| Go                | 1.26+   | Backend                          |
+| Go                | 1.27+   | Backend                          |
 | Node.js           | 22+     | Frontend                         |
 | golang-migrate    | latest  | Database migration CLI           |
 | golangci-lint     | latest  | Go linting                       |
