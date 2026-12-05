@@ -674,6 +674,15 @@ in `backend/migrations/` for the source of truth. The high-level shape:
   it. It was not granted to `brygge_dev_ro` and had no `dev_masked` view.
   **The down** creates the empty table and its indexes again; the rows are
   lost.
+- **Raw-key secrets cleared.** 000146 (BRY-698, PLAT-6) clears every value
+  encrypted with the raw `TOTP_ENCRYPTION_KEY` before the keyring: for users
+  whose `totp_secret_encrypted` does not start with `v2:`, it deletes their
+  `totp_recovery_codes`, sets the secret to NULL and `totp_enabled` to false
+  (what the admin TOTP reset does, without ending sessions); and it deletes
+  every `user_mail_credentials` row that does not start with `v2:` (the
+  Stalwart principals stay; the inbox provisions again). `v2:` values are
+  skipped, so it can be run again by hand after a rollback. **The down** is a
+  no-op: the cleared secrets cannot be restored.
 - `invoice_pdf_archive` (migration 000050) — preserves prior PDF bytes when
   `invoices.pdf_data` is regenerated, so Norwegian bokføringsloven §13's
   5-year retention requirement is satisfied.

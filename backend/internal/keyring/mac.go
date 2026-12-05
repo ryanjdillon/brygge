@@ -8,7 +8,8 @@ import (
 // MAC is HMAC-SHA256 for one purpose. Sign always uses the current derived
 // key. Verify also accepts tags made with the previous master key and with
 // the raw master key (the pre-BRY-698 format), so signed links already
-// sent keep working.
+// sent keep working. The raw-key form is the only pre-BRY-698 format still
+// accepted anywhere.
 type MAC struct {
 	sign   []byte
 	verify [][]byte
@@ -24,6 +25,8 @@ func newMAC(masters [][]byte, info string) (*MAC, error) {
 		if m.sign == nil {
 			m.sign = sub
 		}
+		// The raw master key verifies unsubscribe links sent before
+		// BRY-698. Remove after 2027-03-05, BRY-709.
 		m.verify = append(m.verify, sub, master)
 	}
 	return m, nil

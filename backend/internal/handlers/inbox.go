@@ -42,7 +42,7 @@ import (
 type InboxHandler struct {
 	db          *pgxpool.Pool
 	jmapFact    *mail.JMAPFactory
-	provisioner *mail.UserProvisioner
+	provisioner userCredentials // nil without the per-user mail stack
 	adminUser   string
 	adminPass   string
 	passwords   mail.PrincipalPasswords // shared-principal service passwords (DIL-278 send path)
@@ -65,6 +65,10 @@ type InboxHandler struct {
 	// its next tick. nil until wired (BRY-164).
 	kickWorker func()
 
+	// onProvisioned runs after userJMAP provisions a user (the
+	// reconciler's role hook); nil until wired.
+	onProvisioned func(userID string)
+
 	// Cache: shared-mailbox address → JMAP account ID (e.g.
 	// "kasserar@..." → "i"). Populated lazily on first lookup. The
 	// JMAP id is stable across Stalwart restarts for an existing
@@ -80,10 +84,9 @@ type InboxHandler struct {
 }
 
 func NewInboxHandler(db *pgxpool.Pool, jmapFact *mail.JMAPFactory, provisioner *mail.UserProvisioner, adminUser, adminPass string, passwords mail.PrincipalPasswords, clubSlug, clubName string, auditSvc *audit.Service, spec []mail.MailboxSpec, frontendURL string, unsubscribeMAC *keyring.MAC, log zerolog.Logger) *InboxHandler {
-	return &InboxHandler{
+	h := &InboxHandler{
 		db:             db,
 		jmapFact:       jmapFact,
-		provisioner:    provisioner,
 		adminUser:      adminUser,
 		adminPass:      adminPass,
 		passwords:      passwords,
@@ -98,6 +101,11 @@ func NewInboxHandler(db *pgxpool.Pool, jmapFact *mail.JMAPFactory, provisioner *
 		sharedIDs:      make(map[string]string),
 		sendTargets:    make(map[string]sendTarget),
 	}
+	// A nil *mail.UserProvisioner must stay a nil interface.
+	if provisioner != nil {
+		h.provisioner = provisioner
+	}
+	return h
 }
 
 // SetBroadcastKick wires the delivery-worker nudge so an enqueued bulk
@@ -1381,17 +1389,51 @@ func (h *InboxHandler) authorize(w http.ResponseWriter, r *http.Request) (mail.M
 	return mail.MailboxSpec{}, false
 }
 
-// userJMAP builds a JMAPClient authenticated as the calling user.
-// Returns an error if the user has no provisioned credentials yet.
+// userCredentials is the part of mail.UserProvisioner the inbox uses.
+type userCredentials interface {
+	Credentials(ctx context.Context, userID string) (user, password string, ok bool, err error)
+	EnsureUserPrincipalByID(ctx context.Context, userID string) (string, error)
+}
+
+// userJMAP builds a JMAPClient authenticated as the calling user. A
+// user without a stored credential is provisioned on the spot: only a link
+// login provisions otherwise, so a board member who logs in with a passkey,
+// or whose credential migration 000146 cleared, would see no inbox. The
+// /inbox routes are gated on a board-mailbox role, so no applicant gets a
+// principal this way.
 func (h *InboxHandler) userJMAP(ctx context.Context, userID string) (*mail.JMAPClient, error) {
+	if h.provisioner == nil {
+		return nil, errUserNotProvisioned
+	}
 	user, pass, ok, err := h.provisioner.Credentials(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
-		return nil, errUserNotProvisioned
+		if _, err := h.provisioner.EnsureUserPrincipalByID(ctx, userID); err != nil {
+			h.log.Warn().Err(err).Str("user_id", userID).Msg("lazy stalwart provisioning failed")
+			return nil, errUserNotProvisioned
+		}
+		// The new principal gets its shared-mailbox grants from the next
+		// reconcile pass; run one now instead of waiting for the tick.
+		if h.onProvisioned != nil {
+			h.onProvisioned(userID)
+		}
+		user, pass, ok, err = h.provisioner.Credentials(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, errUserNotProvisioned
+		}
 	}
 	return h.jmapFact.AsPrincipal(user, pass), nil
+}
+
+// SetProvisionedHook sets the function userJMAP calls after it provisions a
+// user, so the shared-mailbox grants follow at once.
+func (h *InboxHandler) SetProvisionedHook(f func(userID string)) {
+	h.onProvisioned = f
 }
 
 // sharedAccountID returns the JMAP id of the shared mailbox's owner

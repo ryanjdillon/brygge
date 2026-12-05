@@ -911,6 +911,7 @@ func newRouter(d routeDeps) *chi.Mux {
 					// runs it, with or without SMTP, so it is never nil here.
 					deliveryWorker.RegisterSender(broadcast.KindBroadcast, broadcast.NewBroadcastSender(deliveryStore, inboxHandler))
 					inboxHandler.SetBroadcastKick(deliveryWorker.Kick)
+					inboxHandler.SetProvisionedHook(inboxReconciler.OnRoleChanged)
 					r.Route("/inbox", func(r chi.Router) {
 						// Read-only surface gated on having ANY board-mailbox
 						// role; the per-address check (matching the spec's

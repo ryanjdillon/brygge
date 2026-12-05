@@ -104,12 +104,14 @@ This intervention should be rare — recovery codes solve the common case, and a
 
 | Where | What |
 |-------|------|
-| `users.totp_secret_encrypted` (BYTEA) | AES-256-GCM-encrypted TOTP secret (`v2:` prefix: keyring subkey; no prefix: pre-BRY-698 raw key) |
+| `users.totp_secret_encrypted` (BYTEA) | AES-256-GCM-encrypted TOTP secret, `v2:` prefix, keyring subkey. Migration 000146 cleared the pre-BRY-698 raw-key values, so every admin enrolled again once |
 | `users.totp_enabled` (BOOLEAN) | Quick check for "is the gate active" |
 | `sessions.totp_verified_at` (TIMESTAMPTZ) | When this session last passed the gate; nil = never |
 | `totp_recovery_codes(user_id, code_hash, used_at)` | bcrypt-hashed single-use codes |
 
 The TOTP secret is encrypted with a subkey derived from `TOTP_ENCRYPTION_KEY` in `/etc/brygge/env` (32 bytes, hex-encoded; `backend/internal/keyring`). The key can be rotated without anyone enrolling again: see [crypto-inventory.md § Rotating](crypto-inventory.md#rotating-totp_encryption_key).
+
+After the BRY-698 deploy every admin who had TOTP enrols again. Migration 000146 cleared the secrets and recovery codes, as the admin reset does, but kept the sessions. An admin without a passkey then gets `totp_not_enrolled` at the next admin step-up; the verify page sends them to `/portal/security`, where enrolment is open because the user has no second factor (`RequireFreshTOTPIfEnrolled`). An admin with a passkey steps up with it as before and can enrol TOTP again after a fresh passkey step-up.
 
 ## Related
 

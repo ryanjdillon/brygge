@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -38,6 +39,12 @@ type UserProvisioner struct {
 	secrets    *keyring.Cipher
 	clubDomain string // local domain Stalwart serves (e.g. klokkarvikbaatlag.no)
 	log        zerolog.Logger
+
+	// mu serialises the slow path of EnsureUserPrincipal. Two concurrent
+	// calls for one user (a link login and an inbox request) would each
+	// set a new Stalwart password and store their own, and the stored one
+	// could then be the one Stalwart no longer accepts.
+	mu sync.Mutex
 }
 
 func NewUserProvisioner(db *pgxpool.Pool, admin *AdminClient, auditSvc *audit.Service, secrets *keyring.Cipher, clubDomain string, log zerolog.Logger) *UserProvisioner {
@@ -78,6 +85,15 @@ func (p *UserProvisioner) EnsureUserPrincipal(ctx context.Context, userID, email
 	}
 
 	// Fast path: already provisioned.
+	if existing, ok, err := p.lookupCredentials(ctx, userID); err != nil {
+		return "", fmt.Errorf("lookup credentials: %w", err)
+	} else if ok {
+		return existing, nil
+	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	// Another call may have provisioned the user while this one waited.
 	if existing, ok, err := p.lookupCredentials(ctx, userID); err != nil {
 		return "", fmt.Errorf("lookup credentials: %w", err)
 	} else if ok {
@@ -174,6 +190,21 @@ func (p *UserProvisioner) DeleteUserPrincipal(ctx context.Context, userID string
 	}
 	p.log.Info().Str("user_id", userID).Str("slug", slug).Msg("deprovisioned stalwart principal")
 	return nil
+}
+
+// EnsureUserPrincipalByID is EnsureUserPrincipal for a caller that has only
+// the user id: it reads the address of the active user. The inbox uses it
+// to provision a board member who has no stored credential, for example
+// after migration 000146 cleared the pre-BRY-698 ones, without waiting for
+// the next link login (a passkey login does not provision).
+func (p *UserProvisioner) EnsureUserPrincipalByID(ctx context.Context, userID string) (string, error) {
+	var email string
+	if err := p.db.QueryRow(ctx,
+		`SELECT email FROM users WHERE id = $1 AND deactivated_at IS NULL`, userID,
+	).Scan(&email); err != nil {
+		return "", fmt.Errorf("load user email: %w", err)
+	}
+	return p.EnsureUserPrincipal(ctx, userID, email)
 }
 
 // Credentials returns the slug + decrypted password for a user, or

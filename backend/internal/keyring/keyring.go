@@ -3,10 +3,11 @@
 //
 // Callers get a typed handle per purpose (a Cipher for data at rest, a MAC
 // for signed tokens) and never the master bytes, so one purpose cannot
-// read or forge another purpose's data. Every handle also accepts what
-// the code wrote before BRY-698 (AES-GCM and HMAC keyed with the raw
-// master key) and what was written under TOTP_ENCRYPTION_KEY_PREVIOUS,
-// so the key can be rotated without data loss. See
+// read or forge another purpose's data. Every handle also accepts what was
+// written under TOTP_ENCRYPTION_KEY_PREVIOUS, so the key can be rotated
+// without data loss. Values encrypted with the raw master key before
+// BRY-698 are not accepted (migration 000146 cleared them); only the
+// unsubscribe MAC still accepts raw-key tags, for links already sent. See
 // docs/developer/security/crypto-inventory.md for the rotation runbook.
 package keyring
 
@@ -123,11 +124,8 @@ func derive(master []byte, info string) ([]byte, error) {
 }
 
 // RekeyOnStart reports whether the API runs Rekey at start. It does only
-// during a rotation (TOTP_ENCRYPTION_KEY_PREVIOUS set). Outside a rotation
-// a pre-BRY-698 value stays as it is and is read through the legacy path:
-// a build from before BRY-698 cannot read "v2:" values, so rewriting them
-// at every start would make a deploy-rs rollback past BRY-698 lock out
-// every TOTP user and mailbox.
+// during a rotation (TOTP_ENCRYPTION_KEY_PREVIOUS set): outside a rotation
+// every stored value is already under the current key.
 func (k *Keyring) RekeyOnStart() bool {
 	return k != nil && k.rotating
 }
