@@ -312,6 +312,8 @@ nix run .#deploy -- <host> --rollback
 
 Or directly on the server: `nixos-rebuild switch --rollback`.
 
+A rollback does not undo migrations. If the deploy applied a migration, the old build has no file for the new version, its `brygge-migrate` fails with "no migration found for version N", and `brygge` (which requires it) does not start. Set the version back to the old build's last migration as in [troubleshooting.md § Dirty migration state](troubleshooting.md#dirty-migration-state), but only when that migration's changes are safe for the old code.
+
 ### Automated flake.lock updates
 
 `.github/workflows/update-flake-lock.yml` opens a PR every Monday that bumps the flake inputs. It opens the PR with a GitHub App token, because a PR opened with the workflow's own `GITHUB_TOKEN` doesn't trigger `ci.yml`, so the nix-check job would never check the bump. One-time setup, per fork or repo:

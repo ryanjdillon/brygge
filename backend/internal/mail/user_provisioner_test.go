@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -15,6 +16,7 @@ import (
 // fakeAdmin serves GET/PATCH/POST on /api/principal for one principal
 // and records request bodies.
 type fakeAdmin struct {
+	mu        sync.Mutex     // the server may get concurrent requests
 	principal map[string]any // nil → notFound error envelope
 	patches   [][]map[string]any
 	posts     []map[string]any
@@ -23,6 +25,8 @@ type fakeAdmin struct {
 func (f *fakeAdmin) server(t *testing.T) *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
+		f.mu.Lock()
+		defer f.mu.Unlock()
 		switch r.Method {
 		case http.MethodGet:
 			if f.principal == nil {

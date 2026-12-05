@@ -78,9 +78,16 @@ What a rotation does not cover:
 
 ### Rolling back past BRY-698
 
-A rollback is safe. Migration 000146 already cleared every value sealed with the raw key (and ended the sessions of the TOTP users it cleared), and the build from before BRY-698 handles the result: a user with `totp_enabled = false` is not enrolled, so `RequireAdminTOTP` answers `totp_not_enrolled` and the SPA sends the admin to `/portal/security` to enrol; a user without a `user_mail_credentials` row sees no inbox until the next link login provisions one.
+A rollback (deploy-rs automatic or `--rollback`) changes the code, not the database. The database stays at migration version 146, and the build from before BRY-698 has no file for it, so its `brygge-migrate.service` fails with "no migration found for version 146". `brygge.service` requires that unit, so the old API does not start. Set the version back to 145 and start the units:
 
-That build cannot read the `v2:` values written after the deploy (TOTP enrolments and mail credentials). Its TOTP check fails with 500 for those users until they enrol again. Clear them as 000146 cleared the raw-key values:
+```bash
+ssh root@<host> 'sudo -u brygge psql "postgres:///brygge?host=/run/postgresql&sslmode=disable" -c "UPDATE schema_migrations SET version = 145, dirty = false;"'
+ssh root@<host> 'systemctl restart brygge-migrate brygge'
+```
+
+The data needs no restore. Migration 000146 already cleared every value sealed with the raw key (and ended the sessions of the TOTP users it cleared), and the old build handles the result: a user with `totp_enabled = false` is not enrolled, so `RequireAdminTOTP` answers `totp_not_enrolled` and the SPA sends the admin to `/portal/security` to enrol; a user without a `user_mail_credentials` row sees no inbox until the next link login provisions one.
+
+The old build cannot read the `v2:` values written after the deploy (TOTP enrolments and mail credentials). Its TOTP check fails with 500 for those users until they enrol again. Clear them as 000146 cleared the raw-key values:
 
 ```sql
 DELETE FROM sessions WHERE user_id IN (
@@ -93,7 +100,7 @@ DELETE FROM user_mail_credentials
   WHERE substring(jmap_password_encrypted FROM 1 FOR 3) = 'v2:'::bytea;
 ```
 
-To deploy BRY-698 again after such a rollback, run migration 000146 again by hand first. golang-migrate does not run it a second time, and the build from before BRY-698 wrote raw-key values that the new build cannot read. The migration skips `v2:` values, so this is safe:
+With the version at 145, the next deploy of BRY-698 runs 000146 again by itself and clears the raw-key values the old build wrote. The migration skips `v2:` values, so the second run is safe. Only if the version was left at 146 (for example, the old build was started some other way), run the file by hand before you deploy again:
 
 ```bash
 ssh root@<host> 'sudo -u brygge psql "postgres:///brygge?host=/run/postgresql&sslmode=disable" -v ON_ERROR_STOP=1' \
