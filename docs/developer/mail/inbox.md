@@ -145,9 +145,9 @@ For the reconciler to share a mailbox with a user, the user needs a Stalwart pri
 
 1. **Lazy (preferred)**: on first successful magic-link verify, a detached goroutine calls `EnsureUserPrincipal`. Login latency unaffected.
 2. **Eager**: when admin assigns any role in `boardMailboxRoles` (chair, vice_chair, treasurer, harbor_master, secretary, board), synchronous. So an admin can add a treasurer who's never logged in and the reconciler's next pass populates `shareWith` immediately.
-3. **On inbox use** (BRY-698): when an `/inbox` request finds no stored credential, `userJMAP` calls `EnsureUserPrincipalByID` and then runs the reconciler's role hook, so the shared-mailbox grants follow at once. This covers a passkey login (which does not provision) and the credentials migration 000146 cleared. The `/inbox` routes are role-gated, so no applicant gets a principal this way.
+3. **On inbox use** (BRY-698): when an `/inbox` request finds no stored credential, `userJMAP` calls `EnsureUserPrincipalByID` and then runs the reconciler's role hook, so the shared-mailbox grants follow at once. This covers a passkey login (which does not provision) and the credentials migration 000146 cleared. The `/inbox` routes are role-gated, so no applicant gets a principal this way. The reconcile pass runs in the background, so the first load after a re-provisioning can show a shared mailbox with empty counts, or not at all, until the grants land and the SPA polls again (seconds).
 
-All call `EnsureUserPrincipal(ctx, userID, email)`. The slow path holds a mutex in the provisioner, so two concurrent calls for one user cannot store a password Stalwart no longer accepts:
+All call `EnsureUserPrincipal(ctx, userID, email)`. The slow path holds a per-user lock (`userLocks`, which a waiter leaves when its context ends) and checks for a row again under it, so two concurrent calls for one user cannot store a password Stalwart no longer accepts, and calls for different users do not wait for each other:
 
 1. Look up `user_mail_credentials` — if a row exists, return.
 2. Build slug `bu<first-12-hex-of-userID>` (Stalwart's principal-name validator rejects dashes; alphanumeric only — see [stalwart-internals.md](stalwart-internals.md#principal-name-constraints)).

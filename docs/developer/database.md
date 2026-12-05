@@ -682,8 +682,11 @@ in `backend/migrations/` for the source of truth. The high-level shape:
   stay); and it deletes
   every `user_mail_credentials` row that does not start with `v2:` (the
   Stalwart principals stay; the inbox provisions again). `v2:` values are
-  skipped, so it can be run again by hand after a rollback. **The down** is a
-  no-op: the cleared secrets cannot be restored.
+  skipped, so a second run is safe. **Rollback:** the old build has no
+  000146 file, so its `brygge-migrate` fails and the API does not start; set
+  the version back to 145 (then the next deploy runs 000146 again). Recipe:
+  [security/crypto-inventory.md](security/crypto-inventory.md#rolling-back-past-bry-698).
+  **The down** is a no-op: the cleared secrets cannot be restored.
 - `invoice_pdf_archive` (migration 000050) — preserves prior PDF bytes when
   `invoices.pdf_data` is regenerated, so Norwegian bokføringsloven §13's
   5-year retention requirement is satisfied.

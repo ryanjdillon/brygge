@@ -40,11 +40,11 @@ type UserProvisioner struct {
 	clubDomain string // local domain Stalwart serves (e.g. klokkarvikbaatlag.no)
 	log        zerolog.Logger
 
-	// mu serialises the slow path of EnsureUserPrincipal. Two concurrent
-	// calls for one user (a link login and an inbox request) would each
-	// set a new Stalwart password and store their own, and the stored one
-	// could then be the one Stalwart no longer accepts.
-	mu sync.Mutex
+	// locks serialises the slow path of EnsureUserPrincipal per user. Two
+	// concurrent calls for one user (a link login and an inbox request)
+	// would each set a new Stalwart password and store their own, and the
+	// stored one could then be the one Stalwart no longer accepts.
+	locks userLocks
 }
 
 func NewUserProvisioner(db *pgxpool.Pool, admin *AdminClient, auditSvc *audit.Service, secrets *keyring.Cipher, clubDomain string, log zerolog.Logger) *UserProvisioner {
@@ -91,8 +91,11 @@ func (p *UserProvisioner) EnsureUserPrincipal(ctx context.Context, userID, email
 		return existing, nil
 	}
 
-	p.mu.Lock()
-	defer p.mu.Unlock()
+	unlock, err := p.locks.lock(ctx, userID)
+	if err != nil {
+		return "", fmt.Errorf("wait for provisioning of the user: %w", err)
+	}
+	defer unlock()
 	// Another call may have provisioned the user while this one waited.
 	if existing, ok, err := p.lookupCredentials(ctx, userID); err != nil {
 		return "", fmt.Errorf("lookup credentials: %w", err)
@@ -425,4 +428,40 @@ func generateServicePassword() (string, error) {
 	}
 	// 24 random bytes -> 32 base64 chars (URL-safe, no padding).
 	return base64.RawURLEncoding.EncodeToString(b), nil
+}
+
+// userLocks is a lock per key that a waiter can leave when its context
+// ends. Each held key maps to a channel that is closed on unlock, which
+// wakes every waiter to try again; a released key leaves the map, so the
+// map holds only keys in use.
+type userLocks struct {
+	mu   sync.Mutex
+	held map[string]chan struct{}
+}
+
+func (l *userLocks) lock(ctx context.Context, key string) (unlock func(), err error) {
+	for {
+		l.mu.Lock()
+		if l.held == nil {
+			l.held = make(map[string]chan struct{})
+		}
+		released, busy := l.held[key]
+		if !busy {
+			mine := make(chan struct{})
+			l.held[key] = mine
+			l.mu.Unlock()
+			return func() {
+				l.mu.Lock()
+				delete(l.held, key)
+				l.mu.Unlock()
+				close(mine)
+			}, nil
+		}
+		l.mu.Unlock()
+		select {
+		case <-released:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 }
