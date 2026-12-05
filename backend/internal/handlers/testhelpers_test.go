@@ -123,7 +123,13 @@ func withTestClaims(ctx context.Context, userID, clubID string, roles []string) 
 // testKeyring returns a keyring built from a fixed synthetic master key.
 func testKeyring(t *testing.T) *keyring.Keyring {
 	t.Helper()
-	k, err := keyring.New(strings.Repeat("42", 32), "")
+	return testKeyringFrom(t, strings.Repeat("42", 32))
+}
+
+// testKeyringFrom returns a keyring built from the given synthetic hex key.
+func testKeyringFrom(t *testing.T, masterHex string) *keyring.Keyring {
+	t.Helper()
+	k, err := keyring.New(masterHex, "")
 	if err != nil {
 		t.Fatalf("keyring: %v", err)
 	}

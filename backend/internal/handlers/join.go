@@ -153,16 +153,11 @@ type JoinHandler struct {
 // /etc/brygge/env. Without it (local development) a random per-process key
 // is used: the throttle then restarts with the process and audit values
 // don't match across restarts.
-func joinEmailKey(cfg *config.Config, log zerolog.Logger) []byte {
-	keys, err := keyring.FromConfig(cfg)
-	switch {
-	case err != nil:
-		log.Error().Err(err).Msg("join: invalid TOTP encryption key; using a random email HMAC key")
-	case keys != nil:
+func joinEmailKey(keys *keyring.Keyring, log zerolog.Logger) []byte {
+	if keys != nil {
 		return keys.JoinEmailKey()
-	default:
-		log.Warn().Msg("join: TOTP_ENCRYPTION_KEY unset; the email HMAC key is random per process")
 	}
+	log.Warn().Msg("join: TOTP_ENCRYPTION_KEY unset; the email HMAC key is random per process")
 	key := make([]byte, 32)
 	_, _ = rand.Read(key)
 	return key
@@ -183,6 +178,7 @@ func NewJoinHandler(
 	db *pgxpool.Pool,
 	rdb *redis.Client,
 	cfg *config.Config,
+	keys *keyring.Keyring,
 	mailer email.Sender,
 	sessions *auth.SessionService,
 	auditSvc *audit.Service,
@@ -198,7 +194,7 @@ func NewJoinHandler(
 		log:      log.With().Str("handler", "join").Logger(),
 	}
 	h.addresses = newKartverketAddresses(cfg)
-	h.emailKey = joinEmailKey(cfg, h.log)
+	h.emailKey = joinEmailKey(keys, h.log)
 	h.async = func(f func()) { go runJoinJob(h.log, f) }
 	return h
 }

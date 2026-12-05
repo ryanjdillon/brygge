@@ -40,7 +40,7 @@ func TestGenerateRecoveryCodesShape(t *testing.T) {
 }
 
 func TestHandleAdminDisableTOTPUnauthenticated(t *testing.T) {
-	h := NewTOTPHandler(nil, testConfig(), nil, nil, zerolog.Nop())
+	h := NewTOTPHandler(nil, testConfig(), nil, nil, nil, zerolog.Nop())
 
 	// No auth wrapper — handler should reject for missing claims.
 	r := chi.NewRouter()
@@ -56,7 +56,7 @@ func TestHandleAdminDisableTOTPUnauthenticated(t *testing.T) {
 }
 
 func TestHandleAdminDisableTOTPMissingUserID(t *testing.T) {
-	h := NewTOTPHandler(nil, testConfig(), nil, nil, zerolog.Nop())
+	h := NewTOTPHandler(nil, testConfig(), nil, nil, nil, zerolog.Nop())
 
 	// Wrap with the test auth middleware so claims are present, but
 	// don't bind the URL param — the handler should fall into the

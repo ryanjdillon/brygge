@@ -43,6 +43,8 @@ type Keyring struct {
 	mailCredentials *Cipher
 	unsubscribe     *MAC
 	joinEmailKey    []byte
+	// rotating is true when a previous master key differs from the current.
+	rotating bool
 }
 
 // FromConfig builds the keyring from TOTP_ENCRYPTION_KEY and the optional
@@ -99,6 +101,7 @@ func New(currentHex, previousHex string) (*Keyring, error) {
 		mailCredentials: mail,
 		unsubscribe:     unsub,
 		joinEmailKey:    join,
+		rotating:        len(masters) > 1,
 	}, nil
 }
 
@@ -117,6 +120,16 @@ func derive(master []byte, info string) ([]byte, error) {
 		return nil, fmt.Errorf("derive %s: %w", info, err)
 	}
 	return k, nil
+}
+
+// RekeyOnStart reports whether the API runs Rekey at start. It does only
+// during a rotation (TOTP_ENCRYPTION_KEY_PREVIOUS set). Outside a rotation
+// a pre-BRY-698 value stays as it is and is read through the legacy path:
+// a build from before BRY-698 cannot read "v2:" values, so rewriting them
+// at every start would make a deploy-rs rollback past BRY-698 lock out
+// every TOTP user and mailbox.
+func (k *Keyring) RekeyOnStart() bool {
+	return k != nil && k.rotating
 }
 
 // TOTPSecrets encrypts users.totp_secret_encrypted.

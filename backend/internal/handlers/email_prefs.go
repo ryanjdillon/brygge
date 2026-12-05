@@ -32,11 +32,7 @@ type EmailPrefsHandler struct {
 	unsubscribe *keyring.MAC
 }
 
-func NewEmailPrefsHandler(db *pgxpool.Pool, cfg *config.Config, log zerolog.Logger) *EmailPrefsHandler {
-	keys, err := keyring.FromConfig(cfg)
-	if err != nil {
-		log.Error().Err(err).Msg("email prefs: invalid TOTP encryption key; unsubscribe links disabled")
-	}
+func NewEmailPrefsHandler(db *pgxpool.Pool, cfg *config.Config, keys *keyring.Keyring, log zerolog.Logger) *EmailPrefsHandler {
 	return &EmailPrefsHandler{
 		db:          db,
 		config:      cfg,

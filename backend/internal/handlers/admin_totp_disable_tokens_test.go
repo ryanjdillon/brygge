@@ -18,7 +18,7 @@ func TestIntegration_AdminDisableTOTPRevokesDeveloperTokens(t *testing.T) {
 	other := e.seedAdmin(t)
 	e.seedDevToken(t, other)
 
-	h := NewTOTPHandler(e.db, testConfig(), nil, nil, zerolog.Nop())
+	h := NewTOTPHandler(e.db, testConfig(), nil, nil, nil, zerolog.Nop())
 	r := chi.NewRouter()
 	r.Use(testAuthMiddleware)
 	r.Post("/admin/users/{userID}/totp/disable", h.HandleAdminDisableTOTP)

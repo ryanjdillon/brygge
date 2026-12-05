@@ -273,7 +273,7 @@ func main() {
 	if userProvisioner != nil {
 		magicLinkHandler.MailProvisioner = userProvisioner
 	}
-	totpHandler := handlers.NewTOTPHandler(db, &cfg, sessionService, auditService, log)
+	totpHandler := handlers.NewTOTPHandler(db, &cfg, keys, sessionService, auditService, log)
 	demoAuthHandler := handlers.NewDemoAuthHandler(db, &cfg, sessionService, log)
 
 	webAuthn, err := passkey.New(&cfg)
@@ -308,7 +308,7 @@ func main() {
 			deliveryWorker.Kick()
 		}
 	}, log)
-	emailPrefsHandler := handlers.NewEmailPrefsHandler(db, &cfg, log)
+	emailPrefsHandler := handlers.NewEmailPrefsHandler(db, &cfg, keys, log)
 	projectsHandler := handlers.NewProjectsHandler(db, &cfg, log)
 	featureRequestsHandler := handlers.NewFeatureRequestsHandler(db, &cfg, log)
 	financialsHandler := handlers.NewFinancialsHandler(db, &cfg, auditService, log)
@@ -442,7 +442,7 @@ func main() {
 	slipSharesHandler := handlers.NewSlipSharesHandler(db, &cfg, log)
 	notificationsHandler := handlers.NewNotificationsHandler(db, &cfg, log)
 	gdprHandler := handlers.NewGDPRHandler(db, &cfg, log)
-	joinHandler := handlers.NewJoinHandler(db, rdb, &cfg, emailClient, sessionService, auditService, log)
+	joinHandler := handlers.NewJoinHandler(db, rdb, &cfg, keys, emailClient, sessionService, auditService, log)
 	feedbackHandler := handlers.NewFeedbackHandler(db, log)
 
 	r := newRouter(routeDeps{
@@ -532,11 +532,10 @@ func main() {
 		}
 	}()
 
-	// Write stored secrets that are not under the current subkey again
-	// under it: pre-BRY-698 values and values under
-	// TOTP_ENCRYPTION_KEY_PREVIOUS. The log line tells the operator when the
-	// previous key can go (docs/developer/security/crypto-inventory.md).
-	if keys != nil {
+	// During a rotation, write stored secrets that are not under the
+	// current subkey again under it. The log line tells the operator when
+	// the previous key can go (docs/developer/security/crypto-inventory.md).
+	if keys.RekeyOnStart() {
 		go rekeyStoredSecrets(ctx, db, keys, log)
 	}
 

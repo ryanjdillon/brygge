@@ -79,7 +79,7 @@ func setupJoinEnv(t *testing.T) *joinEnv {
 	t.Cleanup(func() { _ = rdb.Close() })
 
 	mailer := &email.MockSender{}
-	h := NewJoinHandler(db, rdb, cfg, mailer, auth.NewSessionService(db), audit.NewService(db, zerolog.Nop()), zerolog.Nop())
+	h := NewJoinHandler(db, rdb, cfg, testKeyring(t), mailer, auth.NewSessionService(db), audit.NewService(db, zerolog.Nop()), zerolog.Nop())
 	h.async = func(f func()) { f() }
 
 	r := chi.NewRouter()
@@ -1005,7 +1005,7 @@ func TestJoinClubDailyCapAndCounterExpiry(t *testing.T) {
 // A panic in the background job is logged, not a crash of the API.
 func TestJoinBackgroundPanicIsRecovered(t *testing.T) {
 	logged := make(chan string, 4)
-	h := NewJoinHandler(nil, nil, &config.Config{}, nil, nil, nil, zerolog.New(chanWriter(logged)))
+	h := NewJoinHandler(nil, nil, &config.Config{}, nil, nil, nil, nil, zerolog.New(chanWriter(logged)))
 	h.async(func() { panic("synthetic failure") })
 	deadline := time.After(5 * time.Second)
 	for {
@@ -1122,13 +1122,14 @@ func TestJoinRequiresJSON(t *testing.T) {
 // The email key is derived from the server secret, so it is stable across
 // restarts and is not a plain hash of the address.
 func TestJoinEmailHMACKey(t *testing.T) {
-	cfg := &config.Config{TOTPEncryptionKey: strings.Repeat("ab", 32)}
-	a := NewJoinHandler(nil, nil, cfg, nil, nil, nil, zerolog.Nop())
-	b := NewJoinHandler(nil, nil, cfg, nil, nil, nil, zerolog.Nop())
+	cfg := &config.Config{}
+	keys := testKeyringFrom(t, strings.Repeat("ab", 32))
+	a := NewJoinHandler(nil, nil, cfg, keys, nil, nil, nil, zerolog.Nop())
+	b := NewJoinHandler(nil, nil, cfg, keys, nil, nil, nil, zerolog.Nop())
 	if a.emailHMAC("Kari@Example.com") != b.emailHMAC("kari@example.com") {
 		t.Error("the HMAC is not stable for one key and address")
 	}
-	other := NewJoinHandler(nil, nil, &config.Config{TOTPEncryptionKey: strings.Repeat("cd", 32)}, nil, nil, nil, zerolog.Nop())
+	other := NewJoinHandler(nil, nil, cfg, testKeyringFrom(t, strings.Repeat("cd", 32)), nil, nil, nil, zerolog.Nop())
 	if a.emailHMAC("kari@example.com") == other.emailHMAC("kari@example.com") {
 		t.Error("the HMAC does not depend on the key")
 	}
