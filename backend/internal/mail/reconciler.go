@@ -36,6 +36,28 @@ type MailboxSpec struct {
 	// club name as the From/signature name (e.g. "Klokkarvik Båtlag")
 	// instead of appending the role label. For the general post@ mailbox.
 	FromBrandOnly bool `json:"from_brand_only,omitempty"`
+	// ReadOnly limits the role holders to reading the mailbox and
+	// marking messages read: the reconciler grants only mayReadItems and
+	// maySetSeen, and the inbox handler refuses send, archive and upload.
+	// Set on the dmarc-reports@ entry that nix/host.nix adds to the spec
+	// (BRY-713); board mailboxes leave it false.
+	ReadOnly bool `json:"read_only,omitempty"`
+}
+
+// ShareRightsFor returns the rights the reconciler grants each role
+// holder on every folder of the mailbox. A ReadOnly mailbox gives read
+// and mark-read only, so a holder cannot add, move or delete messages.
+func ShareRightsFor(spec MailboxSpec) ShareRights {
+	if spec.ReadOnly {
+		return ShareRights{MayReadItems: true, MaySetSeen: true}
+	}
+	return ShareRights{
+		MayReadItems:   true,
+		MaySetSeen:     true,
+		MaySetKeywords: true,
+		MayAddItems:    true,
+		MayRemoveItems: true,
+	}
 }
 
 // SenderName is the outward sender name for a shared mailbox: the club
@@ -428,6 +450,7 @@ func (r *Reconciler) computeDesired(ctx context.Context, spec MailboxSpec, idx m
 	}
 	defer rows.Close()
 
+	rights := ShareRightsFor(spec)
 	shares := make(map[string]ShareRights)
 	for rows.Next() {
 		var slug string
@@ -442,13 +465,7 @@ func (r *Reconciler) computeDesired(ctx context.Context, spec MailboxSpec, idx m
 			// recreate it; reconciler picks them up next cycle.
 			continue
 		}
-		shares[jmapID] = ShareRights{
-			MayReadItems:   true,
-			MaySetSeen:     true,
-			MaySetKeywords: true,
-			MayAddItems:    true,
-			MayRemoveItems: true,
-		}
+		shares[jmapID] = rights
 		// `send_as` is account-level delegation, not a per-mailbox
 		// right in RFC 8621. Skipped here; the compose surface
 		// (DIL-278) will need to gate it separately.

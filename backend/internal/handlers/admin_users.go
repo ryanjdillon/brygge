@@ -62,7 +62,8 @@ type AdminUsersHandler struct {
 // boardMailboxRoles are the user_role values whose holders need a
 // Stalwart principal (so the shared-inbox reconciler can grant them
 // shareWith on the matching mailbox). Kept in sync with the
-// `role` fields in terraform.board_mailboxes.
+// `role` fields in terraform.board_mailboxes, plus admin for the
+// dmarc-reports@ mailbox that nix/host.nix adds to the spec (BRY-713).
 var boardMailboxRoles = map[string]bool{
 	"chair":         true,
 	"vice_chair":    true,
@@ -70,6 +71,7 @@ var boardMailboxRoles = map[string]bool{
 	"harbor_master": true,
 	"secretary":     true,
 	"board":         true,
+	"admin":         true,
 }
 
 func grantsBoardMailboxRole(roles []string) bool {

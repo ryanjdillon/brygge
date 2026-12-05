@@ -21,6 +21,9 @@ interface MailboxView {
   unread: number
   total: number
   can_send_as: boolean
+  // dmarc-reports@ (BRY-713): read and mark-read only; the server
+  // refuses send and archive, so the reader hides those buttons.
+  read_only?: boolean
 }
 
 interface Folder {
@@ -105,6 +108,9 @@ async function openCompose() {
 
 const selectedAddress = computed(() => (route.query.address as string) || mailboxes.value[0]?.address || '')
 const selectedThread = computed(() => (route.query.thread as string) || '')
+const selectedReadOnly = computed(
+  () => mailboxes.value.find((m) => m.address === selectedAddress.value)?.read_only === true,
+)
 // Empty string means the Inbox folder (the default); any other value is
 // a folder role or name passed straight to the threads endpoint.
 const selectedFolder = computed(() => (route.query.folder as string) || '')
@@ -571,6 +577,7 @@ onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
             <h2 class="text-base font-semibold">{{ thread.emails[0]?.subject || t('admin.inbox.noSubject') }}</h2>
             <div class="flex items-center gap-2">
               <button
+                v-if="!selectedReadOnly"
                 type="button"
                 class="inline-flex items-center gap-1 rounded border border-brand-300 bg-brand-50 px-2 py-1 text-xs text-brand-700 hover:bg-brand-100"
                 @click="openReply"
@@ -594,6 +601,7 @@ onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
                 {{ currentThreadUnread ? t('admin.inbox.markAsRead') : t('admin.inbox.markAsUnread') }}
               </button>
               <button
+                v-if="!selectedReadOnly"
                 type="button"
                 class="inline-flex items-center gap-1 rounded border border-gray-300 px-2 py-1 text-xs hover:bg-gray-50"
                 @click="archiveCurrent"
@@ -606,7 +614,7 @@ onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
                sends as the shared principal with X-Brygge-Actor
                header set to the logged-in user. POST is gated by
                RequireFreshTOTP on the backend. -->
-          <section v-if="composing" class="border-b border-gray-200 bg-gray-50 px-6 py-4">
+          <section v-if="composing && !selectedReadOnly" class="border-b border-gray-200 bg-gray-50 px-6 py-4">
             <header class="mb-2 flex items-center justify-between">
               <h3 class="text-sm font-semibold">{{ t('admin.inbox.reply.heading') }}</h3>
               <button type="button" class="text-gray-500 hover:text-gray-700" @click="cancelReply" :aria-label="t('admin.inbox.reply.cancel')">

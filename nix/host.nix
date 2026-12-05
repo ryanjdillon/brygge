@@ -15,6 +15,24 @@ let
   };
   inherit (mailBounce) bounceAddress;
   caddyLog = import ./caddy-log.nix { };
+  # dmarc-reports@ in the admin inbox (BRY-713, ADR MAIL-7). Every club
+  # has this mailbox (stalwart-mailbox-config makes it, ADR MAIL-6), so
+  # the entry is added here and not in tfvars. It goes only into
+  # /etc/brygge/board-mailboxes.json, for the API: the reconciler grants
+  # admin-role users read and mark-read (read_only) on it, and the inbox
+  # handler refuses send, archive and upload. The board-mailbox loop in
+  # stalwart-mailbox-config skips it, because the unit makes this
+  # principal itself.
+  dmarcReportsMailbox = {
+    address = "dmarc-reports@${clubConfig.domain}";
+    role = "admin";
+    display_name = "DMARC reports";
+    type = "shared";
+    send_as = false;
+    bcc_members = false;
+    managed = true;
+    read_only = true;
+  };
   # DKIM signatures (BRY-696, ADR MAIL-5). Each id is also its DNS
   # selector. RSA `mail` always signs; ed25519 `mail-ed25519` is always
   # created but signs only once dkimEd25519Sign is set, after its public
@@ -49,6 +67,13 @@ in
   # Fails evaluation (and so the deploy) on a board_mailboxes spec that
   # flags more than one bounce mailbox, or flags a list.
   assertions = mailBounce.assertions ++ [
+    {
+      # The unit makes dmarc-reports@ as an individual mailbox and the
+      # entry above shares it; a tfvars entry for it would make a second
+      # owner of the address (BRY-713).
+      assertion = lib.all (e: lib.toLower (e.address or "") != lib.toLower dmarcReportsMailbox.address) clubConfig.boardMailboxes;
+      message = "board_mailboxes must not declare ${dmarcReportsMailbox.address}: nix/host.nix adds it to the inbox spec itself (BRY-713, ADR MAIL-7).";
+    }
     {
       assertion =
         config.services.caddy.logFormat == caddyLog.defaultLogFormat
@@ -1352,12 +1377,13 @@ in
     "f /etc/stalwart/board-mailbox-passwords.json 0640 root brygge -"
   ];
 
-  # Source of truth for role→mailbox mapping. Pure data from tfvars;
-  # consumed by both stalwart-mailbox-config.service (principal upsert)
-  # and brygge backend (ACL reconciler).
+  # Source of truth for role→mailbox mapping. Pure data from tfvars,
+  # plus the dmarc-reports@ entry (BRY-713); consumed by both
+  # stalwart-mailbox-config.service (principal upsert, which skips the
+  # dmarc-reports@ entry) and brygge backend (ACL reconciler).
   environment.etc."brygge/board-mailboxes.json" = {
     mode = "0444";
-    text = builtins.toJSON clubConfig.boardMailboxes;
+    text = builtins.toJSON (clubConfig.boardMailboxes ++ [ dmarcReportsMailbox ]);
   };
 
   # Hard-gate brygge.service on the inbox prerequisites. If the
@@ -1398,9 +1424,25 @@ in
         exit 0
       fi
 
+      # read_only entries (dmarc-reports@, BRY-713) are checked below
+      # but only warn: the board inbox must not fail to start because
+      # the DMARC report mailbox has no password yet.
       SHARED=$(jq -r \
-        '[.[] | select((.type // "shared") == "shared" and (.managed // true)) | .address] | .[]' \
+        '[.[] | select((.type // "shared") == "shared" and (.managed // true) and ((.read_only // false) | not)) | .address] | .[]' \
         "$SPEC")
+      READONLY=$(jq -r \
+        '[.[] | select((.type // "shared") == "shared" and (.managed // true) and (.read_only // false)) | .address] | .[]' \
+        "$SPEC")
+      while IFS= read -r ADDR; do
+        [ -z "$ADDR" ] && continue
+        PW=$(jq -r --arg a "$ADDR" '.[$a] // ""' "$PWFILE" 2>/dev/null || true)
+        if [ -z "$PW" ]; then
+          echo "WARN: no service password for read-only mailbox $ADDR; it will not show in the admin inbox." >&2
+          echo "  Check the stalwart-mailbox-config journal (dmarc-reports lines)." >&2
+        fi
+      done <<<"$READONLY"
+      unset PW
+
       if [ -z "$SHARED" ]; then
         echo "OK: no managed shared mailboxes — nothing to validate."
         exit 0
@@ -1587,7 +1629,7 @@ SQL
       # NOT part of the postmaster list: a list address is replaced by its
       # members at RCPT time, so reports would be forwarded to ADMIN_EMAIL
       # (ADR MAIL-6, BRY-690). It is its own mailbox, made further down.
-      REPORT_ADDR="dmarc-reports@${clubConfig.domain}"
+      REPORT_ADDR="${dmarcReportsMailbox.address}"
       REPORT_NAME="dmarc-reports"
       REPORT_PWFILE=/etc/stalwart/dmarc-reports-password
       ADMIN_EMAIL="${clubConfig.adminEmail}"
@@ -1897,6 +1939,24 @@ SQL
       else
         echo "WARN: $REPORT_NAME is not an individual mailbox with only $REPORT_ADDR; reports may be forwarded or refused" >&2
       fi
+      # Copy the dmarc-reports secret into $PWFILE (root:brygge 0640), the
+      # map the API reads, so the reconciler can log in as dmarc-reports
+      # to share its folders with admin-role users (BRY-713, ADR MAIL-7).
+      # $REPORT_PWFILE stays the source; the copy follows it on every run.
+      # The API never sends as this mailbox (read_only in the spec).
+      if [ -s "$REPORT_PWFILE" ]; then
+        RP_CUR=$(jq -r --arg a "$REPORT_ADDR" '.[$a] // ""' "$PWFILE")
+        if [ "$RP_CUR" != "$(cat "$REPORT_PWFILE")" ]; then
+          TMP=$(mktemp /etc/stalwart/.board-mailbox-passwords.XXXXXX)
+          jq --arg a "$REPORT_ADDR" --rawfile p "$REPORT_PWFILE" '. + {($a): $p}' "$PWFILE" > "$TMP"
+          install -m 0640 -o root -g brygge "$TMP" "$PWFILE"
+          rm -f "$TMP"
+          echo "copied $REPORT_NAME secret to the inbox password map"
+        fi
+        unset RP_CUR
+      else
+        echo "WARN: $REPORT_PWFILE missing; the admin inbox cannot show $REPORT_ADDR" >&2
+      fi
 
       if [ ! -s "$SPEC" ]; then
         echo "No board mailboxes declared in $SPEC — done."
@@ -1904,7 +1964,9 @@ SQL
         exit 0
       fi
 
-      jq -c '.[]' "$SPEC" | while read -r ENTRY; do
+      # dmarc-reports@ is made above as an individual mailbox; its spec
+      # entry is only for the API (BRY-713).
+      jq -c --arg r "$REPORT_ADDR" '.[] | select((.address | ascii_downcase) != ($r | ascii_downcase))' "$SPEC" | while read -r ENTRY; do
         ADDR=$(printf '%s' "$ENTRY"      | jq -r '.address')
         DISP=$(printf '%s' "$ENTRY"      | jq -r '.display_name // .role')
         KIND=$(printf '%s' "$ENTRY"      | jq -r '.type // "shared"')

@@ -82,3 +82,21 @@ See [README.md](README.md) for the format. How the mail stack is set up and oper
   - The mailbox has a 100 MiB quota. Over quota is a temporary failure (`crates/email/src/message/delivery.rs:223-227`): our server has already accepted the report, so it waits in our local delivery queue (MailQueueStuck may fire). When it expires, our server sends a bounce to the reporter.
   - When Stalwart is upgraded to 1.2.3 or later (BRY-695), set `report.analysis.addresses` to the exact address `dmarc-reports@<domain>` again, still as a scalar string (as in MAIL-4; a list does not shadow the stored key). Check that the address still matches on the envelope recipient in the new version, and that the report is not also kept in the mailbox if that is unwanted. A new record then supersedes this one.
   - A list or alias must never carry a report address. Other lists with an external member forward to it without SRS and carry the MAIL-4 risk.
+  - 2026-12-05 (BRY-713): admin-role users also read the mailbox in the admin inbox; see [MAIL-7](#mail-7-admins-read-dmarc-reports-in-the-admin-inbox-read-only).
+
+### MAIL-7: Admins read dmarc-reports@ in the admin inbox, read-only
+
+- **Status:** accepted · 2026-12-05 · BRY-713
+- **Decision:** `/admin/inbox` shows `dmarc-reports@<domain>` next to the board mailboxes, with its unread count in the inbox indicator, to users with the `admin` role only. It uses the board-mailbox mechanism: `nix/host.nix` adds one entry (`role = "admin"`, `read_only = true`, `send_as = false`) to `/etc/brygge/board-mailboxes.json`, and `stalwart-mailbox-config` copies the mailbox's secret from `/etc/stalwart/dmarc-reports-password` into `/etc/stalwart/board-mailbox-passwords.json`. The reconciler grants admin-role users `mayReadItems` and `maySetSeen` only. The inbox API refuses send, archive and attachment upload for the mailbox (403), and the SPA hides reply and archive for it. Nothing is forwarded, and `postmaster@` does not change.
+- **Why:**
+  - Since MAIL-6 the reports sit unread unless someone logs in to webmail with a root-only secret, and `DmarcDkimFailing` cannot fire. The admin inbox puts them, and an unread count, where the operator already looks.
+  - Every club has the mailbox, so the entry is in nix, not tfvars; the domain comes from the club config. A separate mechanism (a second spec, a second reconciler path) was turned down: the board-mailbox spec, reconciler and inbox routes already do this, and a `read_only` flag is the only new part.
+  - Read-only because a report mailbox has no reason to send, and a reply as `dmarc-reports@` would be mail from an address that receivers send reports to. Archive needs `mayAddItems`/`mayRemoveItems`, so it goes too; marking read stays so the unread count can go down.
+  - Forwarding to a person was turned down again for the MAIL-4/MAIL-6 reason (no SRS).
+- **Consequences:**
+  - The secret is now readable by the `brygge` group (`board-mailbox-passwords.json`, 0640), like the board mailboxes' service passwords. `/etc/stalwart/dmarc-reports-password` stays the source; the copy follows it on every run of the unit.
+  - A missing copy only warns in `brygge-inbox-validate`; it does not stop `brygge.service`. The mailbox is then missing from the inbox and the reconciler records `last_error` in `mailbox_sync_state` every cycle.
+  - Admin is now a mailbox role: granting `admin` provisions the user's Stalwart principal at once, as the board roles do.
+  - The reconciler also renames the mailbox's JMAP Identity to `<club name> – DMARC reports`. Only a webmail session logged in as `dmarc-reports` uses that Identity.
+  - A tfvars `board_mailboxes` entry for `dmarc-reports@<domain>` fails evaluation.
+  - When report parsing returns (BRY-695), check whether Stalwart still stores a parsed report in the mailbox. If it does not, the inbox shows nothing new, and this record needs a successor.
