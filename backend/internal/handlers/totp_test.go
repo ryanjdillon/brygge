@@ -14,9 +14,9 @@ import (
 func newTestTOTPHandler(t *testing.T) *TOTPHandler {
 	t.Helper()
 	cfg := testConfig()
-	cfg.TOTPEncryptionKey = "" // no encryption key — setup/confirm/verify will return 503
 	log := zerolog.Nop()
-	return NewTOTPHandler(nil, cfg, nil, nil, log)
+	// No keyring: setup/confirm/verify return 503.
+	return NewTOTPHandler(nil, cfg, nil, nil, nil, log)
 }
 
 func TestHandleTOTPSetupUnauthenticated(t *testing.T) {
@@ -83,9 +83,8 @@ func TestHandleTOTPConfirmMissingEncKey(t *testing.T) {
 
 func TestHandleTOTPConfirmMissingFields(t *testing.T) {
 	cfg := testConfig()
-	cfg.TOTPEncryptionKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	log := zerolog.Nop()
-	h := NewTOTPHandler(nil, cfg, nil, nil, log)
+	h := NewTOTPHandler(nil, cfg, testKeyring(t), nil, nil, log)
 
 	r := setupAuthenticatedRouter(http.MethodPost, "/totp/confirm", h.HandleConfirm)
 	token := generateTestToken("user-1", "club-1", []string{"admin"})
@@ -116,9 +115,8 @@ func TestHandleTOTPConfirmMissingFields(t *testing.T) {
 
 func TestHandleTOTPVerifyMissingCode(t *testing.T) {
 	cfg := testConfig()
-	cfg.TOTPEncryptionKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	log := zerolog.Nop()
-	h := NewTOTPHandler(nil, cfg, nil, nil, log)
+	h := NewTOTPHandler(nil, cfg, testKeyring(t), nil, nil, log)
 
 	r := chi.NewRouter()
 

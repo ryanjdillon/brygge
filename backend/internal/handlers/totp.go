@@ -43,14 +43,11 @@ type TOTPHandler struct {
 func NewTOTPHandler(
 	db *pgxpool.Pool,
 	cfg *config.Config,
+	keys *keyring.Keyring,
 	sessions *auth.SessionService,
 	auditService *audit.Service,
 	log zerolog.Logger,
 ) *TOTPHandler {
-	keys, err := keyring.FromConfig(cfg)
-	if err != nil {
-		log.Fatal().Err(err).Msg("invalid TOTP encryption key")
-	}
 	return &TOTPHandler{
 		db:       db,
 		config:   cfg,

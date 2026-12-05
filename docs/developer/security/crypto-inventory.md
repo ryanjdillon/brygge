@@ -57,9 +57,11 @@ Last checked on 2026-12-04 against klokkarvikbaatlag.no, with the clients OpenSS
 
 Do this when the key may have leaked, or as routine hygiene. The API keeps working during the whole rotation.
 
-1. Make a new key: `openssl rand -hex 32`.
-2. In `/etc/brygge/env` on the host, move the current value to `TOTP_ENCRYPTION_KEY_PREVIOUS=` and put the new value in `TOTP_ENCRYPTION_KEY=`. Then `systemctl restart brygge`. A malformed key (not 64 hex characters) stops the API at start, so check the journal at once.
-3. At each start the API rewrites every stored TOTP secret and mail credential that is not under the current subkey (`keyring.Rekey`). Check that the pass is done:
+Rotate only on a build that has BRY-698 and has passed its deploy-rs confirm window, and do not combine a rotation with a deploy. A rotation rewrites every stored value in the `v2:` format. If deploy-rs then rolls back to a build from before BRY-698, that build cannot read those values, and every TOTP check and per-user mailbox fails until you restore the two columns ([below](#rolling-back-past-bry-698)).
+
+1. Take a snapshot: `systemctl start brygge-pre-deploy-backup` (it writes `/var/lib/brygge/backups/pre-deploy/brygge-predeploy-<UTC timestamp>.dump`).
+2. Make a new key: `openssl rand -hex 32`. In `/etc/brygge/env` on the host, move the current value to `TOTP_ENCRYPTION_KEY_PREVIOUS=` and put the new value in `TOTP_ENCRYPTION_KEY=`. Then `systemctl restart brygge`. A malformed key (not 64 hex characters) stops the API at start, so check the journal at once.
+3. While `TOTP_ENCRYPTION_KEY_PREVIOUS` is set, each start rewrites every stored TOTP secret and mail credential that is not under the current subkey (`keyring.Rekey`). This includes values from before BRY-698. Without `TOTP_ENCRYPTION_KEY_PREVIOUS` the pass does not run. Check that the pass is done:
 
    ```bash
    journalctl -u brygge --since -10min | grep 'keyring: rekey pass done'
@@ -69,12 +71,58 @@ Do this when the key may have leaked, or as routine hygiene. The API keeps worki
 4. Keep `TOTP_ENCRYPTION_KEY_PREVIOUS` while unsubscribe links signed with the old key must work. Those links are in members' mailboxes and cannot be re-signed. Keep it for at least 90 days after a routine rotation. After a leak, remove it as soon as step 3 shows `failed=0`: an old link then fails, and the member unsubscribes from the profile page instead.
 5. Remove `TOTP_ENCRYPTION_KEY_PREVIOUS` from `/etc/brygge/env` and `systemctl restart brygge`.
 
+To undo a rotation on a BRY-698 build, swap the two values (the old key back in `TOTP_ENCRYPTION_KEY`, the new key in `TOTP_ENCRYPTION_KEY_PREVIOUS`) and restart. The pass moves every value back to the old key.
+
 What a rotation does not cover:
 
 - The join email key follows the current key only. The join throttle counters start again, and the audit `email_hmac` of one address differs before and after the rotation.
 - Database backups taken before the rotation still hold values under the old key. After a leak, treat those backups as exposed too.
 
-The first start of a BRY-698 build rewrites every pre-BRY-698 value under its subkey, with no `TOTP_ENCRYPTION_KEY_PREVIOUS`. A build from before BRY-698 cannot read the `v2:` values. To roll back past BRY-698, restore the pre-deploy backup of the two columns, or every TOTP check and per-user mailbox fails until you do.
+### Rolling back past BRY-698
+
+A build from before BRY-698 reads only values without the `v2:` prefix.
+
+- **No rotation has run** (the normal case after the BRY-698 deploy): the deploy rewrites nothing. Values from before BRY-698 stay as they are and are read through the legacy path. Only values written after the deploy use `v2:`: new TOTP enrolments and new mail credentials. After a rollback, only those users are affected. Reset their TOTP so they enrol again ([2fa.md § Admin reset](2fa.md#admin-reset-lost-authenticator-and-recovery-codes)), and delete their `user_mail_credentials` row so the next login provisions the mailbox again. To find them:
+
+  ```sql
+  SELECT id, email FROM users WHERE substring(totp_secret_encrypted FROM 1 FOR 3) = 'v2:'::bytea;
+  SELECT user_id FROM user_mail_credentials WHERE substring(jmap_password_encrypted FROM 1 FOR 3) = 'v2:'::bytea;
+  ```
+
+  (About one value in 16 million from before BRY-698 starts with these bytes by chance. A false hit costs only one extra enrolment or provisioning.)
+
+- **A rotation has run:** every value is in `v2:`. Restore the two columns from the snapshot of step 1, then put the old key back in `TOTP_ENCRYPTION_KEY`. `UPDATE … FROM` cannot read another database, so copy the columns out of a scratch restore:
+
+  ```bash
+  ssh root@<host>
+  systemctl stop brygge
+  DUMP=/var/lib/brygge/backups/pre-deploy/brygge-predeploy-<timestamp>.dump   # the snapshot from before the rotation
+  WORK=$(mktemp -d) && chown brygge "$WORK" && chmod 700 "$WORK"
+  sudo -u postgres createdb -O brygge brygge_keyrestore
+  sudo -u brygge pg_restore --no-owner --no-privileges \
+    -d "postgres:///brygge_keyrestore?host=/run/postgresql" "$DUMP"
+  sudo -u brygge psql "postgres:///brygge_keyrestore?host=/run/postgresql" -v ON_ERROR_STOP=1 \
+    -c "\copy (SELECT id, totp_secret_encrypted FROM users WHERE totp_secret_encrypted IS NOT NULL) TO '$WORK/totp.csv' CSV" \
+    -c "\copy (SELECT user_id, jmap_password_encrypted FROM user_mail_credentials) TO '$WORK/mail.csv' CSV"
+  sudo -u brygge psql "postgres:///brygge?host=/run/postgresql" -v ON_ERROR_STOP=1 <<SQL
+  BEGIN;
+  CREATE TEMP TABLE old_totp (id uuid PRIMARY KEY, v bytea NOT NULL);
+  \copy old_totp FROM '$WORK/totp.csv' CSV
+  CREATE TEMP TABLE old_mail (user_id uuid PRIMARY KEY, v bytea NOT NULL);
+  \copy old_mail FROM '$WORK/mail.csv' CSV
+  UPDATE users u SET totp_secret_encrypted = o.v
+    FROM old_totp o WHERE u.id = o.id AND u.totp_secret_encrypted IS NOT NULL;
+  UPDATE user_mail_credentials m SET jmap_password_encrypted = o.v, updated_at = now()
+    FROM old_mail o WHERE m.user_id = o.user_id;
+  COMMIT;
+  SQL
+  shred -u "$WORK"/*.csv && rmdir "$WORK"
+  sudo -u postgres dropdb brygge_keyrestore
+  # /etc/brygge/env: old key in TOTP_ENCRYPTION_KEY, remove TOTP_ENCRYPTION_KEY_PREVIOUS
+  systemctl start brygge
+  ```
+
+  The `IS NOT NULL` guard keeps a TOTP that was disabled after the snapshot disabled. Users who enrolled, or got a mail credential, after the snapshot still hold `v2:` values: treat them as in the first case.
 
 ## Rules
 

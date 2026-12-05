@@ -287,3 +287,25 @@ func TestJoinEmailKeyUnchanged(t *testing.T) {
 		t.Fatalf("the join email key depends on the previous key: %s", got)
 	}
 }
+
+// The start-up rekey runs only during a rotation, so a deploy without
+// TOTP_ENCRYPTION_KEY_PREVIOUS writes nothing a pre-BRY-698 build cannot read.
+func TestRekeyOnStartOnlyDuringRotation(t *testing.T) {
+	tests := []struct {
+		name string
+		k    *Keyring
+		want bool
+	}{
+		{name: "no key", k: nil, want: false},
+		{name: "current only", k: mustNew(t, keyA, ""), want: false},
+		{name: "previous equals current", k: mustNew(t, keyA, keyA), want: false},
+		{name: "rotation", k: mustNew(t, keyB, keyA), want: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.k.RekeyOnStart(); got != tc.want {
+				t.Fatalf("RekeyOnStart = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

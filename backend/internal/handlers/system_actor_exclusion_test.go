@@ -247,7 +247,7 @@ func TestIntegration_SystemActorAnswers404OnByIDAdminEndpoints(t *testing.T) {
 	t.Parallel()
 	e := newSystemActorEnv(t)
 	h := NewAdminUsersHandler(e.db, e.cfg, zerolog.Nop())
-	totp := NewTOTPHandler(e.db, e.cfg, auth.NewSessionService(e.db), nil, zerolog.Nop())
+	totp := NewTOTPHandler(e.db, e.cfg, nil, auth.NewSessionService(e.db), nil, zerolog.Nop())
 	passkeys := NewPasskeyHandler(nil, passkey.NewStore(e.db), nil, auth.NewSessionService(e.db), nil, e.cfg, zerolog.Nop())
 	id := e.systemID
 	pattern := "/admin/users/{userID}"
