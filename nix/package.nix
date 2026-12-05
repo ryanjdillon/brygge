@@ -24,7 +24,7 @@ let
 
     nodejs = nodejs_22;
 
-    npmDepsHash = "sha256-N+JIoDV+XIKolwmIsZUJJE7lAMsZZWA4kGJLLkMedzg=";
+    npmDepsHash = "sha256-4TJSum7gRAmDZ2DD3q7qL5pFdOTnP4uOBUH8l8qwTrI=";
 
     installPhase = ''
       runHook preInstall
