@@ -505,7 +505,11 @@ in
       ];
       # ARC sealing, report/DSN signing and Sieve-generated mail default
       # to the same missing ids. ARC takes one id, so it stays RSA.
+      # report.dkim and report.spf are the RFC 6591 auth-failure reports
+      # (BRY-706); every report.* key Stalwart 0.15.5 reads is set here.
       auth.arc.seal = "'${dkimRsaId}'";
+      report.dkim.sign = dkimSignExpr;
+      report.spf.sign = dkimSignExpr;
       report.dmarc.sign = dkimSignExpr;
       report.dmarc.aggregate.sign = dkimSignExpr;
       report.tls.aggregate.sign = dkimSignExpr;
