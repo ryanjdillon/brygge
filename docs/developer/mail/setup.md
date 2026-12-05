@@ -222,7 +222,7 @@ just deploy <host>
 
 Guards: the flake refuses to evaluate with `dkim_ed25519_sign = true` and an empty `dkim_ed25519_public_key`, or a key that isn't 44 base64 characters; Terraform validates the same format. After step 3, `stalwart-dkim-config` compares Stalwart's `mail-ed25519` key with the tfvars key on every run and logs a `WARN` when they differ, so `journalctl -u stalwart-dkim-config` after the step 5 deploy should read `ed25519 public key matches tfvars dkim_ed25519_public_key.`
 
-Check a sent message: Gmail's "Show original" still shows only `dkim=pass header.s=mail` (Gmail doesn't verify ed25519). The raw headers carry two `DKIM-Signature:` headers, one `a=rsa-sha256; s=mail` and one `a=ed25519-sha256; s=mail-ed25519`. A receiver that verifies ed25519 (for example an [RFC 8463](https://www.rfc-editor.org/rfc/rfc8463) test service) should report `pass` for both.
+Check a sent message: Gmail's "Show original" shows `dkim=pass header.s=mail` and `dkim=neutral (no key) header.s=mail-ed25519`. The `neutral (no key)` result is expected, because Gmail doesn't verify ed25519, and DMARC still passes on RSA. The raw headers carry two `DKIM-Signature:` headers, one `a=rsa-sha256; s=mail` and one `a=ed25519-sha256; s=mail-ed25519`. A receiver that verifies ed25519 (for example an [RFC 8463](https://www.rfc-editor.org/rfc/rfc8463) test service) should report `pass` for both.
 
 To roll back, set `dkim_ed25519_sign = false` and deploy. Leave the DNS record in place: it does no harm, and turning signing on again needs it.
 
