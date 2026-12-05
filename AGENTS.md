@@ -144,7 +144,7 @@ For single-test examples and full dev workflow, see [CONTRIBUTING.md](CONTRIBUTI
 
 ### Backend (`backend/`)
 
-- **Go 1.26** with **chi/v5** router, **PostgreSQL 16** (pgx/v5, raw SQL, no codegen), **Redis 7** (cache, rate limits; sessions are in PostgreSQL)
+- **Go 1.27** with **chi/v5** router, **PostgreSQL 16** (pgx/v5, raw SQL, no codegen), **Redis 7** (cache, rate limits; sessions are in PostgreSQL)
 - Routes in `cmd/api/routes.go` (`newRouter`), one handler struct per domain, auth via server-side sessions (`middleware.AuthenticateSession`)
 - Claims: `middleware.GetClaims(ctx)` → `*middleware.Claims` (UserID, ClubID, Roles)
 - Pagination: `shared.PaginatedResponse` → `{ items, limit, offset, has_more }`

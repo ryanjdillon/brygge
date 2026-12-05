@@ -108,7 +108,7 @@ Brygge is a **monorepo** with a Go API backend and a Vue 3 SPA frontend. In prod
 
 ### Backend
 
-- **Go 1.26** with **chi/v5** router and **Huma** for OpenAPI 3.1 spec generation
+- **Go 1.27** with **chi/v5** router and **Huma** for OpenAPI 3.1 spec generation
 - **PostgreSQL 16** via pgx/v5 — raw SQL, no ORM and no code generation
 - **Redis 7** for caching and rate limiting (sessions are in PostgreSQL)
 - Server-side sessions; login by magic link or passkey, TOTP step-up for admin actions. Vipps is used for payments only
