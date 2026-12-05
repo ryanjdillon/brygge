@@ -58,6 +58,8 @@ JSON(w, http.StatusOK, map[string]any{"items": rows})
 
 Never bare `http.Error` (skips JSON wrapping) or hand-marshal `json.NewEncoder(w).Encode(...)`. Consistency matters for SPA error parsing.
 
+The router keeps the same shape for requests no handler serves (BRY-707): an unknown path under `/api` answers 404 `{"error":"not found"}`, and a known `/api/v1` path with a method it does not serve answers 405 `{"error":"method not allowed"}` with an `Allow` header (`cmd/api/apifallback.go`). `/api/v1` sets both on its router, so every sub-router mounted in it inherits them; `newRouter` sends `/api` and `/api/*` outside `/api/v1` to the 404, so an API path never falls through to the SPA's `index.html`.
+
 A browser POST, PUT, PATCH or DELETE from another site never reaches a handler: `crossOriginGuard` (`cmd/api/crossorigin.go`, Go's `http.CrossOriginProtection`) wraps `/api/v1` ahead of every rate limiter and answers 403 `{"error":"cross_site_request"}` (BRY-660). The SPA's 403 handling must not mistake it for `totp_required` or a membership refusal. Webhooks and other server-to-server routes are listed in `crossOriginBypass`.
 
 For PDF and binary responses, set `Content-Type` + `Content-Disposition` + `w.Write(bytes)` directly. See `HandleGetInvoicePDF` for the template.

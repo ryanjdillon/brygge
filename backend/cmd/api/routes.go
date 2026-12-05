@@ -201,6 +201,10 @@ func newRouter(d routeDeps) *chi.Mux {
 		// answered as before, and ahead of every rate limiter, so a refused
 		// cross-site request costs no one's budget (BRY-660).
 		r.Use(crossOriginGuard(cfg, log))
+		// Unknown paths and methods answer JSON, as every other API error
+		// does; the sub-routers mounted below inherit both (BRY-707).
+		r.NotFound(apiNotFound)
+		r.MethodNotAllowed(apiMethodNotAllowed)
 
 		r.Method(http.MethodGet, "/health", healthHandler)
 		r.Get("/features", featuresHandler.HandleGetFeatures)
@@ -1307,6 +1311,13 @@ func newRouter(d routeDeps) *chi.Mux {
 	r.With(standardRL).Get("/q/{code}", harborHandler.HandleShortCodeRedirect)
 	// A typed address often gains a trailing slash; resolve it the same way.
 	r.With(standardRL).Get("/q/{code}/", harborHandler.HandleShortCodeRedirect)
+
+	// Any other path under /api is an API path too: answer it with the JSON
+	// 404, for every method, so it never falls through to the SPA's
+	// index.html (BRY-707). Mounts above (/api/v1, /api/docs) are more
+	// specific and win.
+	r.HandleFunc("/api", apiNotFound)
+	r.HandleFunc("/api/*", apiNotFound)
 
 	return r
 }
