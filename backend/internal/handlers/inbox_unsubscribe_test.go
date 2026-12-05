@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 
@@ -9,8 +8,8 @@ import (
 )
 
 func TestUnsubscribeURL(t *testing.T) {
-	secret := bytes.Repeat([]byte{0x42}, 32)
-	h := &InboxHandler{frontendURL: "https://club.example", unsubscribeSecret: secret}
+	mac := testKeyring(t).UnsubscribeTokens()
+	h := &InboxHandler{frontendURL: "https://club.example", unsubscribeMAC: mac}
 	uid := "user-123"
 
 	got := h.unsubscribeURL(&uid)
@@ -21,7 +20,7 @@ func TestUnsubscribeURL(t *testing.T) {
 
 	// The token must verify back to the member + broadcast category.
 	tok := strings.TrimPrefix(got, prefix)
-	gotUID, cat, err := unsubscribe.VerifyToken(tok, secret)
+	gotUID, cat, err := unsubscribe.VerifyToken(tok, mac)
 	if err != nil {
 		t.Fatalf("VerifyToken: %v", err)
 	}

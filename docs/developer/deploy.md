@@ -184,8 +184,12 @@ The `brygge`, `brygge-migrate`, `brygge-backup` and `brygge-pre-deploy-backup` s
 
 ```bash
 ssh root@<server-ip> 'install -m 0400 -o root -g root /dev/stdin /etc/brygge/env' <<EOF
-# Encrypts the admin TOTP secrets (openssl rand -hex 32). Do not rotate after enrolment.
+# Master key for the TOTP secrets, mail credentials and unsubscribe links
+# (openssl rand -hex 32). To rotate it, follow the runbook in
+# docs/developer/security/crypto-inventory.md; set the old value here only
+# during a rotation.
 TOTP_ENCRYPTION_KEY=
+# TOTP_ENCRYPTION_KEY_PREVIOUS=
 
 # Hetzner Object Storage keys: documents (S3_*) and the nightly backup
 # (BACKUP_S3_*). One key pair can serve both.

@@ -3,7 +3,6 @@ package handlers
 import (
 	"context"
 	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -18,6 +17,7 @@ import (
 	"github.com/brygge-klubb/brygge/internal/audit"
 	"github.com/brygge-klubb/brygge/internal/auth"
 	"github.com/brygge-klubb/brygge/internal/config"
+	"github.com/brygge-klubb/brygge/internal/keyring"
 	"github.com/brygge-klubb/brygge/internal/middleware"
 )
 
@@ -36,7 +36,8 @@ type TOTPHandler struct {
 	sessions *auth.SessionService
 	audit    *audit.Service
 	log      zerolog.Logger
-	encKey   []byte
+	// secrets is nil when no TOTP_ENCRYPTION_KEY is configured.
+	secrets *keyring.Cipher
 }
 
 func NewTOTPHandler(
@@ -46,13 +47,9 @@ func NewTOTPHandler(
 	auditService *audit.Service,
 	log zerolog.Logger,
 ) *TOTPHandler {
-	var encKey []byte
-	if cfg.TOTPEncryptionKey != "" {
-		var err error
-		encKey, err = hex.DecodeString(cfg.TOTPEncryptionKey)
-		if err != nil || len(encKey) != 32 {
-			log.Fatal().Msg("TOTP_ENCRYPTION_KEY must be 64 hex characters (32 bytes)")
-		}
+	keys, err := keyring.FromConfig(cfg)
+	if err != nil {
+		log.Fatal().Err(err).Msg("invalid TOTP encryption key")
 	}
 	return &TOTPHandler{
 		db:       db,
@@ -60,7 +57,7 @@ func NewTOTPHandler(
 		sessions: sessions,
 		audit:    auditService,
 		log:      log.With().Str("handler", "totp").Logger(),
-		encKey:   encKey,
+		secrets:  keys.TOTPSecrets(),
 	}
 }
 
@@ -119,7 +116,7 @@ func (h *TOTPHandler) HandleConfirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if len(h.encKey) == 0 {
+	if h.secrets == nil {
 		Error(w, http.StatusServiceUnavailable, "TOTP not configured (missing encryption key)")
 		return
 	}
@@ -139,7 +136,7 @@ func (h *TOTPHandler) HandleConfirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	encrypted, err := auth.Encrypt(h.encKey, []byte(req.Secret))
+	encrypted, err := h.secrets.Encrypt([]byte(req.Secret))
 	if err != nil {
 		h.log.Error().Err(err).Msg("failed to encrypt TOTP secret")
 		Error(w, http.StatusInternalServerError, "internal error")
@@ -226,7 +223,7 @@ func (h *TOTPHandler) HandleVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if len(h.encKey) == 0 {
+	if h.secrets == nil {
 		Error(w, http.StatusServiceUnavailable, "TOTP not configured")
 		return
 	}
@@ -259,7 +256,7 @@ func (h *TOTPHandler) HandleVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	secret, err := auth.Decrypt(h.encKey, encryptedSecret)
+	secret, _, err := h.secrets.Decrypt(encryptedSecret)
 	if err != nil {
 		h.log.Error().Err(err).Msg("failed to decrypt TOTP secret")
 		Error(w, http.StatusInternalServerError, "internal error")

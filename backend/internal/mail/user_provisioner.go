@@ -10,8 +10,9 @@ package mail
 // on a user's behalf — verified in DIL-276 verification — so
 // per-user Basic auth using a server-generated service password is
 // the practical authentication mechanism. The password lives
-// encrypted-at-rest in `user_mail_credentials` (TOTP_ENCRYPTION_KEY
-// reused) and never leaves the backend.
+// encrypted-at-rest in `user_mail_credentials` (with the keyring's
+// mail-credential subkey of TOTP_ENCRYPTION_KEY) and never leaves the
+// backend.
 
 import (
 	"context"
@@ -27,24 +28,24 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/brygge-klubb/brygge/internal/audit"
-	"github.com/brygge-klubb/brygge/internal/auth"
+	"github.com/brygge-klubb/brygge/internal/keyring"
 )
 
 type UserProvisioner struct {
 	db         *pgxpool.Pool
 	admin      *AdminClient
 	audit      *audit.Service
-	encKey     []byte // 32-byte AES key (TOTP_ENCRYPTION_KEY)
+	secrets    *keyring.Cipher
 	clubDomain string // local domain Stalwart serves (e.g. klokkarvikbaatlag.no)
 	log        zerolog.Logger
 }
 
-func NewUserProvisioner(db *pgxpool.Pool, admin *AdminClient, auditSvc *audit.Service, encKey []byte, clubDomain string, log zerolog.Logger) *UserProvisioner {
+func NewUserProvisioner(db *pgxpool.Pool, admin *AdminClient, auditSvc *audit.Service, secrets *keyring.Cipher, clubDomain string, log zerolog.Logger) *UserProvisioner {
 	return &UserProvisioner{
 		db:         db,
 		admin:      admin,
 		audit:      auditSvc,
-		encKey:     encKey,
+		secrets:    secrets,
 		clubDomain: clubDomain,
 		log:        log.With().Str("component", "user-provisioner").Logger(),
 	}
@@ -107,7 +108,7 @@ func (p *UserProvisioner) EnsureUserPrincipal(ctx context.Context, userID, email
 		}
 	}
 
-	encrypted, err := auth.Encrypt(p.encKey, []byte(password))
+	encrypted, err := p.secrets.Encrypt([]byte(password))
 	if err != nil {
 		return "", fmt.Errorf("encrypt: %w", err)
 	}
@@ -190,7 +191,7 @@ func (p *UserProvisioner) Credentials(ctx context.Context, userID string) (user,
 	if err != nil {
 		return "", "", false, err
 	}
-	plain, err := auth.Decrypt(p.encKey, encrypted)
+	plain, _, err := p.secrets.Decrypt(encrypted)
 	if err != nil {
 		return "", "", false, fmt.Errorf("decrypt: %w", err)
 	}

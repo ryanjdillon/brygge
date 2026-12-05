@@ -1014,11 +1014,11 @@ A new group is created just before the faktura built-in and the positions are re
 
 **Failure mode:** silent breakage of any feature that concatenates URLs.
 
-### `TOTP_ENCRYPTION_KEY` rotation is destructive
+### `TOTP_ENCRYPTION_KEY` is used only through `internal/keyring`
 
-**Rule:** The 32-byte hex-encoded key encrypts every TOTP secret in the DB. Rotating it without a re-encrypt migration makes every existing enrollment unrecoverable.
+**Rule (BRY-698):** no code reads `cfg.TOTPEncryptionKey` or `cfg.TOTPEncryptionKeyPrevious` except `keyring.FromConfig`. Each purpose gets its own HKDF-SHA256 subkey with its own info label (`brygge/<purpose>/v1`) and a typed accessor (`Cipher` for data at rest, `MAC` for signed tokens). A label never changes in place: a new derivation is a new label, and the old one stays readable. Every database column that stores `Cipher` output is listed in `keyring.storedColumns`, so the start-up `keyring.Rekey` pass moves it to the current key. Encrypt and sign use the current subkey only; decrypt and verify also accept `TOTP_ENCRYPTION_KEY_PREVIOUS` and the pre-BRY-698 raw-key format. Rotation runbook: [security/crypto-inventory.md](../security/crypto-inventory.md#rotating-totp_encryption_key).
 
-**Failure mode:** every admin gets locked out of 2FA. Manual DB intervention required to recover.
+**Failure mode:** before BRY-698 one raw key both encrypted the TOTP secrets and keyed the unsubscribe HMAC, and there was no way to rotate it: a new key made every TOTP enrolment and mail credential unreadable. A column left out of `storedColumns` stays under the previous key and becomes unreadable when `TOTP_ENCRYPTION_KEY_PREVIOUS` is removed.
 
 ### The NixOS unit sets exactly the `FEATURE_*` names Go reads, with demo login off
 

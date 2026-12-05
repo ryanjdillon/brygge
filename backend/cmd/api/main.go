@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/hex"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -34,6 +33,7 @@ import (
 	"github.com/brygge-klubb/brygge/internal/devtoken"
 	"github.com/brygge-klubb/brygge/internal/email"
 	"github.com/brygge-klubb/brygge/internal/handlers"
+	"github.com/brygge-klubb/brygge/internal/keyring"
 	"github.com/brygge-klubb/brygge/internal/logredact"
 	"github.com/brygge-klubb/brygge/internal/mail"
 	"github.com/brygge-klubb/brygge/internal/membership"
@@ -186,6 +186,16 @@ func main() {
 	auditService := audit.NewService(db, log)
 	sessionService := auth.NewSessionService(db)
 
+	// A malformed key stops the start, so TOTP and mail never run silently
+	// disabled on a typo in /etc/brygge/env.
+	keys, err := keyring.FromConfig(&cfg)
+	if err != nil {
+		log.Fatal().Err(err).Msg("invalid TOTP encryption key")
+	}
+	if keys == nil {
+		log.Warn().Msg("TOTP_ENCRYPTION_KEY unset; TOTP, mail provisioning and unsubscribe links are disabled")
+	}
+
 	// Stalwart admin client: the outbound-queue gauges need only the admin
 	// URL and credentials, so they run whenever it is configured.
 	var stalwartAdmin *mail.AdminClient
@@ -212,16 +222,10 @@ func main() {
 	}
 
 	// Per-user Stalwart provisioning (DIL-321). Nil when admin creds
-	// aren't configured. Decoded once so handlers share it.
+	// or the encryption key aren't configured.
 	var userProvisioner *mail.UserProvisioner
-	if stalwartAdmin != nil && cfg.TOTPEncryptionKey != "" {
-		encKey, kerr := hex.DecodeString(cfg.TOTPEncryptionKey)
-		switch {
-		case kerr != nil || len(encKey) != 32:
-			log.Warn().Err(kerr).Msg("TOTP_ENCRYPTION_KEY invalid; user mail provisioning disabled")
-		default:
-			userProvisioner = mail.NewUserProvisioner(db, stalwartAdmin, auditService, encKey, cfg.Domain, log)
-		}
+	if stalwartAdmin != nil && keys != nil {
+		userProvisioner = mail.NewUserProvisioner(db, stalwartAdmin, auditService, keys.MailCredentials(), cfg.Domain, log)
 	}
 
 	// Shared-inbox ACL reconciler (DIL-275/276). Nil when Stalwart
@@ -454,6 +458,7 @@ func main() {
 		deliveryWorker:          deliveryWorker,
 		inboxReconciler:         inboxReconciler,
 		userProvisioner:         userProvisioner,
+		keys:                    keys,
 		accountingHandler:       accountingHandler,
 		adminDocumentsHandler:   adminDocumentsHandler,
 		adminSlipsHandler:       adminSlipsHandler,
@@ -526,6 +531,14 @@ func main() {
 			log.Fatal().Err(err).Msg("server failed")
 		}
 	}()
+
+	// Write stored secrets that are not under the current subkey again
+	// under it: pre-BRY-698 values and values under
+	// TOTP_ENCRYPTION_KEY_PREVIOUS. The log line tells the operator when the
+	// previous key can go (docs/developer/security/crypto-inventory.md).
+	if keys != nil {
+		go rekeyStoredSecrets(ctx, db, keys, log)
+	}
 
 	// Bring existing user principals' description/urls to the current
 	// shape (display text, marker in urls). Idempotent, so every boot
@@ -966,4 +979,23 @@ func serveFrontend(r chi.Router, frontendFS fs.FS) {
 func sesAWSConfig(ctx context.Context, region string) (aws.Config, error) {
 	return awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(region),
 		awsconfig.WithEC2IMDSClientEnableState(imds.ClientDisabled))
+}
+
+// rekeyStoredSecrets runs one keyring.Rekey pass and logs what it did.
+func rekeyStoredSecrets(ctx context.Context, db *pgxpool.Pool, keys *keyring.Keyring, log zerolog.Logger) {
+	rekeyCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	results, err := keyring.Rekey(rekeyCtx, db, keys)
+	for _, r := range results {
+		ev := log.Info()
+		if r.Failed > 0 {
+			ev = log.Warn()
+		}
+		ev.Str("table", r.Table).Str("column", r.Column).
+			Int("checked", r.Checked).Int("rewritten", r.Rewritten).Int("failed", r.Failed).
+			Msg("keyring: rekey pass done")
+	}
+	if err != nil {
+		log.Error().Err(err).Msg("keyring: rekey pass failed")
+	}
 }

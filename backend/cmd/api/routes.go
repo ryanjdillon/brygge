@@ -19,6 +19,7 @@ import (
 	"github.com/brygge-klubb/brygge/internal/config"
 	"github.com/brygge-klubb/brygge/internal/devtoken"
 	"github.com/brygge-klubb/brygge/internal/handlers"
+	"github.com/brygge-klubb/brygge/internal/keyring"
 	"github.com/brygge-klubb/brygge/internal/mail"
 	"github.com/brygge-klubb/brygge/internal/middleware"
 	oa "github.com/brygge-klubb/brygge/internal/openapi"
@@ -40,6 +41,7 @@ type routeDeps struct {
 	deliveryWorker  *broadcast.Worker
 	inboxReconciler *mail.Reconciler
 	userProvisioner *mail.UserProvisioner
+	keys            *keyring.Keyring
 	// wrapOptionalSession, when set, wraps the optional-session middleware:
 	// the route-table test uses it to see what those routes are handed.
 	wrapOptionalSession     func(func(http.Handler) http.Handler) func(http.Handler) http.Handler
@@ -898,7 +900,7 @@ func newRouter(d routeDeps) *chi.Mux {
 						db, inboxFactory, userProvisioner,
 						cfg.StalwartAdminUser, cfg.StalwartAdminPassword,
 						inboxPasswords, cfg.ClubSlug, cfg.ClubName, auditService, inboxSpec,
-						cfg.FrontendURL, cfg.TOTPEncryptionKey, log,
+						cfg.FrontendURL, d.keys.UnsubscribeTokens(), log,
 					)
 					// Bulk (group/BCC) sends are enqueued by the inbox
 					// handler and drained by this worker, which sends each

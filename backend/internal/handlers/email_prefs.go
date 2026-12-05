@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -11,6 +10,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/brygge-klubb/brygge/internal/config"
+	"github.com/brygge-klubb/brygge/internal/keyring"
 	"github.com/brygge-klubb/brygge/internal/middleware"
 	"github.com/brygge-klubb/brygge/internal/unsubscribe"
 )
@@ -27,16 +27,21 @@ type EmailPrefsHandler struct {
 	db     *pgxpool.Pool
 	config *config.Config
 	log    zerolog.Logger
-	secret []byte
+	// unsubscribe is nil when no TOTP_ENCRYPTION_KEY is configured; every
+	// token then fails verification.
+	unsubscribe *keyring.MAC
 }
 
 func NewEmailPrefsHandler(db *pgxpool.Pool, cfg *config.Config, log zerolog.Logger) *EmailPrefsHandler {
-	secret, _ := hex.DecodeString(cfg.TOTPEncryptionKey)
+	keys, err := keyring.FromConfig(cfg)
+	if err != nil {
+		log.Error().Err(err).Msg("email prefs: invalid TOTP encryption key; unsubscribe links disabled")
+	}
 	return &EmailPrefsHandler{
-		db:     db,
-		config: cfg,
-		log:    log.With().Str("handler", "email_prefs").Logger(),
-		secret: secret,
+		db:          db,
+		config:      cfg,
+		log:         log.With().Str("handler", "email_prefs").Logger(),
+		unsubscribe: keys.UnsubscribeTokens(),
 	}
 }
 
@@ -140,7 +145,7 @@ func (h *EmailPrefsHandler) HandleUpdateEmailPref(w http.ResponseWriter, r *http
 // that don't support RFC 8058 one-click will land here.
 func (h *EmailPrefsHandler) HandleUnsubscribeRedirect(w http.ResponseWriter, r *http.Request) {
 	token := r.URL.Query().Get("token")
-	_, category, err := unsubscribe.VerifyToken(token, h.secret)
+	_, category, err := unsubscribe.VerifyToken(token, h.unsubscribe)
 	if err != nil {
 		http.Error(w, "invalid or expired unsubscribe link", http.StatusBadRequest)
 		return
@@ -162,7 +167,7 @@ func (h *EmailPrefsHandler) HandleUnsubscribeRedirect(w http.ResponseWriter, r *
 func (h *EmailPrefsHandler) HandleUnsubscribeOneClick(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	token := r.URL.Query().Get("token")
-	userID, category, err := unsubscribe.VerifyToken(token, h.secret)
+	userID, category, err := unsubscribe.VerifyToken(token, h.unsubscribe)
 	if err != nil {
 		Error(w, http.StatusBadRequest, "invalid or expired unsubscribe token")
 		return

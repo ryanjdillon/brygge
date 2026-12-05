@@ -1,8 +1,6 @@
 package unsubscribe
 
 import (
-	"crypto/hmac"
-	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"strings"
@@ -10,25 +8,35 @@ import (
 
 var ErrInvalidToken = errors.New("invalid or tampered unsubscribe token")
 
+// Signer makes and checks the token tag. keyring.MAC implements it: it
+// signs with the current subkey and also accepts tags made before BRY-698
+// with the raw master key, so links already sent keep working.
+type Signer interface {
+	Sign(msg []byte) []byte
+	Verify(msg, tag []byte) bool
+}
+
+// tagEncoding is strict so that one tag has exactly one text form.
+var tagEncoding = base64.RawURLEncoding.Strict()
+
 // GenerateToken creates a signed token encoding userID and category.
 // The token is safe to include in URLs (base64url, no padding).
-// secret is the raw HMAC key (e.g. decoded TOTP encryption key).
-func GenerateToken(userID, category string, secret []byte) string {
+func GenerateToken(userID, category string, s Signer) string {
 	payload := base64.RawURLEncoding.EncodeToString([]byte(userID + ":" + category))
-	mac := computeMAC(payload, secret)
-	return payload + "." + mac
+	return payload + "." + tagEncoding.EncodeToString(s.Sign([]byte(payload)))
 }
 
 // VerifyToken parses and verifies a token, returning userID and category.
-func VerifyToken(token string, secret []byte) (userID, category string, err error) {
-	parts := strings.SplitN(token, ".", 2)
-	if len(parts) != 2 {
+func VerifyToken(token string, s Signer) (userID, category string, err error) {
+	if s == nil {
 		return "", "", ErrInvalidToken
 	}
-	payload, mac := parts[0], parts[1]
-
-	expected := computeMAC(payload, secret)
-	if !hmac.Equal([]byte(mac), []byte(expected)) {
+	payload, mac, ok := strings.Cut(token, ".")
+	if !ok {
+		return "", "", ErrInvalidToken
+	}
+	tag, err := tagEncoding.DecodeString(mac)
+	if err != nil || !s.Verify([]byte(payload), tag) {
 		return "", "", ErrInvalidToken
 	}
 
@@ -42,10 +50,4 @@ func VerifyToken(token string, secret []byte) (userID, category string, err erro
 		return "", "", ErrInvalidToken
 	}
 	return string(decoded[:idx]), string(decoded[idx+1:]), nil
-}
-
-func computeMAC(payload string, secret []byte) string {
-	h := hmac.New(sha256.New, secret)
-	h.Write([]byte(payload))
-	return base64.RawURLEncoding.EncodeToString(h.Sum(nil))
 }

@@ -104,12 +104,12 @@ This intervention should be rare — recovery codes solve the common case, and a
 
 | Where | What |
 |-------|------|
-| `users.totp_secret_encrypted` (BYTEA) | AES-256-GCM-encrypted TOTP secret |
+| `users.totp_secret_encrypted` (BYTEA) | AES-256-GCM-encrypted TOTP secret (`v2:` prefix: keyring subkey; no prefix: pre-BRY-698 raw key) |
 | `users.totp_enabled` (BOOLEAN) | Quick check for "is the gate active" |
 | `sessions.totp_verified_at` (TIMESTAMPTZ) | When this session last passed the gate; nil = never |
 | `totp_recovery_codes(user_id, code_hash, used_at)` | bcrypt-hashed single-use codes |
 
-The encryption key for the TOTP secret comes from `TOTP_ENCRYPTION_KEY` in `/etc/brygge/env` (32 bytes, hex-encoded). Rotating that key is non-trivial — every existing TOTP enrollment becomes unrecoverable, requiring all users to re-enroll. Don't rotate without a planned outage.
+The TOTP secret is encrypted with a subkey derived from `TOTP_ENCRYPTION_KEY` in `/etc/brygge/env` (32 bytes, hex-encoded; `backend/internal/keyring`). The key can be rotated without anyone enrolling again: see [crypto-inventory.md § Rotating](crypto-inventory.md#rotating-totp_encryption_key).
 
 ## Related
 
