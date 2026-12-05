@@ -58,7 +58,7 @@
       name    = "@";
       type    = "TXT";
       ttl     = 300;
-      records = "\${concat([{ value = \"\\\"v=spf1 mx -all\\\"\" }], var.stripe_email_verification == \"\" ? [] : [{ value = format(\"\\\"%s\\\"\", var.stripe_email_verification) }])}";
+      records = "\${concat([{ value = \"\\\"v=spf1 mx -all\\\"\" }], var.stripe_email_verification == \"\" ? [] : [{ value = format(\"\\\"%s\\\"\", var.stripe_email_verification) }], var.google_site_verification == \"\" ? [] : [{ value = format(\"\\\"%s\\\"\", var.google_site_verification) }])}";
     };
 
     # Stripe custom email domain. Stripe signs with its own selectors, so
@@ -141,9 +141,9 @@
       ttl     = 300;
       # rua must be on the sending domain so receivers don't have to
       # publish a cross-domain authorization (`_report._dmarc` TXT) on
-      # their side. `dmarc-reports@<domain>` is an alias of the postmaster
-      # list; Stalwart parses the reports and does not deliver them (ADR
-      # MAIL-4). Deploy the host before you apply a change here, or
+      # their side. `dmarc-reports@<domain>` is its own mailbox, not a list
+      # or alias, so reports are stored and never forwarded or parsed (ADR
+      # MAIL-6). Deploy the host before you apply a change here, or
       # receivers get 550 for an address that does not exist yet.
       records = [{ value = "\"v=DMARC1; p=\${var.dmarc_policy}; rua=mailto:dmarc-reports@\${var.domain}; fo=1\""; }];
     };
