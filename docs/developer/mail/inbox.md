@@ -84,8 +84,23 @@ Fields:
 | `send_as` | Reserved for DIL-278 future polish — account-level delegation, not currently honored at JMAP layer. |
 | `bcc_members` | When `true`, outgoing sends include every role-holder as Bcc (each gets a personal copy). |
 | `managed` | When `false`, the reconciler skips the address entirely — useful for legacy mailboxes you don't want auto-managed. |
+| `read_only` | When `true`, role holders get read and mark-read only (`mayReadItems`, `maySetSeen`), and the inbox API answers 403 to send, archive and attachment upload. Used by the `dmarc-reports@` entry below; leave it off for board mailboxes. Default `false`. |
 
 The flake reads this file directly via `lib.fakeHash` style `tfvars = builtins.fromJSON …` and threads `boardMailboxes` through `clubConfig` into `nix/host.nix`. Editing the file and `nix run .#deploy` is the deploy flow; no `tf-apply` needed for this side of things (DNS records aren't affected).
+
+### The dmarc-reports@ entry (BRY-713)
+
+`nix/host.nix` appends one entry to `/etc/brygge/board-mailboxes.json` for every club, so admins read the DMARC aggregate reports in `/admin/inbox` ([ADR MAIL-7](../../adr/mail.md#mail-7-admins-read-dmarc-reports-in-the-admin-inbox-read-only)):
+
+```json
+{ "address": "dmarc-reports@<domain>", "role": "admin", "display_name": "DMARC reports",
+  "type": "shared", "send_as": false, "bcc_members": false, "managed": true, "read_only": true }
+```
+
+- It is not in tfvars, and a tfvars entry for the same address fails evaluation.
+- `stalwart-mailbox-config` makes the principal itself, as an individual mailbox ([ADR MAIL-6](../../adr/mail.md#mail-6-dmarc-reports-is-its-own-mailbox-and-report-parsing-stays-off-until-the-stalwart-upgrade)). Its board-mailbox loop skips this entry, so the principal is never made a group and its secret is never replaced from the loop.
+- The unit copies the secret from `/etc/stalwart/dmarc-reports-password` into `board-mailbox-passwords.json` on every run (`copied dmarc-reports secret to the inbox password map` when it changes), so the reconciler can log in as `dmarc-reports`.
+- Only users with the `admin` role see it (`hasInboxRole` matches the role exactly), with read and mark-read rights. `can_send_as` is `false` and `read_only` is `true` in `GET /mailboxes`; the SPA hides reply and archive for it.
 
 ---
 
@@ -93,7 +108,7 @@ The flake reads this file directly via `lib.fakeHash` style `tfvars = builtins.f
 
 **File**: `backend/internal/mail/reconciler.go`.
 
-Goal: the `shareWith` set on each shared mailbox's Inbox should equal `{ user_id ∈ users with the mapped role AND a provisioned Stalwart principal }`, with reader+contributor rights.
+Goal: the `shareWith` set on each shared mailbox's Inbox should equal `{ user_id ∈ users with the mapped role AND a provisioned Stalwart principal }`, with reader+contributor rights (read and mark-read only for a `read_only` mailbox).
 
 Triggers:
 
@@ -133,6 +148,8 @@ ShareRights{
 }
 ```
 
+A `read_only` mailbox (`dmarc-reports@`) gets `MayReadItems` and `MaySetSeen` only (`mail.ShareRightsFor`). Changing the flag changes the hash, so the next pass re-applies.
+
 Field names match RFC 8621 exactly. `mayRead` (no `Items`) is invalid; Stalwart rejects it. See [stalwart-internals.md § Mailbox/set shareWith](stalwart-internals.md#mailboxset-sharewith).
 
 ---
@@ -144,7 +161,7 @@ Field names match RFC 8621 exactly. `mayRead` (no `Items`) is invalid; Stalwart 
 For the reconciler to share a mailbox with a user, the user needs a Stalwart principal — Brygge's user-row alone isn't enough. Provisioning happens in two paths:
 
 1. **Lazy (preferred)**: on first successful magic-link verify, a detached goroutine calls `EnsureUserPrincipal`. Login latency unaffected.
-2. **Eager**: when admin assigns any role in `boardMailboxRoles` (chair, vice_chair, treasurer, harbor_master, secretary, board), synchronous. So an admin can add a treasurer who's never logged in and the reconciler's next pass populates `shareWith` immediately.
+2. **Eager**: when admin assigns any role in `boardMailboxRoles` (chair, vice_chair, treasurer, harbor_master, secretary, board, and admin for `dmarc-reports@`), synchronous. So an admin can add a treasurer who's never logged in and the reconciler's next pass populates `shareWith` immediately.
 3. **On inbox use** (BRY-698): when an `/inbox` request finds no stored credential, `userJMAP` calls `EnsureUserPrincipalByID` and then runs the reconciler's role hook, so the shared-mailbox grants follow at once. This covers a passkey login (which does not provision) and the credentials migration 000146 cleared. The `/inbox` routes are role-gated, so no applicant gets a principal this way. The reconcile pass runs in the background, so the first load after a re-provisioning can show a shared mailbox with empty counts, or not at all, until the grants land and the SPA polls again (seconds).
 
 All call `EnsureUserPrincipal(ctx, userID, email)`. The slow path holds a per-user lock (`userLocks`, which a waiter leaves when its context ends) and checks for a row again under it, so two concurrent calls for one user cannot store a password Stalwart no longer accepts, and calls for different users do not wait for each other:
@@ -177,6 +194,8 @@ Deletion (`DeleteUserPrincipal`) fires from `HandleDeleteUser`, which always ano
 - `GET /:address/threads/:thread_id` — full message list. `Thread/get` → `Email/get` with `bodyValues`. Body HTML is sent raw; the SPA sanitises with DOMPurify on render.
 - `POST /:address/threads/:thread_id/mark_read?read=true|false` — toggles `$seen` on the *latest* email only (Gmail-style thread semantics).
 - `POST /:address/threads/:thread_id/archive` — moves every email in the thread to the Archive folder via `Mailbox/set`. `resolveArchive` creates the Archive folder on demand (Stalwart only auto-creates Inbox on principal init, so the first archive from a mailbox has to create it — same on-demand pattern as Drafts/Sent on first send).
+
+A `read_only` mailbox (`dmarc-reports@`) answers 403 `mailbox is read-only` on archive, send and blob upload (`authorizeWrite`). `sendAsPrincipal` refuses it too, so the bulk delivery worker cannot send as it either. Read, folders, threads, mark-read and attachment download work as for a board mailbox.
 
 Per-address auth re-check: `authorize()` reads `claims.Roles` from the session and matches against `spec.role` on every request. URL-decodes `:address` via `url.PathUnescape` (chi v5 doesn't auto-decode percent-encoded `@`).
 
@@ -222,7 +241,7 @@ The Email/set body shape has several gotchas — see [stalwart-internals.md § E
 Runs as the `brygge` user *between* `stalwart-mailbox-config.service` and `brygge.service`. Validates:
 
 - `/etc/stalwart/board-mailbox-passwords.json` is readable by `brygge` (catches `/etc/stalwart` traversal-perm regressions).
-- Every managed `type=shared` mailbox in the spec has a password entry.
+- Every managed `type=shared` mailbox in the spec has a password entry. A `read_only` entry (`dmarc-reports@`) without one only logs a `WARN`: the board inbox does not wait for the DMARC report mailbox.
 
 A failure here propagates through the systemd dependency chain → `brygge.service` doesn't start → `deploy-rs` activation exits non-zero → magic-rollback reverts. **No silent half-working state.** This was a deliberate design choice — a `WRN` line in journald is too easy to miss.
 

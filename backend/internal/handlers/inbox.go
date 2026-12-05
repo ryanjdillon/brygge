@@ -127,6 +127,9 @@ type MailboxView struct {
 	Unread    int    `json:"unread"`
 	Total     int    `json:"total"`
 	CanSendAs bool   `json:"can_send_as"`
+	// ReadOnly mailboxes (dmarc-reports@, BRY-713) can be read and marked
+	// read only; the SPA hides reply, archive and compose for them.
+	ReadOnly bool `json:"read_only"`
 }
 
 // HandleListMailboxes returns mailboxes the caller can read, with
@@ -163,7 +166,8 @@ func (h *InboxHandler) HandleListMailboxes(w http.ResponseWriter, r *http.Reques
 			Role:        s.Role,
 			DisplayName: s.DisplayName,
 			FromName:    h.fromName(s),
-			CanSendAs:   s.SendAs,
+			CanSendAs:   s.SendAs && !s.ReadOnly,
+			ReadOnly:    s.ReadOnly,
 		}
 		if total, unread, err := h.mailboxCounts(ctx, userJMAP, s.Address); err == nil {
 			mv.Total = total
@@ -340,7 +344,7 @@ func (h *InboxHandler) HandleMarkRead(w http.ResponseWriter, r *http.Request) {
 // HandleArchiveThread moves a thread from Inbox to Archive.
 func (h *InboxHandler) HandleArchiveThread(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	spec, ok := h.authorize(w, r)
+	spec, ok := h.authorizeWrite(w, r)
 	if !ok {
 		return
 	}
@@ -488,7 +492,7 @@ type emailAddr struct {
 //	POST /inbox/:address/send
 func (h *InboxHandler) HandleSend(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	spec, ok := h.authorize(w, r)
+	spec, ok := h.authorizeWrite(w, r)
 	if !ok {
 		return
 	}
@@ -903,6 +907,11 @@ type sendTarget struct {
 // password, so sending as it is disabled (mapped to 503 by callers).
 var errSendNotConfigured = inboxFolderErr("mail backend not configured for sending")
 
+// errReadOnlyMailbox signals a send as a ReadOnly mailbox (dmarc-reports@,
+// BRY-713). HandleSend refuses it first with 403; this guards the bulk
+// delivery worker, which reaches sendAsPrincipal without the handler.
+var errReadOnlyMailbox = inboxFolderErr("mailbox is read-only")
+
 // resolveSendTarget returns a JMAP client authenticated as the shared
 // principal for spec plus its account / Drafts / Sent / identity ids,
 // resolving (and caching) them on first use.
@@ -949,6 +958,9 @@ func (h *InboxHandler) fromName(spec mail.MailboxSpec) string {
 // the interactive single-send path (HandleSend) and the bulk delivery
 // worker, so the From/identity logic lives in exactly one place.
 func (h *InboxHandler) sendAsPrincipal(ctx context.Context, spec mail.MailboxSpec, req mail.SendEmailRequest) (emailID, messageID string, err error) {
+	if spec.ReadOnly {
+		return "", "", errReadOnlyMailbox
+	}
 	req.FromAddress = spec.Address
 	req.FromName = h.fromName(spec)
 	req.ReplyTo = spec.Address
@@ -1143,7 +1155,7 @@ const maxUploadBytes = 10 * 1024 * 1024 // 10 MB
 // POST /api/v1/admin/inbox/{address}/blob
 func (h *InboxHandler) HandleBlobUpload(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	spec, ok := h.authorize(w, r)
+	spec, ok := h.authorizeWrite(w, r)
 	if !ok {
 		return
 	}
@@ -1387,6 +1399,21 @@ func (h *InboxHandler) authorize(w http.ResponseWriter, r *http.Request) (mail.M
 	}
 	Error(w, http.StatusNotFound, "mailbox not found")
 	return mail.MailboxSpec{}, false
+}
+
+// authorizeWrite is authorize for the routes that change the mailbox or
+// act as it (send, archive, attachment upload). A ReadOnly mailbox
+// answers 403 there, so no one sends as dmarc-reports@ (BRY-713).
+func (h *InboxHandler) authorizeWrite(w http.ResponseWriter, r *http.Request) (mail.MailboxSpec, bool) {
+	spec, ok := h.authorize(w, r)
+	if !ok {
+		return mail.MailboxSpec{}, false
+	}
+	if spec.ReadOnly {
+		Error(w, http.StatusForbidden, "mailbox is read-only")
+		return mail.MailboxSpec{}, false
+	}
+	return spec, true
 }
 
 // userCredentials is the part of mail.UserProvisioner the inbox uses.

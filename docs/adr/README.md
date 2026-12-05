@@ -10,7 +10,7 @@ Read the area's file before proposing a design in that area, and don't re-open a
 | Payments | [payments.md](payments.md) | Online payment providers, Stripe card payments, refund button, provider fees |
 | Board workflows | [board-workflows.md](board-workflows.md) | Board task inbox, responsibility allocation, automation of manual steps, notifications, board visibility in the member directory, self-service membership (join, rejoin, residency, cancel) |
 | Platform | [platform.md](platform.md) | Cross-cutting product rules: multi-club configuration, mobile support, login-link account display, cross-site request guard, post-quantum key exchange, removal of the Matrix forum, key separation for `TOTP_ENCRYPTION_KEY` |
-| Mail | [mail.md](mail.md) | DMARC policy and report handling, third-party senders on the club domain, mail alert sensitivity, app mail via Amazon SES, DKIM dual-signing (RSA + ed25519) |
+| Mail | [mail.md](mail.md) | DMARC policy and report handling, third-party senders on the club domain, mail alert sensitivity, app mail via Amazon SES, DKIM dual-signing (RSA + ed25519), dmarc-reports@ in the admin inbox |
 
 ## Format
 
