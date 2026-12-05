@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       # Temporary, until BRY-614 moves procedure sections out of AGENTS.md.
-      - uses: ryanjdillon/workflows/check-instructions@f7aa26b3ffb54bb032d2710a44296ec3b82a3f7e # v1.0.0
+      - uses: ryanjdillon/workflows/check-instructions@0ae2525b9076d339c9d0d24fc8af69b1c703ad07 # v1.5.2
         with:
           byte-limit: "20480"
       - uses: DeterminateSystems/nix-installer-action@9383ce2bf08796b65508822f5982f49151badc4e # main
