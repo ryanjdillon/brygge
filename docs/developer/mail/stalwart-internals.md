@@ -211,6 +211,8 @@ Per RFC 8621 §2.5, rights are named **with** the `Items` suffix where applicabl
 
 `mayRead` (without `Items`) is invalid — DIL-276 caught this with the verbatim error `Invalid permission "mayRead"`.
 
+`maySetSeen` and `maySetKeywords` are one ACL in 0.15.5: both map to `Acl::ModifyItems` (`crates/jmap-proto/src/object/mailbox.rs:455`). A grant of `maySetSeen` alone therefore also allows any other keyword or flag change. The read-only `dmarc-reports@` grant (`mayReadItems` + `maySetSeen`, BRY-713) relies on the API for the narrower limit: Brygge sets only `$seen` and refuses send, archive and upload, and users never hold JMAP credentials for the mailbox.
+
 `maySubmit` is per-mailbox right, NOT the same as account-level send delegation. There's no per-mailbox `send_as` in RFC 8621; the closest equivalent is to authenticate as the shared principal directly when sending. The spec's `send_as` flag is currently unenforced — it'll be re-examined for DIL-279.
 
 ---

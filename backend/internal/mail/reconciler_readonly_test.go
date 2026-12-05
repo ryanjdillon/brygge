@@ -11,8 +11,8 @@ import (
 	"github.com/brygge-klubb/brygge/internal/testutil"
 )
 
-// A read-only mailbox (dmarc-reports@, BRY-713) gives read and mark-read
-// only, so a holder cannot add, move or delete messages.
+// A read-only mailbox (dmarc-reports@, BRY-713) grants mayReadItems and
+// maySetSeen only, so a holder cannot add, move or delete messages.
 func TestShareRightsForReadOnly(t *testing.T) {
 	got := ShareRightsFor(MailboxSpec{ReadOnly: true})
 	want := ShareRights{MayReadItems: true, MaySetSeen: true}
@@ -94,7 +94,7 @@ func TestComputeDesiredReadOnlyAdminMailbox(t *testing.T) {
 		t.Fatalf("want one grant (the provisioned admin), got %+v", got)
 	}
 	if got["ja"] != (ShareRights{MayReadItems: true, MaySetSeen: true}) {
-		t.Fatalf("admin grant = %+v, want read and mark-read only", got["ja"])
+		t.Fatalf("admin grant = %+v, want mayReadItems and maySetSeen only", got["ja"])
 	}
 
 	// The same users on a board mailbox keep the full rights.

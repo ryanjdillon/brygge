@@ -19,7 +19,7 @@ let
   # has this mailbox (stalwart-mailbox-config makes it, ADR MAIL-6), so
   # the entry is added here and not in tfvars. It goes only into
   # /etc/brygge/board-mailboxes.json, for the API: the reconciler grants
-  # admin-role users read and mark-read (read_only) on it, and the inbox
+  # admin-role users mayReadItems + maySetSeen (read_only) on it, and the inbox
   # handler refuses send, archive and upload. The board-mailbox loop in
   # stalwart-mailbox-config skips it, because the unit makes this
   # principal itself.
@@ -1944,16 +1944,19 @@ SQL
       # to share its folders with admin-role users (BRY-713, ADR MAIL-7).
       # $REPORT_PWFILE stays the source; the copy follows it on every run.
       # The API never sends as this mailbox (read_only in the spec).
+      # Both sides are compared inside jq, and trailing newlines are
+      # removed from the source: a file restored by hand with `echo` ends
+      # in a newline, which $(...) would strip from one side only, so the
+      # mismatch would never be seen and the copy would keep the newline.
       if [ -s "$REPORT_PWFILE" ]; then
-        RP_CUR=$(jq -r --arg a "$REPORT_ADDR" '.[$a] // ""' "$PWFILE")
-        if [ "$RP_CUR" != "$(cat "$REPORT_PWFILE")" ]; then
+        if ! jq -e --arg a "$REPORT_ADDR" --rawfile p "$REPORT_PWFILE" \
+             '.[$a] == ($p | sub("\n+$"; ""))' "$PWFILE" >/dev/null; then
           TMP=$(mktemp /etc/stalwart/.board-mailbox-passwords.XXXXXX)
-          jq --arg a "$REPORT_ADDR" --rawfile p "$REPORT_PWFILE" '. + {($a): $p}' "$PWFILE" > "$TMP"
+          jq --arg a "$REPORT_ADDR" --rawfile p "$REPORT_PWFILE" '. + {($a): ($p | sub("\n+$"; ""))}' "$PWFILE" > "$TMP"
           install -m 0640 -o root -g brygge "$TMP" "$PWFILE"
           rm -f "$TMP"
           echo "copied $REPORT_NAME secret to the inbox password map"
         fi
-        unset RP_CUR
       else
         echo "WARN: $REPORT_PWFILE missing; the admin inbox cannot show $REPORT_ADDR" >&2
       fi
