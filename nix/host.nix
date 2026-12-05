@@ -517,21 +517,34 @@ in
       sieve.trusted.sign = dkimSignExpr;
 
       # DMARC aggregate report parsing is OFF (ADR MAIL-6, BRY-690).
-      # report.analysis.addresses is deliberately not set. Stalwart
-      # 0.15.5 reads it with config.properties(), which returns an empty
-      # list for an absent key, with no built-in default
-      # (crates/common/src/config/smtp/report.rs:85-89), and is_report()
-      # then never matches (crates/smtp/src/reporting/mod.rs:53-70). So
-      # the inbound DMARC/TLS-RPT report parser stays unreachable until
-      # Stalwart >= 1.2.3 fixes GHSA-7hw7-gq2q-796x (unauthenticated
-      # memory exhaustion; affects <= 1.2.2). BRY-695 tracks the upgrade.
-      # Do not set it to "postmaster@*" or any other pattern before then.
+      # Stalwart 0.15.5 writes DEFAULT_SETTINGS into its settings store
+      # on first boot, including report.analysis.addresses = "postmaster@*"
+      # (crates/common/src/manager/boot.rs:92, 349-372), and merges stored
+      # keys in only where no local key has the same exact name
+      # (boot.rs:302-320). So omitting the key, or setting a TOML array
+      # (rendered as report.analysis.addresses.0000, a different key, and
+      # properties() then reads both), leaves "postmaster@*" active and
+      # the inbound report parser reachable. GHSA-7hw7-gq2q-796x
+      # (unauthenticated memory exhaustion in that parser, affects
+      # <= 1.2.2, fixed in 1.2.3) makes that unacceptable on 0.15.5.
+      # The scalar below has the stored key's exact name, so it shadows
+      # the stored value, and it matches no real address. The "invalid"
+      # TLD is reserved (RFC 2606) and cannot receive mail.
+      # forward is set explicitly because it defaults to true
+      # (crates/common/src/config/smtp/report.rs:90); with a never-matching
+      # address it has no effect, and false fails closed if the address is
+      # ever changed. BRY-695 tracks the upgrade to >= 1.2.3, after which
+      # set the real address (ADR MAIL-6). Do not use a list here.
       #
       # Reports to dmarc-reports@ (the rua in terraform/hetzner/dns.nix)
       # land in that address's own mailbox, made by stalwart-mailbox-config.
       # It must not be a list or alias: Stalwart replaces a list address
       # with its members at RCPT time, so the report would be forwarded
       # to the list's external member (crates/smtp/src/inbound/rcpt.rs:374-388).
+      report.analysis = {
+        addresses = "analysis-disabled@invalid";
+        forward = false;
+      };
       # Metrics: Stalwart's OTLP push (metrics.open-telemetry) is not
       # enabled; nothing consumes it yet. Never enable metrics.prometheus:
       # it is served on the HTTP listener, which Caddy exposes publicly.
@@ -1501,7 +1514,11 @@ SQL
       # TTL). After postmaster changes type (individual -> list) the cached
       # "mailbox" answer makes SMTP skip list expansion and local delivery
       # 550s "This account is not authorized to receive email". Only a
-      # restart clears the cache. --no-block: this unit is After= and
+      # restart clears the cache. Lists themselves are never cached
+      # (crates/directory/src/core/cache.rs:46-51), but an RCPT for
+      # dmarc-reports@ between its removal from the list and its creation
+      # is cached as invalid for 1 h (ttl_neg), so the restart is useful
+      # there too. --no-block: this unit is After= and
       # Wants= stalwart (no PartOf/BindsTo/Requires), so the restart cannot
       # stop this unit, but a blocking call would wait on stalwart's start
       # while we hold the deploy. It runs at the very end so the board
@@ -1510,7 +1527,7 @@ SQL
       restart_stalwart_if_needed() {
         if [ "$RESTART_STALWART" = yes ]; then
           systemctl try-restart --no-block stalwart.service \
-            && echo "restarted stalwart to clear its 24h recipient cache (postmaster or dmarc-reports was cached under its old type)" \
+            && echo "restarted stalwart to clear its 24h recipient cache (postmaster was cached as a mailbox, or dmarc-reports@ as an unknown address)" \
             || echo "WARN: could not restart stalwart; restart it by hand to clear the recipient cache" >&2
         fi
       }
@@ -1808,43 +1825,73 @@ SQL
       # report.analysis off) never parsed. Runs after the postmaster sync
       # above, which frees the address; Stalwart refuses a second owner.
       # The login secret is random, kept in $REPORT_PWFILE (root 0400,
-      # outside /nix/store) and never printed. It is set once, in the
-      # create call. It is never added or removed temporarily on an
-      # existing principal (BRY-687).
+      # outside /nix/store) and never printed; Stalwart gets only its $6$
+      # hash. It is set in the create call, and once more only if the
+      # file is lost. It is never added or removed temporarily on an
+      # existing principal (BRY-687). roles ["user"] is required: without
+      # it the principal cannot receive mail or log in.
       RP_JSON=$(curl -sS --max-time 30 -u "admin:$ADMIN" "$API/$REPORT_NAME" || true)
       RP_EXISTS=$(printf '%s' "$RP_JSON" \
                     | jq -r 'if (.data.id? // null) != null then "yes" else "no" end' 2>/dev/null || echo no)
       RP_TYPE=$(printf '%s' "$RP_JSON" | jq -r '.data.type? // ""' 2>/dev/null || true)
-      if [ "$RP_EXISTS" = "no" ]; then
+      # Stores a new random secret: the plaintext goes to a temp file, the
+      # $6$ hash to Stalwart, and the file is installed as $REPORT_PWFILE
+      # (root 0400) only when Stalwart accepted the hash. Prints nothing
+      # secret. Usage: new_report_secret create|set
+      new_report_secret() {
+        RP_TMP=$(mktemp /etc/stalwart/.dmarc-reports-password.XXXXXX) || return 1
         RP_PW=$(openssl rand -base64 24 | tr -d '=+/' | head -c 32)
-        BODY=$(jq -nc --arg name "$REPORT_NAME" --arg email "$REPORT_ADDR" \
-                 --arg pw "$RP_PW" --arg urn "$MANAGED_URN" \
-          '{type:"individual", name:$name, emails:[$email], secrets:[$pw], description:"DMARC reports", urls:[$urn], quota:104857600}')
-        if curl -fsS --max-time 30 -u "admin:$ADMIN" -X POST "$API" \
-                -H 'Content-Type: application/json' -d "$BODY" >/dev/null; then
-          (umask 077; printf '%s' "$RP_PW" > "$REPORT_PWFILE")
+        printf '%s' "$RP_PW" > "$RP_TMP"
+        RP_HASH=$(printf '%s' "$RP_PW" | openssl passwd -6 -stdin) || { rm -f "$RP_TMP"; return 1; }
+        if [ "$1" = create ]; then
+          BODY=$(jq -nc --arg name "$REPORT_NAME" --arg email "$REPORT_ADDR" \
+                   --arg h "$RP_HASH" --arg urn "$MANAGED_URN" \
+            '{type:"individual", name:$name, emails:[$email], secrets:[$h], roles:["user"], description:"DMARC reports", urls:[$urn], quota:104857600}')
+          curl -fsS --max-time 30 -u "admin:$ADMIN" -X POST "$API" \
+               -H 'Content-Type: application/json' -d "$BODY" >/dev/null || { rm -f "$RP_TMP"; return 1; }
+        else
+          BODY=$(jq -nc --arg h "$RP_HASH" '[{action:"set",field:"secrets",value:[$h]}]')
+          curl -fsS --max-time 30 -u "admin:$ADMIN" -X PATCH "$API/$REPORT_NAME" \
+               -H 'Content-Type: application/json' -d "$BODY" >/dev/null || { rm -f "$RP_TMP"; return 1; }
+        fi
+        install -m 0400 -o root -g root "$RP_TMP" "$REPORT_PWFILE"
+        rm -f "$RP_TMP"
+        unset RP_PW RP_HASH BODY
+      }
+      if [ "$RP_EXISTS" = "no" ]; then
+        if new_report_secret create; then
           echo "created $REPORT_ADDR mailbox"
-          # Stalwart cached $REPORT_ADDR as a list for up to 24h.
+          # An RCPT for $REPORT_ADDR between the postmaster PATCH and this
+          # create is cached as invalid for 1 h; a restart clears it.
           RESTART_STALWART=yes
         else
           echo "WARN: failed to create $REPORT_NAME (another principal may already own $REPORT_ADDR, e.g. the postmaster list)" >&2
         fi
-        unset RP_PW BODY
       elif [ "$RP_TYPE" != "individual" ]; then
         echo "WARN: $REPORT_NAME exists as '$RP_TYPE', not an individual mailbox; not converting" >&2
       else
+        # roles repairs a principal made without one: without "user" it
+        # cannot receive mail or log in.
         BODY=$(jq -nc --arg email "$REPORT_ADDR" --arg urn "$MANAGED_URN" \
           '[{action:"set",field:"emails",value:[$email]},
-            {action:"set",field:"urls",value:[$urn]}]')
+            {action:"set",field:"urls",value:[$urn]},
+            {action:"set",field:"roles",value:["user"]}]')
         curl -fsS --max-time 30 -u "admin:$ADMIN" -X PATCH "$API/$REPORT_NAME" \
              -H 'Content-Type: application/json' -d "$BODY" >/dev/null \
-          || echo "WARN: failed to refresh $REPORT_NAME address/urls" >&2
+          || echo "WARN: failed to refresh $REPORT_NAME address/urls/roles" >&2
+        # Lost password file: set a new secret once. A full "set" on a
+        # principal this unit owns, never a temporary add/remove (BRY-687).
+        if [ ! -s "$REPORT_PWFILE" ]; then
+          echo "WARN: $REPORT_PWFILE missing; setting a new $REPORT_NAME secret" >&2
+          new_report_secret set || echo "WARN: failed to set a new $REPORT_NAME secret" >&2
+        fi
       fi
       if curl -fsS --max-time 30 -u "admin:$ADMIN" "$API/$REPORT_NAME" \
            | jq -e --arg r "$REPORT_ADDR" \
                '.data.type == "individual"
                 and ((.data.emails // []) == [$r])
-                and ((.data.externalMembers // []) == [])' \
+                and ((.data.externalMembers // []) == [])
+                and ((.data.roles // []) | index("user") != null)' \
            >/dev/null; then
         echo "dmarc-reports ok: individual mailbox $REPORT_ADDR, no forwarding"
       else
