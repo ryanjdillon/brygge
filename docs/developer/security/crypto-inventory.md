@@ -36,7 +36,7 @@ Last checked on 2026-12-04 against klokkarvikbaatlag.no, with the clients OpenSS
 
 | Secret | Algorithm | Lives in | Rotation |
 |--------|-----------|----------|----------|
-| `TOTP_ENCRYPTION_KEY` (master key; no code uses it directly) | HKDF-SHA256 gives one 32-byte subkey per purpose (`backend/internal/keyring`, BRY-698). Info `brygge/totp-secret/v1`: AES-256-GCM of `users.totp_secret_encrypted`. Info `brygge/mail-credential/v1`: AES-256-GCM of `user_mail_credentials.jmap_password_encrypted`. Info `brygge/unsubscribe-token/v1`: HMAC-SHA256 of the unsubscribe tokens. Info `brygge/join-email-hmac` (from the hex text of the key, unchanged since BRY-629): the join email key. A value sealed with a subkey starts with `v2:`. Values sealed with the raw key before BRY-698 are not accepted: migration 000146 cleared them, so every TOTP user enrolled again and every mail credential was provisioned again (ADR PLAT-6). Only unsubscribe verification still accepts the raw-key HMAC, for links already sent, until 2027-03-05 (BRY-709) | `/etc/brygge/env` | [Rotating `TOTP_ENCRYPTION_KEY`](#rotating-totp_encryption_key) below. No data is lost and nobody enrols again |
+| `TOTP_ENCRYPTION_KEY` (master key; no code uses it directly) | HKDF-SHA256 gives one 32-byte subkey per purpose (`backend/internal/keyring`, BRY-698). Info `brygge/totp-secret/v1`: AES-256-GCM of `users.totp_secret_encrypted`. Info `brygge/mail-credential/v1`: AES-256-GCM of `user_mail_credentials.jmap_password_encrypted`. Info `brygge/unsubscribe-token/v1`: HMAC-SHA256 of the unsubscribe tokens. Info `brygge/join-email-hmac` (from the hex text of the key, unchanged since BRY-629): the join email key. A value sealed with a subkey starts with `v2:`. Values sealed with the raw key before BRY-698 are not accepted: migration 000146 cleared them and ended those TOTP users' sessions, so every TOTP user logged in and enrolled again and every mail credential was provisioned again (ADR PLAT-6). Only unsubscribe verification still accepts the raw-key HMAC, for links already sent, until 2027-03-05 (BRY-709) | `/etc/brygge/env` | [Rotating `TOTP_ENCRYPTION_KEY`](#rotating-totp_encryption_key) below. No data is lost and nobody enrols again |
 | `TOTP_ENCRYPTION_KEY_PREVIOUS` (optional) | The master key before the last rotation. Decrypt and verify try the current key first, then this one (its subkeys; for unsubscribe tokens also its raw-key HMAC). Encrypt and sign never use it | `/etc/brygge/env`, only during a rotation | Remove it when the rotation is complete |
 | TOTP codes | HMAC-SHA1 (RFC 6238) | Authenticator apps | Symmetric; no change needed |
 | Sessions | 32 random bytes from `crypto/rand`, stored server-side in Redis | `backend/internal/auth/session.go` | Flush Redis to log everyone out |
@@ -78,11 +78,13 @@ What a rotation does not cover:
 
 ### Rolling back past BRY-698
 
-A rollback is safe. Migration 000146 already cleared every value sealed with the raw key, and the build from before BRY-698 handles the result: a user with `totp_enabled = false` is not enrolled, so `RequireAdminTOTP` answers `totp_not_enrolled` and the SPA sends the admin to `/portal/security` to enrol; a user without a `user_mail_credentials` row sees no inbox until the next link login provisions one.
+A rollback is safe. Migration 000146 already cleared every value sealed with the raw key (and ended the sessions of the TOTP users it cleared), and the build from before BRY-698 handles the result: a user with `totp_enabled = false` is not enrolled, so `RequireAdminTOTP` answers `totp_not_enrolled` and the SPA sends the admin to `/portal/security` to enrol; a user without a `user_mail_credentials` row sees no inbox until the next link login provisions one.
 
 That build cannot read the `v2:` values written after the deploy (TOTP enrolments and mail credentials). Its TOTP check fails with 500 for those users until they enrol again. Clear them as 000146 cleared the raw-key values:
 
 ```sql
+DELETE FROM sessions WHERE user_id IN (
+  SELECT id FROM users WHERE substring(totp_secret_encrypted FROM 1 FOR 3) = 'v2:'::bytea);
 DELETE FROM totp_recovery_codes WHERE user_id IN (
   SELECT id FROM users WHERE substring(totp_secret_encrypted FROM 1 FOR 3) = 'v2:'::bytea);
 UPDATE users SET totp_secret_encrypted = NULL, totp_enabled = false

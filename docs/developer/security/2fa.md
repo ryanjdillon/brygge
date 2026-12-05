@@ -111,7 +111,7 @@ This intervention should be rare — recovery codes solve the common case, and a
 
 The TOTP secret is encrypted with a subkey derived from `TOTP_ENCRYPTION_KEY` in `/etc/brygge/env` (32 bytes, hex-encoded; `backend/internal/keyring`). The key can be rotated without anyone enrolling again: see [crypto-inventory.md § Rotating](crypto-inventory.md#rotating-totp_encryption_key).
 
-After the BRY-698 deploy every admin who had TOTP enrols again. Migration 000146 cleared the secrets and recovery codes, as the admin reset does, but kept the sessions. An admin without a passkey then gets `totp_not_enrolled` at the next admin step-up; the verify page sends them to `/portal/security`, where enrolment is open because the user has no second factor (`RequireFreshTOTPIfEnrolled`). An admin with a passkey steps up with it as before and can enrol TOTP again after a fresh passkey step-up.
+After the BRY-698 deploy every admin who had TOTP logs in again and enrols again. Migration 000146 cleared the secrets and recovery codes and ended the sessions of those users, as the admin reset does (developer tokens stay). A user without a second factor may enrol from the session alone, so an old session cookie must not survive the clearing. After the new login, an admin without a passkey gets `totp_not_enrolled` at the first admin step-up; the verify page sends them to `/portal/security`, where enrolment is open because the user has no second factor (`RequireFreshTOTPIfEnrolled`). An admin with a passkey steps up with it as before and can enrol TOTP again after a fresh passkey step-up.
 
 ## Related
 

@@ -9,8 +9,9 @@ import (
 	"github.com/brygge-klubb/brygge/internal/testutil"
 )
 
-// Migration 000146 clears every value sealed with the raw master key and
-// leaves "v2:" values alone, and a second run changes nothing.
+// Migration 000146 clears every value sealed with the raw master key, ends
+// the sessions of the users whose TOTP it clears, leaves "v2:" values and
+// other users' sessions alone, and a second run changes nothing.
 func TestMigration000146ClearsRawKeyValues(t *testing.T) {
 	db := testutil.SetupTestDB(t)
 	ctx := context.Background()
@@ -35,6 +36,14 @@ func TestMigration000146ClearsRawKeyValues(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	noTOTPUser, _ := testutil.SeedUser(t, db, clubID, []string{"member"})
+	for _, id := range []string{legacyUser, v2User, noTOTPUser} {
+		if _, err := db.Exec(ctx,
+			`INSERT INTO sessions (id, user_id, club_id, expires_at) VALUES ($1, $2, $3, now() + interval '1 hour')`,
+			"session-"+id, id, clubID); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for slug, row := range map[string]struct {
 		id string
 		v  []byte
@@ -51,7 +60,7 @@ func TestMigration000146ClearsRawKeyValues(t *testing.T) {
 
 		var enabled bool
 		var secret []byte
-		var codes, creds int
+		var codes, creds, sessions int
 		check := func(id string) {
 			t.Helper()
 			if err := db.QueryRow(ctx, `SELECT totp_enabled, totp_secret_encrypted FROM users WHERE id = $1`, id).Scan(&enabled, &secret); err != nil {
@@ -63,15 +72,24 @@ func TestMigration000146ClearsRawKeyValues(t *testing.T) {
 			if err := db.QueryRow(ctx, `SELECT count(*) FROM user_mail_credentials WHERE user_id = $1`, id).Scan(&creds); err != nil {
 				t.Fatal(err)
 			}
+			if err := db.QueryRow(ctx, `SELECT count(*) FROM sessions WHERE user_id = $1`, id).Scan(&sessions); err != nil {
+				t.Fatal(err)
+			}
 		}
 
 		check(legacyUser)
-		if enabled || secret != nil || codes != 0 || creds != 0 {
-			t.Errorf("run %d: raw-key user kept enabled=%v secret=%v codes=%d creds=%d", run, enabled, secret != nil, codes, creds)
+		if enabled || secret != nil || codes != 0 || creds != 0 || sessions != 0 {
+			t.Errorf("run %d: raw-key user kept enabled=%v secret=%v codes=%d creds=%d sessions=%d",
+				run, enabled, secret != nil, codes, creds, sessions)
 		}
 		check(v2User)
-		if !enabled || secret == nil || codes != 2 || creds != 1 {
-			t.Errorf("run %d: v2 user changed: enabled=%v secret=%v codes=%d creds=%d", run, enabled, secret != nil, codes, creds)
+		if !enabled || secret == nil || codes != 2 || creds != 1 || sessions != 1 {
+			t.Errorf("run %d: v2 user changed: enabled=%v secret=%v codes=%d creds=%d sessions=%d",
+				run, enabled, secret != nil, codes, creds, sessions)
+		}
+		check(noTOTPUser)
+		if sessions != 1 {
+			t.Errorf("run %d: a user without TOTP lost the session", run)
 		}
 	}
 }
