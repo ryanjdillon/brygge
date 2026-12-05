@@ -117,6 +117,8 @@ The rule depends on Stalwart's retry schedule: a message is only rejected when S
 
 ## DmarcDkimFailing
 
+**Dormant today.** Report parsing is off on Stalwart 0.15.5 because of GHSA-7hw7-gq2q-796x ([ADR MAIL-6](../../adr/mail.md#mail-6-dmarc-reports-is-its-own-mailbox-and-report-parsing-stays-off-until-the-stalwart-upgrade)), so no "DMARC report received" event is logged and this alert, like the `DmarcReportWithWarnings` journal event it counts, cannot fire. Until the upgrade (BRY-695), read the aggregate reports by hand: open webmail as `dmarc-reports@<domain>` (the password is in `/etc/stalwart/dmarc-reports-password`, root only), open the XML (or zip/gzip) attachments of the Google, Microsoft and Yahoo reports, and look for `<dkim>fail</dkim>` or `<spf>fail</spf>` rows with a `<disposition>` other than `none`. Do this after any DKIM, DNS or signing change and before you tighten the policy to `reject`. The rest of this section describes the alert once parsing is back.
+
 **Meaning.** A DMARC aggregate report received in the last 6 hours (Stalwart parses reports sent to `dmarc-reports@`) shows DKIM failures for mail claiming to be from the club domain. Either our own mail is failing DKIM (signing broken, key mismatch with DNS, a forwarder breaking signatures), or someone else is sending as the domain.
 
 **First checks.**
@@ -127,7 +129,7 @@ The rule depends on Stalwart's retry schedule: a message is only rejected when S
 
 This alert can't see a failing ed25519 signature: the `DKIMFAIL` count is the report's DMARC-evaluated DKIM result, which passes when any aligned signature passes, so the RSA one hides it (`smtp/src/reporting/analysis.rs` in Stalwart 0.15.5). Check the ed25519 key by hand after a rotation: `dig +short TXT mail-ed25519._domainkey.<domain>` against `dkim get-public-key mail-ed25519`, and the `stalwart-dkim-config` journal, which warns when Stalwart's key differs from tfvars.
 
-**Fixes.** Fix signing or the DNS record. Reports cover a past day, so the alert keeps firing for 6 hours after the last bad report even when the fix is already in; check the next day's reports. If no "DMARC report received" events appear in the journal and Reports in the web admin stays empty, no reports are parsed and this alert can't fire: check that `dig TXT _dmarc.<domain>` names `dmarc-reports@` and that the postmaster list has that address (`journalctl -u stalwart-mailbox-config | grep "postmaster ok"` names both addresses).
+**Fixes.** Fix signing or the DNS record. Reports cover a past day, so the alert keeps firing for 6 hours after the last bad report even when the fix is already in; check the next day's reports. With parsing on, if no "DMARC report received" events appear in the journal and Reports in the web admin stays empty, no reports are parsed and this alert can't fire: check that `dig TXT _dmarc.<domain>` names `dmarc-reports@` and that the mailbox exists (`journalctl -u stalwart-mailbox-config | grep "dmarc-reports ok"`). `dmarc-reports@` must not be on the postmaster list: a list address is expanded at RCPT time and the report is never analysed.
 
 ## EmailSendErrors
 

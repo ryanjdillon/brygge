@@ -125,6 +125,15 @@
         error_message = "stripe_email_verification must be the bare stripe-verification=<value> string, without quotes.";
       };
     };
+    google_site_verification = {
+      type        = "string";
+      default     = "";
+      description = "Full `google-site-verification=…` value from Google Postmaster Tools, published as an apex TXT record next to SPF. Empty publishes nothing.";
+      validation = {
+        condition     = "\${var.google_site_verification == \"\" || can(regex(\"^google-site-verification=[A-Za-z0-9_-]+$\", var.google_site_verification))}";
+        error_message = "google_site_verification must be the bare google-site-verification=<value> string, without quotes.";
+      };
+    };
     stripe_email_dkim_tokens = {
       type        = "list(string)";
       default     = [ ];

@@ -516,30 +516,22 @@ in
       report.dsn.sign = dkimSignExpr;
       sieve.trusted.sign = dkimSignExpr;
 
-      # Parse the DMARC aggregate reports sent to dmarc-reports@ (the rua
-      # in terraform/hetzner/dns.nix) so each one logs a "DMARC report
-      # received …" journal event with its DKIM/SPF counts; the collector
-      # counts those (stalwart.journal.*).
+      # DMARC aggregate report parsing is OFF (ADR MAIL-6, BRY-690).
+      # report.analysis.addresses is deliberately not set. Stalwart
+      # 0.15.5 reads it with config.properties(), which returns an empty
+      # list for an absent key, with no built-in default
+      # (crates/common/src/config/smtp/report.rs:85-89), and is_report()
+      # then never matches (crates/smtp/src/reporting/mod.rs:53-70). So
+      # the inbound DMARC/TLS-RPT report parser stays unreachable until
+      # Stalwart >= 1.2.3 fixes GHSA-7hw7-gq2q-796x (unauthenticated
+      # memory exhaustion; affects <= 1.2.2). BRY-695 tracks the upgrade.
+      # Do not set it to "postmaster@*" or any other pattern before then.
       #
-      # Do not forward them (ADR MAIL-4, BRY-690). The address is an alias
-      # of the postmaster list, which forwards to an external mailbox
-      # without SRS, and Gmail rate-limits our IP for forwarded Google
-      # reports (421 4.7.28). The reports stay under Reports in the web
-      # admin for 30 days (report.analysis.store).
-      #
-      # Stalwart 0.15.5 matches these addresses on the envelope recipient
-      # only, and with forward = false it accepts a matching message and
-      # delivers it to no recipient, report or not
-      # (crates/smtp/src/reporting/mod.rs is_report,
-      # crates/smtp/src/inbound/data.rs). Never put postmaster@ or another
-      # address that people or bounces use here.
-      report.analysis = {
-        # An exact address, not "dmarc-reports@*": a pattern would also
-        # match mail that a member sends to that local part at another
-        # domain, and Stalwart would drop it.
-        addresses = [ "dmarc-reports@${clubConfig.domain}" ];
-        forward = false;
-      };
+      # Reports to dmarc-reports@ (the rua in terraform/hetzner/dns.nix)
+      # land in that address's own mailbox, made by stalwart-mailbox-config.
+      # It must not be a list or alias: Stalwart replaces a list address
+      # with its members at RCPT time, so the report would be forwarded
+      # to the list's external member (crates/smtp/src/inbound/rcpt.rs:374-388).
       # Metrics: Stalwart's OTLP push (metrics.open-telemetry) is not
       # enabled; nothing consumes it yet. Never enable metrics.prometheus:
       # it is served on the HTTP listener, which Caddy exposes publicly.
@@ -1518,7 +1510,7 @@ SQL
       restart_stalwart_if_needed() {
         if [ "$RESTART_STALWART" = yes ]; then
           systemctl try-restart --no-block stalwart.service \
-            && echo "restarted stalwart to clear its 24h recipient cache (postmaster was cached as a mailbox)" \
+            && echo "restarted stalwart to clear its 24h recipient cache (postmaster or dmarc-reports was cached under its old type)" \
             || echo "WARN: could not restart stalwart; restart it by hand to clear the recipient cache" >&2
         fi
       }
@@ -1574,11 +1566,13 @@ SQL
       # Label, marker and members are always synced so admin_email changes
       # propagate on redeploy.
       POSTMASTER_ADDR="postmaster@${clubConfig.domain}"
-      # The DMARC report address (rua, terraform/hetzner/dns.nix). It is an
-      # alias of the postmaster list so that RCPT accepts it; Stalwart
-      # analyses the reports and does not deliver them (report.analysis,
-      # ADR MAIL-4).
+      # The DMARC report address (rua, terraform/hetzner/dns.nix). It is
+      # NOT part of the postmaster list: a list address is replaced by its
+      # members at RCPT time, so reports would be forwarded to ADMIN_EMAIL
+      # (ADR MAIL-6, BRY-690). It is its own mailbox, made further down.
       REPORT_ADDR="dmarc-reports@${clubConfig.domain}"
+      REPORT_NAME="dmarc-reports"
+      REPORT_PWFILE=/etc/stalwart/dmarc-reports-password
       ADMIN_EMAIL="${clubConfig.adminEmail}"
       # No -f and `|| true`: a missing principal answers 404 (or nothing
       # usable), which must read as "does not exist", not abort the unit.
@@ -1752,10 +1746,9 @@ SQL
       if [ "$EXISTS" = "no" ]; then
         BODY=$(jq -nc \
           --arg email "$POSTMASTER_ADDR" \
-          --arg rep "$REPORT_ADDR" \
           --arg m "$ADMIN_EMAIL" \
           --arg urn "$MANAGED_URN" \
-          '{type:"list", name:"postmaster", emails:[$email,$rep], externalMembers:[$m], description:"System postmaster", urls:[$urn], quota:0}')
+          '{type:"list", name:"postmaster", emails:[$email], externalMembers:[$m], description:"System postmaster", urls:[$urn], quota:0}')
         if curl -fsS --max-time 30 -u "admin:$ADMIN" -X POST "$API" \
                 -H 'Content-Type: application/json' -d "$BODY" >/dev/null; then
           echo "created postmaster list"
@@ -1763,10 +1756,10 @@ SQL
           # one whose create failed). Steady state never reaches here.
           RESTART_STALWART=yes
         elif [ "$CONVERTED" = yes ]; then
-          echo "ERROR: postmaster was deleted but the list could not be created (another principal may already own $POSTMASTER_ADDR or $REPORT_ADDR); the old mail is in /var/lib/stalwart-exports" >&2
+          echo "ERROR: postmaster was deleted but the list could not be created (another principal may already own $POSTMASTER_ADDR); the old mail is in /var/lib/stalwart-exports" >&2
           exit 1
         else
-          echo "WARN: failed to create postmaster (another principal may already own $POSTMASTER_ADDR or $REPORT_ADDR)" >&2
+          echo "WARN: failed to create postmaster (another principal may already own $POSTMASTER_ADDR)" >&2
         fi
       fi
       if [ "$PM_SKIP" != yes ]; then
@@ -1778,15 +1771,15 @@ SQL
         curl -fsS --max-time 30 -u "admin:$ADMIN" -X PATCH "$API/postmaster" \
              -H 'Content-Type: application/json' -d "$BODY" >/dev/null \
           || echo "WARN: failed to refresh postmaster description/urls" >&2
-        # postmaster@ first: it stays the list's primary address. "set"
-        # replaces the list, so an alias added by hand in the web admin is
-        # removed, as for externalMembers below.
-        BODY=$(jq -nc --arg email "$POSTMASTER_ADDR" --arg rep "$REPORT_ADDR" \
-          '[{action:"set",field:"emails",value:[$email,$rep]}]')
+        # "set" replaces the list, so an alias added by hand in the web
+        # admin is removed, as for externalMembers below. This also takes
+        # dmarc-reports@ off a list that an older deploy gave it (BRY-690).
+        BODY=$(jq -nc --arg email "$POSTMASTER_ADDR" \
+          '[{action:"set",field:"emails",value:[$email]}]')
         curl -fsS --max-time 30 -u "admin:$ADMIN" -X PATCH "$API/postmaster" \
              -H 'Content-Type: application/json' -d "$BODY" >/dev/null \
-          && echo "synced postmaster addresses: $POSTMASTER_ADDR, $REPORT_ADDR" \
-          || echo "WARN: failed to sync postmaster addresses; DMARC reports to $REPORT_ADDR are refused" >&2
+          && echo "synced postmaster addresses: $POSTMASTER_ADDR" \
+          || echo "WARN: failed to sync postmaster addresses; $REPORT_ADDR may still be on the postmaster list and be forwarded" >&2
         # `externalMembers`, not `members`: Stalwart resolves `members` by
         # principal name, so an outside address there is not found and a
         # list with no members accepts and discards every message.
@@ -1801,12 +1794,61 @@ SQL
              | jq -e --arg m "$ADMIN_EMAIL" --arg p "$POSTMASTER_ADDR" --arg r "$REPORT_ADDR" \
                  '.data.type == "list"
                   and ((.data.externalMembers // []) | index($m) != null)
-                  and ((.data.emails // []) | (.[0] == $p) and (index($r) != null))' \
+                  and ((.data.emails // []) | (.[0] == $p) and (index($r) == null))' \
              >/dev/null; then
-          echo "postmaster ok: list → $ADMIN_EMAIL, addresses $POSTMASTER_ADDR, $REPORT_ADDR"
+          echo "postmaster ok: list → $ADMIN_EMAIL, address $POSTMASTER_ADDR (not $REPORT_ADDR)"
         else
           echo "WARN: postmaster not a list after sync" >&2
         fi
+      fi
+
+      # dmarc-reports@: an individual mailbox of its own (ADR MAIL-6,
+      # BRY-690). Not a list, no forwarding, no externalMembers, so RCPT
+      # accepts it and the report is stored, never forwarded and (with
+      # report.analysis off) never parsed. Runs after the postmaster sync
+      # above, which frees the address; Stalwart refuses a second owner.
+      # The login secret is random, kept in $REPORT_PWFILE (root 0400,
+      # outside /nix/store) and never printed. It is set once, in the
+      # create call. It is never added or removed temporarily on an
+      # existing principal (BRY-687).
+      RP_JSON=$(curl -sS --max-time 30 -u "admin:$ADMIN" "$API/$REPORT_NAME" || true)
+      RP_EXISTS=$(printf '%s' "$RP_JSON" \
+                    | jq -r 'if (.data.id? // null) != null then "yes" else "no" end' 2>/dev/null || echo no)
+      RP_TYPE=$(printf '%s' "$RP_JSON" | jq -r '.data.type? // ""' 2>/dev/null || true)
+      if [ "$RP_EXISTS" = "no" ]; then
+        RP_PW=$(openssl rand -base64 24 | tr -d '=+/' | head -c 32)
+        BODY=$(jq -nc --arg name "$REPORT_NAME" --arg email "$REPORT_ADDR" \
+                 --arg pw "$RP_PW" --arg urn "$MANAGED_URN" \
+          '{type:"individual", name:$name, emails:[$email], secrets:[$pw], description:"DMARC reports", urls:[$urn], quota:104857600}')
+        if curl -fsS --max-time 30 -u "admin:$ADMIN" -X POST "$API" \
+                -H 'Content-Type: application/json' -d "$BODY" >/dev/null; then
+          (umask 077; printf '%s' "$RP_PW" > "$REPORT_PWFILE")
+          echo "created $REPORT_ADDR mailbox"
+          # Stalwart cached $REPORT_ADDR as a list for up to 24h.
+          RESTART_STALWART=yes
+        else
+          echo "WARN: failed to create $REPORT_NAME (another principal may already own $REPORT_ADDR, e.g. the postmaster list)" >&2
+        fi
+        unset RP_PW BODY
+      elif [ "$RP_TYPE" != "individual" ]; then
+        echo "WARN: $REPORT_NAME exists as '$RP_TYPE', not an individual mailbox; not converting" >&2
+      else
+        BODY=$(jq -nc --arg email "$REPORT_ADDR" --arg urn "$MANAGED_URN" \
+          '[{action:"set",field:"emails",value:[$email]},
+            {action:"set",field:"urls",value:[$urn]}]')
+        curl -fsS --max-time 30 -u "admin:$ADMIN" -X PATCH "$API/$REPORT_NAME" \
+             -H 'Content-Type: application/json' -d "$BODY" >/dev/null \
+          || echo "WARN: failed to refresh $REPORT_NAME address/urls" >&2
+      fi
+      if curl -fsS --max-time 30 -u "admin:$ADMIN" "$API/$REPORT_NAME" \
+           | jq -e --arg r "$REPORT_ADDR" \
+               '.data.type == "individual"
+                and ((.data.emails // []) == [$r])
+                and ((.data.externalMembers // []) == [])' \
+           >/dev/null; then
+        echo "dmarc-reports ok: individual mailbox $REPORT_ADDR, no forwarding"
+      else
+        echo "WARN: $REPORT_NAME is not an individual mailbox with only $REPORT_ADDR; reports may be forwarded or refused" >&2
       fi
 
       if [ ! -s "$SPEC" ]; then

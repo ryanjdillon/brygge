@@ -43,7 +43,7 @@ See [README.md](README.md) for the format. How the mail stack is set up and oper
 
 ### MAIL-4: DMARC reports go to their own address and are not forwarded
 
-- **Status:** accepted · 2026-12-01 · BRY-690
+- **Status:** accepted · 2026-12-01 · BRY-690 · the parsing part is superseded by MAIL-6; the address and no-forwarding parts stand
 - **Decision:** the `_dmarc` record sends aggregate reports to `dmarc-reports@<domain>` instead of `postmaster@<domain>`. The address is an alias of the postmaster list. Stalwart parses the reports sent to it and does not deliver them (`report.analysis.addresses = [ "dmarc-reports@<domain>" ]`, `forward = false`). The rest of MAIL-1 stays.
 - **Why:** the postmaster list forwards to an external mailbox, and Stalwart 0.15 forwards without SRS. A forwarded Google report keeps the envelope sender `noreply-dmarc-support@google.com` but comes from the club's IP. Gmail answered with `421 4.7.28` ("unusual rate of unsolicited mail"), the queue held the reports for days, and expired reports bounced. `forward = false` on `postmaster@` itself was turned down: 0.15.5 matches on the envelope recipient only, so it would also drop bounces and human mail to `postmaster@` ([stalwart-internals.md](../developer/mail/stalwart-internals.md)). A local mailbox for `postmaster@` was turned down: bounces and human mail would then no longer reach the operator.
 - **Consequences:**
@@ -68,3 +68,17 @@ See [README.md](README.md) for the format. How the mail stack is set up and oper
   - Every BIMI, deliverability and runbook check that reads `header.s=mail` stays valid. Gmail and Outlook show only the RSA result; Yahoo shows RSA pass and ed25519 `perm_fail`.
   - After the switch goes on, read Yahoo's aggregate reports (Stalwart web admin → Reports) for a week. If the failing ed25519 result hurts delivery to Yahoo, set `dkim_ed25519_sign = false` and deploy; the DNS record can stay.
   - A rebuilt host, or a lost Stalwart database, gets a new ed25519 key that no longer matches DNS. Set `dkim_ed25519_sign = false` before that deploy, then publish the new key and switch it on again ([developer/mail/setup.md § 4](../developer/mail/setup.md#4-provision-dkim)).
+
+### MAIL-6: dmarc-reports@ is its own mailbox, and report parsing stays off until the Stalwart upgrade
+
+- **Status:** accepted · 2026-12-05 · BRY-690, BRY-695 · supersedes the parsing part of MAIL-4 (`report.analysis`, "alias of the postmaster list", reading reports in the web admin)
+- **Decision:** `dmarc-reports@<domain>` is an individual Stalwart principal named `dmarc-reports` with its own mailbox. It is not on the postmaster list and has no forwarding. `stalwart-mailbox-config` creates it, and takes the address off the postmaster list. `report.analysis.addresses` is not set, so Stalwart does not parse incoming DMARC or TLS-RPT reports.
+- **Why:**
+  - Root cause of the MAIL-4 failure: Stalwart 0.15.5 expands a list at RCPT time. It removes the list address from the recipients and adds the members (`crates/smtp/src/inbound/rcpt.rs:374-388`). At DATA, `is_report()` (`crates/smtp/src/reporting/mod.rs:53-70`) compares only the remaining recipients with `report.analysis.addresses`, so it never saw `dmarc-reports@`. Analysis never ran, and every aggregate report was forwarded to the owner's Gmail from our IP. Gmail answered `421 4.7.28`. MAIL-4's `forward = false` had no effect for the same reason.
+  - GHSA-7hw7-gq2q-796x (high, published 2026-12-03, affects Stalwart <= 1.2.2, fixed in 1.2.3): an unauthenticated sender can exhaust memory through the inbound DMARC/TLS-RPT report parser. 0.15.5 is affected, so the parser must not be reachable. With the key unset, the parser reads an empty list and has no default (`crates/common/src/config/smtp/report.rs:85-89`), so `is_report()` never matches.
+- **Consequences:**
+  - Reports are stored in the `dmarc-reports` mailbox, never forwarded and never parsed. Read them in webmail. The login secret is random and sits in `/etc/stalwart/dmarc-reports-password` (root, 0400).
+  - There are no "DMARC report received" journal events, so `stalwart.journal.dmarc_dkim_failures` stays 0 and `DmarcDkimFailing` cannot fire. Until parsing returns, read the reports by hand after any DKIM or DNS change ([alerts-runbook.md](../developer/otel/alerts-runbook.md#dmarcdkimfailing)). Check them before you tighten to `reject` (MAIL-1).
+  - The mailbox has a 100 MiB quota. When it is full, new reports are refused.
+  - When Stalwart is upgraded to 1.2.3 or later (BRY-695), set `report.analysis.addresses = [ "dmarc-reports@<domain>" ]` again (an exact address, as in MAIL-4). Check that the address still matches on the envelope recipient in the new version, and that the report is not also kept in the mailbox if that is unwanted. A new record then supersedes this one.
+  - A list or alias must never carry a report address. Other lists with an external member forward to it without SRS and carry the MAIL-4 risk.
