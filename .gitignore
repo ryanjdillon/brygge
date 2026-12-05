@@ -65,9 +65,6 @@ backend/.seed-totp-secret
 .playwright-mcp/
 /screenshots/
 
-# Live-reload
-backend/.air.toml
-
 # Feature specs
 features/
 
