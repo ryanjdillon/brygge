@@ -49,12 +49,11 @@ type RekeyResult struct {
 	Checked, Rewritten, Failed int
 }
 
-// Rekey writes every stored value that is not under the current derived
-// key again under it: pre-BRY-698 values and values under the previous
-// master key. It is idempotent. The API runs it at start only during a
-// rotation (see RekeyOnStart). A value
-// that changed after it was read is skipped, so a concurrent enrolment
-// is not overwritten; the next start picks it up. On an error the results
+// Rekey writes every stored value that is under the previous master key
+// again under the current one. It is idempotent. The API runs it at start
+// only during a rotation (see RekeyOnStart). A value that changed after it
+// was read is skipped, so a concurrent enrolment is not overwritten; the
+// next start picks it up. On an error the results
 // hold the counts so far, including the column that failed.
 func Rekey(ctx context.Context, db *pgxpool.Pool, k *Keyring) ([]RekeyResult, error) {
 	if k == nil {

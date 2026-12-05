@@ -19,7 +19,8 @@ var (
 )
 
 // legacyTOTP is "JBSWY3DPEHPK3PXP" sealed by the pre-BRY-698
-// auth.Encrypt with the raw bytes of keyA. Recorded from that code.
+// auth.Encrypt with the raw bytes of keyA. Recorded from that code; it
+// must no longer decrypt.
 const legacyTOTP = "47d5018f39df269a3f5f1d5be4f88a8fbe733bef7c58ac0b70003caeb6675c079b6bc2946b81aa9db4951bb2"
 
 // joinKeyA is the join email key the pre-BRY-698 join.go derived from
@@ -114,44 +115,24 @@ func TestNilKeyring(t *testing.T) {
 	}
 }
 
-func TestLegacyCiphertextDecrypts(t *testing.T) {
+// Values sealed with the raw master key before BRY-698 are not accepted:
+// migration 000146 cleared them (owner decision, ADR PLAT-6).
+func TestLegacyCiphertextIsRejected(t *testing.T) {
 	legacy := mustHex(t, legacyTOTP)
 	for name, k := range map[string]*Keyring{
 		"same key":            mustNew(t, keyA, ""),
 		"key is now previous": mustNew(t, keyB, keyA),
 	} {
-		t.Run(name, func(t *testing.T) {
-			for purpose, c := range map[string]*Cipher{"totp": k.TOTPSecrets(), "mail": k.MailCredentials()} {
-				plain, current, err := c.Decrypt(legacy)
-				if err != nil {
-					t.Fatalf("%s: Decrypt: %v", purpose, err)
-				}
-				if string(plain) != "JBSWY3DPEHPK3PXP" {
-					t.Errorf("%s: plaintext = %q", purpose, plain)
-				}
-				if current {
-					t.Errorf("%s: a legacy value must report current=false so it is rewritten", purpose)
-				}
+		for purpose, c := range map[string]*Cipher{"totp": k.TOTPSecrets(), "mail": k.MailCredentials()} {
+			if _, _, err := c.Decrypt(legacy); !errors.Is(err, ErrDecrypt) {
+				t.Errorf("%s/%s: err = %v, want ErrDecrypt", name, purpose, err)
 			}
-		})
+		}
 	}
-	if _, _, err := mustNew(t, keyB, "").TOTPSecrets().Decrypt(legacy); !errors.Is(err, ErrDecrypt) {
-		t.Fatalf("an unrelated key opened the legacy value: err = %v", err)
-	}
-}
-
-// A legacy value whose random nonce starts with the version prefix must
-// still open through the legacy fallback.
-func TestLegacyValueWithPrefixBytes(t *testing.T) {
-	raw := mustHex(t, keyA)
-	nonce := append([]byte("v2:"), bytes.Repeat([]byte{7}, 9)...)
-	value := sealLegacy(t, raw, nonce, []byte("secret"))
-	if !bytes.HasPrefix(value, versionPrefix) {
-		t.Fatal("test setup: value does not start with the prefix")
-	}
-	plain, current, err := mustNew(t, keyA, "").TOTPSecrets().Decrypt(value)
-	if err != nil || string(plain) != "secret" || current {
-		t.Fatalf("Decrypt = %q, %v, %v", plain, current, err)
+	// Not even when its random nonce happens to start with the prefix.
+	value := sealLegacy(t, mustHex(t, keyA), append([]byte("v2:"), bytes.Repeat([]byte{7}, 9)...), []byte("secret"))
+	if _, _, err := mustNew(t, keyA, "").TOTPSecrets().Decrypt(value); !errors.Is(err, ErrDecrypt) {
+		t.Fatalf("a prefixed raw-key value: err = %v, want ErrDecrypt", err)
 	}
 }
 

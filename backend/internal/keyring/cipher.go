@@ -9,10 +9,9 @@ import (
 	"fmt"
 )
 
-// versionPrefix marks a value sealed with a derived subkey. Values without
-// it were sealed with the raw master key (nonce || ciphertext). A legacy
-// value can start with these bytes by chance, so Decrypt falls back to the
-// legacy keys when a prefixed value does not open.
+// versionPrefix marks a value sealed with a derived subkey. Values sealed
+// with the raw master key before BRY-698 had no prefix; migration 000146
+// cleared them, and Decrypt does not accept them.
 var versionPrefix = []byte("v2:")
 
 // ErrNoKey is returned when no master key is configured.
@@ -22,13 +21,11 @@ var ErrNoKey = errors.New("keyring: no encryption key configured")
 var ErrDecrypt = errors.New("keyring: no key opens the value")
 
 // Cipher is AES-256-GCM for one purpose. Encrypt always uses the current
-// derived key. Decrypt also accepts the previous master key and the
-// pre-BRY-698 raw-key format.
+// derived key. Decrypt also accepts the previous master key's subkey
+// during a rotation.
 type Cipher struct {
 	// derived holds the subkey of each master key, current first.
 	derived []cipher.AEAD
-	// legacy holds each raw master key, current first.
-	legacy []cipher.AEAD
 }
 
 func newCipher(masters [][]byte, info string) (*Cipher, error) {
@@ -42,12 +39,7 @@ func newCipher(masters [][]byte, info string) (*Cipher, error) {
 		if err != nil {
 			return nil, err
 		}
-		l, err := newGCM(m)
-		if err != nil {
-			return nil, err
-		}
 		c.derived = append(c.derived, d)
-		c.legacy = append(c.legacy, l)
 	}
 	return c, nil
 }
@@ -66,7 +58,7 @@ func newGCM(key []byte) (cipher.AEAD, error) {
 
 // Encrypt seals plaintext under the current derived key. The output is
 // versionPrefix || nonce || ciphertext; the prefix is also the additional
-// data, so it cannot be stripped to force the legacy path.
+// data, so a value cannot be passed off as another version.
 func (c *Cipher) Encrypt(plaintext []byte) ([]byte, error) {
 	if c == nil {
 		return nil, ErrNoKey
@@ -82,24 +74,21 @@ func (c *Cipher) Encrypt(plaintext []byte) ([]byte, error) {
 	return gcm.Seal(out, nonce, plaintext, versionPrefix), nil
 }
 
-// Decrypt opens a value written by Encrypt, by Encrypt under the previous
-// master key, or by the pre-BRY-698 code. current is true only when the
-// value is already under the current derived key; when it is false the
-// caller should write the value again with Encrypt.
+// Decrypt opens a value written by Encrypt under the current or the
+// previous master key. current is true only when the value is under the
+// current key; when it is false the caller should write the value again
+// with Encrypt.
 func (c *Cipher) Decrypt(value []byte) (plaintext []byte, current bool, err error) {
 	if c == nil {
 		return nil, false, ErrNoKey
 	}
-	if rest, ok := bytes.CutPrefix(value, versionPrefix); ok {
-		for i, gcm := range c.derived {
-			if p, err := open(gcm, rest, versionPrefix); err == nil {
-				return p, i == 0, nil
-			}
-		}
+	rest, ok := bytes.CutPrefix(value, versionPrefix)
+	if !ok {
+		return nil, false, ErrDecrypt
 	}
-	for _, gcm := range c.legacy {
-		if p, err := open(gcm, value, nil); err == nil {
-			return p, false, nil
+	for i, gcm := range c.derived {
+		if p, err := open(gcm, rest, versionPrefix); err == nil {
+			return p, i == 0, nil
 		}
 	}
 	return nil, false, ErrDecrypt

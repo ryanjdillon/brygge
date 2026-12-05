@@ -145,8 +145,9 @@ For the reconciler to share a mailbox with a user, the user needs a Stalwart pri
 
 1. **Lazy (preferred)**: on first successful magic-link verify, a detached goroutine calls `EnsureUserPrincipal`. Login latency unaffected.
 2. **Eager**: when admin assigns any role in `boardMailboxRoles` (chair, vice_chair, treasurer, harbor_master, secretary, board), synchronous. So an admin can add a treasurer who's never logged in and the reconciler's next pass populates `shareWith` immediately.
+3. **On inbox use** (BRY-698): when an `/inbox` request finds no stored credential, `userJMAP` calls `EnsureUserPrincipalByID` and then runs the reconciler's role hook, so the shared-mailbox grants follow at once. This covers a passkey login (which does not provision) and the credentials migration 000146 cleared. The `/inbox` routes are role-gated, so no applicant gets a principal this way.
 
-Both call `EnsureUserPrincipal(ctx, userID, email)`:
+All call `EnsureUserPrincipal(ctx, userID, email)`. The slow path holds a mutex in the provisioner, so two concurrent calls for one user cannot store a password Stalwart no longer accepts:
 
 1. Look up `user_mail_credentials` — if a row exists, return.
 2. Build slug `bu<first-12-hex-of-userID>` (Stalwart's principal-name validator rejects dashes; alphanumeric only — see [stalwart-internals.md](stalwart-internals.md#principal-name-constraints)).
@@ -155,6 +156,8 @@ Both call `EnsureUserPrincipal(ctx, userID, email)`:
 5. Create the Stalwart principal with `type=individual`, `name=slug`, `emails=[slug@<club_domain>]`, `description="Brygge user"` and `urls=["urn:brygge:managed-by:brygge-user", "urn:brygge:user:<user uuid>"]`. The user's real email (e.g. `@gmail.com`) is NOT used for Stalwart — only on the Brygge side; the user uuid in `urls` is the non-PII correlator back to Brygge. See [stalwart-internals.md § email domain validation](stalwart-internals.md#email-domain-validation).
 6. Encrypt the plaintext password with the keyring's mail-credential subkey of `TOTP_ENCRYPTION_KEY` (`keyring.MailCredentials().Encrypt`) and INSERT into `user_mail_credentials`.
 7. Audit `user.mail_provisioned`.
+
+When the principal already exists (a reclaimed orphan, or a user whose row 000146 cleared), its password is replaced with one PATCH `{"action": "set", "field": "secrets"}`. It never adds and then removes a temporary secret ([BRY-687](../security/crypto-inventory.md); `TestEnsureUserPrincipalByIDReclaimsExistingPrincipal`).
 
 At every boot `ConvergePrincipalMetadata` walks `user_mail_credentials`, reads each `bu…` principal and PATCHes `description` / `urls` only where they differ, so principals created before this shape (whose description carried the user's real email and a `managed_by` marker) converge once and later boots are read-only. A reclaimed orphan (step 2 finds an existing principal) is converged the same way.
 

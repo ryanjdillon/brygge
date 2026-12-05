@@ -26,7 +26,7 @@ func TestRekeyIntegration(t *testing.T) {
 		"new":     underNew,
 		"garbage": garbage,
 	}
-	want := map[string]string{"legacy": "JBSWY3DPEHPK3PXP", "old": "old", "new": "new"}
+	want := map[string]string{"old": "old", "new": "new"}
 	users := map[string]string{}
 	for name, v := range totpValues {
 		id, _ := testutil.SeedUser(t, db, clubID, nil)
@@ -50,8 +50,9 @@ func TestRekeyIntegration(t *testing.T) {
 		got[r.Table] = r
 	}
 	// SeedUser leaves other users without TOTP, so only ours are checked.
-	if r := got["users"]; r.Checked != 4 || r.Rewritten != 2 || r.Failed != 1 {
-		t.Errorf("users: %+v, want checked 4, rewritten 2, failed 1", r)
+	// A pre-BRY-698 value is not accepted, so it fails like garbage.
+	if r := got["users"]; r.Checked != 4 || r.Rewritten != 1 || r.Failed != 2 {
+		t.Errorf("users: %+v, want checked 4, rewritten 1, failed 2", r)
 	}
 	if r := got["user_mail_credentials"]; r.Checked != 1 || r.Rewritten != 1 || r.Failed != 0 {
 		t.Errorf("user_mail_credentials: %+v, want checked 1, rewritten 1", r)
@@ -63,9 +64,9 @@ func TestRekeyIntegration(t *testing.T) {
 		if err := db.QueryRow(ctx, `SELECT totp_secret_encrypted FROM users WHERE id = $1`, id).Scan(&v); err != nil {
 			t.Fatal(err)
 		}
-		if name == "garbage" {
-			if !bytes.Equal(v, garbage) {
-				t.Error("an unreadable value was changed")
+		if name == "garbage" || name == "legacy" {
+			if !bytes.Equal(v, totpValues[name]) {
+				t.Errorf("%s: an unreadable value was changed", name)
 			}
 			continue
 		}
