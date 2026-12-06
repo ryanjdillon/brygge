@@ -62,10 +62,6 @@ type InvoiceDraft struct {
 	// settling it does besides clearing the receivable (membership_join).
 	Purpose string
 	Lines   []InvoiceDraftLine
-	// RenderPDF, when set, renders the faktura's PDF once its number and
-	// KID are known; the bytes are stored with the faktura. It runs inside
-	// the transaction, so it must not touch the database.
-	RenderPDF func(number int, kid string) ([]byte, error)
 }
 
 // CreatedInvoice is a faktura CreateInvoiceTx stored.
@@ -75,8 +71,6 @@ type CreatedInvoice struct {
 	KID       string
 	Total     float64
 	CreatedAt time.Time
-	// PDF is what RenderPDF returned (nil without it).
-	PDF []byte
 }
 
 // NextInvoiceNumberTx returns the club's next faktura number and holds the
@@ -100,7 +94,8 @@ func NextInvoiceNumberTx(ctx context.Context, tx pgx.Tx, clubID string) (int, er
 
 // CreateInvoiceTx numbers and stores a faktura and its lines on tx, with
 // the KID the club's check method gives the number. Everything runs on tx;
-// the caller commits.
+// the caller commits. It stores no PDF: the caller renders one after the
+// commit, so typst never runs under the numbering lock (invariants.md).
 func CreateInvoiceTx(ctx context.Context, tx pgx.Tx, clubID string, d InvoiceDraft) (*CreatedInvoice, error) {
 	if len(d.Lines) == 0 {
 		return nil, errors.New("a faktura needs at least one line")
@@ -124,11 +119,6 @@ func CreateInvoiceTx(ctx context.Context, tx pgx.Tx, clubID string, d InvoiceDra
 	for _, l := range d.Lines {
 		out.Total += float64(l.Quantity) * l.UnitPrice
 	}
-	if d.RenderPDF != nil {
-		if out.PDF, err = d.RenderPDF(number, kid); err != nil {
-			return nil, fmt.Errorf("rendering faktura PDF: %w", err)
-		}
-	}
 
 	recipientKind := d.RecipientKind
 	if recipientKind == "" {
@@ -140,15 +130,15 @@ func CreateInvoiceTx(ctx context.Context, tx pgx.Tx, clubID string, d InvoiceDra
 	}
 	if err := tx.QueryRow(ctx,
 		`INSERT INTO invoices (club_id, user_id, invoice_number, kid_number, issue_date, due_date,
-		                       total_amount, pdf_data, fiscal_period_id,
+		                       total_amount, fiscal_period_id,
 		                       recipient_kind, recipient_org_name, recipient_org_number,
 		                       recipient_org_address, recipient_contact_person,
 		                       recipient_their_ref, recipient_email, recipient_id,
 		                       member_name, member_email, sent_at, purpose)
-		 VALUES ($1, $2, $3, $4, COALESCE($5::date, CURRENT_DATE), $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-		         $18, $19, CASE WHEN $20::bool THEN now() END, NULLIF($21, ''))
+		 VALUES ($1, $2, $3, $4, COALESCE($5::date, CURRENT_DATE), $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+		         $17, $18, CASE WHEN $19::bool THEN now() END, NULLIF($20, ''))
 		 RETURNING id, created_at`,
-		clubID, d.UserID, number, kid, issueDate, d.DueDate, out.Total, out.PDF, d.FiscalPeriodID,
+		clubID, d.UserID, number, kid, issueDate, d.DueDate, out.Total, d.FiscalPeriodID,
 		recipientKind, d.RecipientOrgName, d.RecipientOrgNumber,
 		d.RecipientOrgAddress, d.RecipientContactPerson,
 		d.RecipientTheirRef, d.RecipientEmail, d.RecipientID,

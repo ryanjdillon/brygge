@@ -1431,7 +1431,9 @@
       "accentColorLabel": "Kolor akcentu faktury",
       "accentColorHint": "Pasek obok podsumowania płatności w PDF faktury. Wybierz ciemny kolor widoczny na białym papierze.",
       "accentColorReset": "Przywróć",
-      "accentColorInvalid": "Wpisz kolor jako #rrggbb, na przykład #0e7c7b."
+      "accentColorInvalid": "Wpisz kolor jako #rrggbb, na przykład #0e7c7b.",
+      "fakturaLogoLabel": "Logo faktury",
+      "fakturaLogoHint": "PNG lub JPEG, maks. 2 MB. PDF faktury używa logo strony (SVG), jeśli klub je ma, a w przeciwnym razie tego logo."
     },
     "faktura": {
       "draft": {

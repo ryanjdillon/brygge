@@ -25,6 +25,9 @@ type Checkout = {
   bank_account: string
   // Configured payment providers in display order; empty when blocked.
   providers: string[]
+  // Set when this order was detached from its faktura (a refund collected
+  // again): the token of the order that pays the faktura now.
+  current_token?: string
 }
 
 const state = ref<'loading' | 'ready' | 'error'>('loading')
@@ -40,7 +43,14 @@ async function load() {
   try {
     const res = await fetch(`/api/v1/checkout/${token}`)
     if (!res.ok) throw new Error(String(res.status))
-    checkout.value = await res.json()
+    const body: Checkout = await res.json()
+    // An old link (a PDF's QR code or an email) to an order that no longer
+    // pays the faktura goes to the order that does.
+    if (body.current_token && body.current_token !== token) {
+      window.location.replace(`/betal/${body.current_token}`)
+      return
+    }
+    checkout.value = body
     state.value = 'ready'
   } catch {
     state.value = 'error'

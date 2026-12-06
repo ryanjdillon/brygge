@@ -1456,7 +1456,9 @@
       "accentColorLabel": "Couleur d’accent de la faktura",
       "accentColorHint": "La barre à côté du résumé de paiement dans le PDF de la faktura. Choisissez une couleur foncée, visible sur papier blanc.",
       "accentColorReset": "Réinitialiser",
-      "accentColorInvalid": "Saisissez la couleur sous la forme #rrggbb, par exemple #0e7c7b."
+      "accentColorInvalid": "Saisissez la couleur sous la forme #rrggbb, par exemple #0e7c7b.",
+      "fakturaLogoLabel": "Logo de la faktura",
+      "fakturaLogoHint": "PNG ou JPEG, 2 Mo max. Le PDF de la faktura utilise le logo du site (SVG) si le club en a un, sinon ce logo."
     },
     "faktura": {
       "draft": {

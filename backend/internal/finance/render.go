@@ -10,7 +10,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // The faktura PDF is rendered by the Typst CLI (https://typst.app, Apache-2.0)
@@ -32,6 +34,19 @@ var (
 // already capped at 2 MB; this is the renderer's own limit, since the SVG is
 // untrusted input to Typst.
 const maxLogoBytes = 2 << 20
+
+// Limits of one typst run.
+const (
+	// attemptTimeout bounds one compile. A one-page faktura compiles in tens
+	// of milliseconds; each logo attempt and the last attempt without a logo
+	// get their own budget, so a logo that makes Typst hang costs one
+	// attempt, not the faktura.
+	attemptTimeout = 10 * time.Second
+	// typstDataLimit caps the typst child's writable memory (RLIMIT_DATA,
+	// Linux), so a hostile SVG ends the child, not the host. Typst renders a
+	// faktura in well under 100 MB.
+	typstDataLimit = 1 << 30
+)
 
 // typstPath returns the typst binary: BRYGGE_TYPST, then the linked path,
 // then typst on PATH.
@@ -100,6 +115,41 @@ func renderFaktura(ctx context.Context, inv Invoice) ([]byte, error) {
 	return compileFaktura(ctx, inv, "", nil, qr)
 }
 
+// creationTimestamp is the PDF's creation date: the faktura's issue date, so
+// the same faktura gives the same bytes and the date is a real one.
+func creationTimestamp(inv Invoice) string {
+	if inv.IssueDate.IsZero() || inv.IssueDate.Unix() < 0 {
+		return "0"
+	}
+	d := inv.IssueDate
+	return strconv.FormatInt(time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.UTC).Unix(), 10)
+}
+
+// CheckRenderer runs `typst --version` and checks that the font directory
+// holds Inter, so a host without the renderer fails at start instead of at
+// the first faktura. It returns the typst version line.
+func CheckRenderer(ctx context.Context) (string, error) {
+	typst, err := typstPath()
+	if err != nil {
+		return "", err
+	}
+	fonts, err := fontDir()
+	if err != nil {
+		return "", err
+	}
+	matches, err := filepath.Glob(filepath.Join(fonts, "Inter*"))
+	if err != nil || len(matches) == 0 {
+		return "", fmt.Errorf("faktura PDF: no Inter font in %s", fonts)
+	}
+	ctx, cancel := context.WithTimeout(ctx, attemptTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, typst, "--version").Output() // #nosec G204 -- fixed binary from config
+	if err != nil {
+		return "", fmt.Errorf("faktura PDF: %s --version: %w", typst, err)
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
 // compileFaktura writes the template, data.json, the logo and the QR code
 // into a fresh temp directory and compiles it. That directory is Typst's
 // --root, so the template and an uploaded SVG can read nothing else on disk.
@@ -142,7 +192,8 @@ func compileFaktura(ctx context.Context, inv Invoice, logoFile string, logo, qr 
 	// Flags (typst 0.15, `typst compile --help`):
 	//   --root: files outside it are not readable from the document;
 	//   --ignore-system-fonts + --font-path: only the fonts we ship;
-	//   --creation-timestamp: fixed, so the same input gives the same bytes;
+	//   --creation-timestamp: the issue date, so the same input gives the
+	//   same bytes;
 	//   --pdf-standard a-2b: PDF/A-2b for archiving (bokføringsloven §13);
 	//   --package-path/--package-cache-path: empty dirs, so nothing is
 	//   fetched from the network (the template imports no packages).
@@ -151,10 +202,12 @@ func compileFaktura(ctx context.Context, inv Invoice, logoFile string, logo, qr 
 	if err := os.Mkdir(empty, 0o700); err != nil {
 		return nil, fmt.Errorf("faktura PDF: temp dir: %w", err)
 	}
+	ctx, cancel := context.WithTimeout(ctx, attemptTimeout)
+	defer cancel()
 	cmd := exec.CommandContext(ctx, typst, "compile", // #nosec G204 -- fixed binary from config, arguments are our own paths
 		"--root", root,
 		"--ignore-system-fonts", "--font-path", fonts,
-		"--creation-timestamp", "0",
+		"--creation-timestamp", creationTimestamp(inv),
 		"--pdf-standard", "a-2b",
 		"--package-path", empty, "--package-cache-path", empty,
 		"--diagnostic-format", "short",
@@ -163,7 +216,18 @@ func compileFaktura(ctx context.Context, inv Invoice, logoFile string, logo, qr 
 	cmd.Env = []string{"PATH=/nonexistent", "HOME=" + root}
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	cmd.WaitDelay = time.Second
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("faktura PDF: typst: %w", err)
+	}
+	// Set right after start: typst reads the template and data before it
+	// parses an SVG, so the limit is in place by then.
+	if err := limitChild(cmd.Process.Pid, typstDataLimit); err != nil {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return nil, fmt.Errorf("faktura PDF: limit typst: %w", err)
+	}
+	if err := cmd.Wait(); err != nil {
 		return nil, fmt.Errorf("faktura PDF: typst: %w: %s", err, strings.TrimSpace(stderr.String()))
 	}
 	// A missing font is only a warning to Typst, which then falls back to

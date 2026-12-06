@@ -68,7 +68,7 @@ func TestRegenerateOnePDF(t *testing.T) {
 			{Description: "Medlemskontingent 2026", Quantity: 1, UnitPrice: 450.00},
 		},
 	}
-	originalPDF, err := finance.GeneratePDF(invoice)
+	originalPDF, err := finance.GeneratePDF(t.Context(), invoice)
 	if err != nil {
 		t.Fatalf("generating original PDF: %v", err)
 	}
@@ -240,7 +240,7 @@ func TestReissueOneKID(t *testing.T) {
 		KID:       oldKID, BankAccount: "1234.56.78901",
 		Lines: []finance.InvoiceLine{{Description: "Kontingent 2026", Quantity: 1, UnitPrice: 450}},
 	}
-	originalPDF, err := finance.GeneratePDF(invoice)
+	originalPDF, err := finance.GeneratePDF(t.Context(), invoice)
 	if err != nil {
 		t.Fatalf("generating PDF: %v", err)
 	}

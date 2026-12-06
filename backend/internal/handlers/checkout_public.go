@@ -70,6 +70,11 @@ type checkoutResp struct {
 	// tells the receipt page to refresh the session, whose roles the
 	// payment changed. Empty for an ordinary order.
 	Purpose string `json:"purpose,omitempty"`
+	// CurrentToken is set when this order was detached from its faktura (a
+	// card refund the treasurer chose to collect again) and the faktura is
+	// still owed: the token of the order that pays it now, so an old PDF QR
+	// code or email link leads there instead of to a receipt.
+	CurrentToken string `json:"current_token,omitempty"`
 }
 
 // codeOrderLocked answers an add-on change to an order whose content is fixed
@@ -127,6 +132,7 @@ func (h *InvoiceHandler) HandleGetCheckout(w http.ResponseWriter, r *http.Reques
 		Error(w, http.StatusInternalServerError, "internal error")
 		return
 	}
+	resp.CurrentToken = h.currentFakturaToken(ctx, clubID, orderID)
 	JSON(w, http.StatusOK, resp)
 }
 

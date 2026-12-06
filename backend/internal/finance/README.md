@@ -6,10 +6,11 @@ Pure helpers, no DB, no HTTP. Two main responsibilities: the `Invoice` data stru
 
 | File | What |
 |---|---|
-| `invoice.go` | `Invoice`, `Logo`, `OrgRecipient`, `InvoiceLine` data structs + `GeneratePDF(inv) ([]byte, error)` |
+| `invoice.go` | `Invoice`, `Logo`, `OrgRecipient`, `InvoiceLine` data structs + `GeneratePDF(ctx, inv) ([]byte, error)` |
 | `faktura_view.go` | `buildView`: maps an `Invoice` to `data.json` for the template, with every amount, date and label formatted; decides the document kind (faktura, credit note, zero, settled) |
 | `faktura.typ` | The Typst template (embedded). Lays out `data.json`; formats nothing |
-| `render.go` | Runs `typst compile` in a temp root: finds the binary and fonts, writes the files, tries the logos in order |
+| `render.go` | Runs `typst compile` in a temp root: finds the binary and fonts, writes the files, tries the logos in order; `CheckRenderer` for the API start |
+| `render_linux.go` | `limitChild`: the typst child's `RLIMIT_DATA` |
 | `qr.go` | `qrSVG`: the Betal nå QR code as SVG (`github.com/boombuler/barcode`) |
 | `format.go` | `formatNOK`, `formatDate`, `AddressLines`, `SplitAddress`, `NormalizeAccentColor`, `DefaultAccentColor` |
 | `kid.go` | `GenerateKID(prefix, sequenceNumber, padding) string` + Luhn (mod-10) check digit |
@@ -76,7 +77,7 @@ type InvoiceLine struct {
 }
 ```
 
-`GeneratePDF(inv)` returns the PDF bytes or an error. The same input with the same typst and fonts gives the same bytes. Callers store the bytes in `invoices.pdf_data`.
+`GeneratePDF(ctx, inv)` returns the PDF bytes or an error. The same input with the same typst and fonts gives the same bytes. Handlers never call it inside the numbering transaction: `ensureInvoicePDF` renders a committed faktura and stores the bytes in `invoices.pdf_data` (then S3).
 
 ## Renderer
 
@@ -87,15 +88,15 @@ type InvoiceLine struct {
 
    ```
    typst compile --root <tmp> --ignore-system-fonts --font-path <fonts>
-     --creation-timestamp 0 --pdf-standard a-2b
+     --creation-timestamp <issue date> --pdf-standard a-2b
      --package-path <tmp>/packages --package-cache-path <tmp>/packages
      --diagnostic-format short <tmp>/faktura.typ <tmp>/out.pdf
    ```
 
-   with a 30 s timeout, an environment of only `PATH=/nonexistent` and `HOME=<tmp>`, and stderr captured into the error. The flags are those of `typst compile --help` (typst 0.15.1). `--root` keeps the template and an uploaded SVG from reading any file outside the temp directory; the empty package paths keep Typst off the network. A "unknown font family" warning is an error.
+   with a 10 s timeout per attempt under the caller's context, a 1 GiB `RLIMIT_DATA` on the child (set right after it starts), an environment of only `PATH=/nonexistent` and `HOME=<tmp>`, and stderr captured into the error. The flags are those of `typst compile --help` (typst 0.15.1). `--root` keeps the template and an uploaded SVG from reading any file outside the temp directory; the empty package paths keep Typst off the network. A "unknown font family" warning is an error.
 3. `renderFaktura` tries `inv.Logos` in order. A logo over 2 MB, of an unknown type, or one Typst cannot read falls through to the next, then to no logo. Only a failure without a logo is returned.
 
-**Where typst and the fonts come from.** `BRYGGE_TYPST` and `BRYGGE_FAKTURA_FONTS` (see [configuration.md](../../../docs/developer/configuration.md#faktura-pdf-renderer)), else the store paths `nix/package.nix` links into the deployed binary (`-X …/finance.typstBin`, `-X …/finance.fakturaFonts`; the strings make typst and the font directory runtime dependencies of the package), else `typst` on `PATH` (the fonts have no fallback). The font directory holds `Inter.ttc` and `DejaVuSansMono.ttf` only, copied out of nixpkgs' `inter` and `dejavu_fonts`. The nix dev shell exports both variables; the dev Dockerfile installs Alpine's `typst` and `font-inter` (DejaVu Sans Mono is built into typst).
+**Where typst and the fonts come from.** `BRYGGE_TYPST` and `BRYGGE_FAKTURA_FONTS` (see [configuration.md](../../../docs/developer/configuration.md#faktura-pdf-renderer)), else the store paths `nix/package.nix` links into the deployed binary (`-X …/finance.typstBin`, `-X …/finance.fakturaFonts`; the strings make typst and the font directory runtime dependencies of the package), else `typst` on `PATH` (the fonts have no fallback). The font directory holds `Inter-Regular.ttf`, `Inter-SemiBold.ttf`, `Inter-Bold.ttf` and `DejaVuSansMono.ttf`, cut with fontTools at build time from nixpkgs' `inter` and `dejavu_fonts` to Latin, Latin-1, Latin Extended-A, General Punctuation, € ™ and the minus sign (all OpenType features kept), about 0.3 MiB. A character outside the set falls back to typst's built-in fonts. The nix dev shell exports both variables; the dev Dockerfile installs the typst 0.15.1 release binary and the Inter 4.1 TTFs, both checked by sha256 (DejaVu Sans Mono is built into typst). `CheckRenderer` runs `typst --version` and looks for Inter at API start; `cmd/api` stops when it fails.
 
 **Tests** render through the real CLI and read the text back with `testutil/pdftext` (pdftotext). Both come from the dev shell; CI's Go tests run inside `nix develop`. A missing binary fails the test with a message that says what to set; nothing skips. Typst subsets fonts, so the content streams hold glyph ids, not text: check extracted text, never bytes or raw streams.
 
@@ -121,7 +122,7 @@ The handler builds an `Invoice` from:
 4. Invoice metadata — `invoices.invoice_number`, `invoices.issue_date`, `invoices.due_date`, `invoices.kid_number`
 5. Lines — `invoice_lines.description`, `sub_description`, `quantity`, `unit_price`
 6. Document kind — `CreditNote` from `invoices.total_amount < 0`, `CreditsInvoiceNumber` from `credits_invoice_id` or else the faktura of the credit note's `refund_documents` row of kind `credit`, `CardRefund` from such a row (`refundCreditNoteSQL`), `Settled` from a `refund_documents` row of kind `refail_invoice` pointing at it (`refundRefailInvoiceSQL`)
-7. Pay link — `PayURL` from `ensureFakturaOrderToken` for a stored faktura; `newFakturaPayToken` + `insertFakturaOrderTx` on the create paths (see "QR code" below)
+7. Pay link — `PayURL` from `ensureFakturaOrderToken` (see "QR code" below), only for a faktura that is not voided
 
 See `handlers/invoices_bulk_actions.go:loadStoredInvoicePDF` for the canonical "rebuild Invoice from DB row" pattern.
 
@@ -185,7 +186,8 @@ The email templates have their own `formatNOK` in `email/templates.go`, which st
 - **New payment detail on the PDF or an invoice email** → hide it for a credit note too (`kindCreditNote`, `email.CreditNoteBody`), for a settled faktura (`kindSettled`, `email.RefundDocumentBody`) and for a zero faktura (`kindZero`); none must prompt a payment
 - **New invoice field** (e.g. payment terms text) → add to the `Invoice` struct, the DB column, the `loadStoredInvoicePDF` reload path, and the `HandleCreateInvoice` and `createBulkInvoice` construction sites. Don't forget the archive path test (it'd silently drop the new field otherwise).
 - **New file the template reads** → write it into the temp root in `compileFaktura`; Typst reads nothing outside it
-- **Typst upgrade** (nixpkgs bump) → render the sample cases and compare; the dev Dockerfile's Alpine typst may lag a minor version
+- **Typst upgrade** (nixpkgs bump) → render the sample cases and compare, and move the dev Dockerfile's pinned release and sha256 to the same version
+- **New weight or script in the template** → add the face or the Unicode range to `fakturaFonts` in `nix/package.nix` and to the dev Dockerfile
 - **New KID format** → edit `GenerateKID` and `extractKID` together; the parser must accept what the generator emits
 
 ## Common misses
@@ -193,3 +195,5 @@ The email templates have their own `formatNOK` in `email/templates.go`, which st
 - A buyer address passed as one joined string prints ", " when a part is empty. Pass lines (`AddressLines`, `SplitAddress`).
 - A test that inflates content streams to find text sees nothing on a Typst PDF: use `pdftext.Text`/`Plain`.
 - A long name wraps inside the 85 mm window field, so a text check of the whole name fails; check its parts.
+- A number in proportional figures looks unspaced ("1000,64 kr"): wrap amounts in `tab()` in the template. `pdftext.Words` gives word boxes for a spacing test.
+- Rendering inside a transaction that holds the numbering lock: render after the commit with `ensureInvoicePDF`.

@@ -183,8 +183,8 @@ The faktura PDF is rendered by the Typst CLI with its own fonts (BRY-739; [`back
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `BRYGGE_TYPST` | Outside the Nix package | the linked store path, else `typst` on `PATH` | Path to the `typst` binary. The nix dev shell and the dev Dockerfile set it |
-| `BRYGGE_FAKTURA_FONTS` | Outside the Nix package | the linked store path | Directory with `Inter.ttc` and `DejaVuSansMono.ttf`. Typst runs with `--ignore-system-fonts`, so with neither this nor the linked path every faktura fails. The nix dev shell sets it to the package's font directory; the dev Dockerfile to Alpine's `font-inter` |
+| `BRYGGE_TYPST` | Outside the Nix package | the linked store path, else `typst` on `PATH` | Path to the `typst` binary. The nix dev shell and the dev Dockerfile (pinned 0.15.1 release) set it. The API runs `typst --version` at start and stops when it fails |
+| `BRYGGE_FAKTURA_FONTS` | Outside the Nix package | the linked store path | Directory with the Inter faces (`Inter-*.ttf`) and `DejaVuSansMono.ttf`. Typst runs with `--ignore-system-fonts`, so with neither this nor the linked path the API does not start (`finance.CheckRenderer`). The nix dev shell sets it to the package's font directory; the dev Dockerfile to the pinned Inter 4.1 TTFs in `/opt/faktura-fonts` |
 
 Go tests also need `pdftotext` (poppler-utils, in the dev shell) and fail when it is missing; `BRYGGE_PDFTOTEXT` overrides its path.
 

@@ -99,16 +99,12 @@ type InvoiceLine struct {
 	UnitPrice      float64
 }
 
-// renderTimeout bounds one Typst run. A one-page faktura compiles in well
-// under a second; the limit only stops a stuck process.
-const renderTimeout = 30 * time.Second
-
 // GeneratePDF renders a Norwegian faktura or kreditnota as an A4 PDF/A-2b and
-// returns the bytes. It runs the Typst CLI (see render.go); the result for
-// the same input and the same Typst and fonts is the same bytes.
-func GeneratePDF(inv Invoice) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), renderTimeout)
-	defer cancel()
+// returns the bytes. It runs the Typst CLI (see render.go) under ctx, with a
+// time limit per attempt; the result for the same input and the same Typst
+// and fonts is the same bytes. Callers render after the faktura is committed,
+// never inside the numbering transaction (see invariants.md).
+func GeneratePDF(ctx context.Context, inv Invoice) ([]byte, error) {
 	return renderFaktura(ctx, inv)
 }
 

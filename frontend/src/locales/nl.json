@@ -1457,7 +1457,9 @@
       "accentColorLabel": "Accentkleur van de faktura",
       "accentColorHint": "De balk naast het betalingsoverzicht in de faktura-pdf. Kies een donkere kleur die op wit papier zichtbaar is.",
       "accentColorReset": "Herstellen",
-      "accentColorInvalid": "Voer de kleur in als #rrggbb, bijvoorbeeld #0e7c7b."
+      "accentColorInvalid": "Voer de kleur in als #rrggbb, bijvoorbeeld #0e7c7b.",
+      "fakturaLogoLabel": "Faktura-logo",
+      "fakturaLogoHint": "PNG of JPEG, max. 2 MB. De faktura-pdf gebruikt het websitelogo (SVG) als de club er een heeft, anders dit logo."
     },
     "faktura": {
       "draft": {

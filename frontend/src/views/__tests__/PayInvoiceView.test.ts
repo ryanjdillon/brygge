@@ -170,4 +170,16 @@ describe('PayInvoiceView', () => {
     // No redirect URL came back, so the error shows in the alert region.
     expect(w.get('[role="alert"]').text()).toBe('pay.payError')
   })
+
+  it('moves to the current order when this one was detached from its faktura', async () => {
+    const replace = vi.fn()
+    vi.stubGlobal('location', { ...window.location, replace })
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ ...checkoutBody({ providers: ['vipps'] }), status: 'refunded', already_paid: true, current_token: 'tok456' }),
+    })))
+    await mountPage()
+    expect(replace).toHaveBeenCalledWith('/betal/tok456')
+  })
 })

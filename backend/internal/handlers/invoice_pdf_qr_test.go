@@ -50,41 +50,6 @@ func (f *exemptionFixture) orderToken(t *testing.T, id string) string {
 	return token
 }
 
-func TestNewFakturaPayToken(t *testing.T) {
-	f := qrFixture(t)
-	ctx := context.Background()
-	member := f.club.NewMember(t, "member")
-	uid := &member.ID
-
-	for _, tc := range []struct {
-		name  string
-		cap   any
-		total float64
-		user  *string
-		want  bool
-	}{
-		{"no cap", nil, 450, uid, true},
-		{"at the cap", 450.0, 450, uid, true},
-		{"over the cap", 449.99, 450, uid, false},
-		{"zero total", nil, 0, uid, false},
-		{"credit", nil, -450, uid, false},
-		{"no member", nil, 450, nil, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f.setOnlineCap(t, tc.cap)
-			if got := f.h.newFakturaPayToken(ctx, f.club.ID, tc.user, tc.total) != ""; got != tc.want {
-				t.Errorf("token = %v, want %v", got, tc.want)
-			}
-		})
-	}
-
-	f.setOnlineCap(t, nil)
-	f.h.providers = nil
-	if tok := f.h.newFakturaPayToken(ctx, f.club.ID, uid, 450); tok != "" {
-		t.Error("token with no payment provider configured")
-	}
-}
-
 // A faktura made from the form or in bulk prints the QR code when its total
 // is within the cap, and stores the checkout order the email then reuses.
 func TestCreatedFakturaQRCodeWithinCap(t *testing.T) {
@@ -117,19 +82,23 @@ func TestCreatedFakturaQRCodeWithinCap(t *testing.T) {
 		t.Error("faktura over the cap has a checkout order")
 	}
 
-	// Bulk: the same rule.
+	// Bulk: no PDF at creation; the first preview or send renders it by the
+	// same rule.
 	f.setOnlineCap(t, 450.0)
 	third := f.club.NewMember(t, "member")
 	resp := f.bulk(t, bulkInvoiceRequest{UserIDs: []string{third.ID}, PriceItemIDs: []string{f.dues}})
 	bulkInv := f.createdFor(t, resp, third.ID)
-	if !strings.Contains(f.storedPDF(t, bulkInv), "Betal nå") || f.orderToken(t, bulkInv) == "" {
+	if f.hasStoredPDF(t, bulkInv) || f.orderToken(t, bulkInv) != "" {
+		t.Error("bulk creation rendered a PDF or made an order")
+	}
+	if !strings.Contains(f.previewPDF(t, bulkInv), "Betal nå") || f.orderToken(t, bulkInv) == "" {
 		t.Error("bulk faktura within the cap lacks the QR code or its order")
 	}
 	f.setOnlineCap(t, 100.0)
 	fourth := f.club.NewMember(t, "member")
 	resp = f.bulk(t, bulkInvoiceRequest{UserIDs: []string{fourth.ID}, PriceItemIDs: []string{f.dues}})
 	bulkInv = f.createdFor(t, resp, fourth.ID)
-	if strings.Contains(f.storedPDF(t, bulkInv), "Betal nå") || f.orderToken(t, bulkInv) != "" {
+	if strings.Contains(f.previewPDF(t, bulkInv), "Betal nå") || f.orderToken(t, bulkInv) != "" {
 		t.Error("bulk faktura over the cap shows the QR code or has an order")
 	}
 }

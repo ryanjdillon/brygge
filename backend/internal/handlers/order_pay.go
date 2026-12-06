@@ -64,13 +64,15 @@ const (
 )
 
 // ensureFakturaOrderToken returns the durable token of the faktura's checkout
-// order, which the email links to. The order (an `orders` row with an
-// order_sources link to the invoice) is created lazily the first time a faktura
-// should carry a pay link (create=true) and reused forever after, so resends
-// keep the same link. Returns "" when no payment provider is configured, the
-// invoice is over the club's online-payment amount cap (BRY-283), no configured
-// provider charges an amount that small, it is an imported faktura whose
-// receivable isn't in the GL yet (BRY-386), or nothing should be offered.
+// order, which the PDF's QR code and the email link to. The order (an
+// `orders` row with an order_sources link to the invoice) is created the
+// first time the faktura should carry a pay link (create=true): when its PDF
+// is rendered, or at the latest when it is sent. It is reused after that, so
+// the PDF, resends and reminders keep the same link. Returns "" when no
+// payment provider is configured, the invoice is over the club's
+// online-payment amount cap (BRY-283), no configured provider charges an
+// amount that small, it is an imported faktura whose receivable isn't in the
+// GL yet (BRY-386), or nothing should be offered.
 //
 // The payment itself is NOT minted here: a provider's hosted page lives only
 // minutes, so it is useless in a pay-later email. It is minted when the payer
@@ -146,6 +148,36 @@ func (h *InvoiceHandler) ensureFakturaOrderToken(ctx context.Context, clubID, in
 	return token
 }
 
+// currentFakturaToken returns, for an order a recollect detached from its
+// faktura (refund_documents.detached_order_id, kind recollect), the token of
+// the order that pays that faktura now, creating it as the faktura's email
+// would (ensureFakturaOrderToken). "" when the order was not detached, the
+// faktura is linked to it again, is no longer owed, or gets no pay link. So
+// every PDF QR code and email link to a faktura keeps leading to a page that
+// can take its payment (ACC-20). clubID "" means the order's own club.
+func (h *InvoiceHandler) currentFakturaToken(ctx context.Context, clubID, orderID string) string {
+	var invoiceID, invoiceClub string
+	err := h.db.QueryRow(ctx,
+		`SELECT rd.invoice_id::text, i.club_id::text
+		   FROM refund_documents rd
+		   JOIN invoices i ON i.id = rd.invoice_id
+		  WHERE rd.detached_order_id = $1 AND rd.kind = 'recollect'
+		    AND ($2 = '' OR i.club_id::text = $2)
+		    AND NOT EXISTS (SELECT 1 FROM order_sources os WHERE os.order_id = $1 AND os.invoice_id = rd.invoice_id)
+		    AND `+finance.OwedByMemberSQL("i")+`
+		  ORDER BY rd.created_at DESC
+		  LIMIT 1`,
+		orderID, clubID,
+	).Scan(&invoiceID, &invoiceClub)
+	if err != nil {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			h.log.Error().Err(err).Str("order_id", orderID).Msg("current faktura order: lookup failed")
+		}
+		return ""
+	}
+	return h.ensureFakturaOrderToken(ctx, invoiceClub, invoiceID, true)
+}
+
 // insertFakturaOrderTx stores the faktura's checkout order with token: an
 // orders row and the order_sources link to the invoice. An empty token
 // (no pay link) stores nothing.
@@ -167,36 +199,6 @@ func insertFakturaOrderTx(ctx context.Context, tx pgx.Tx, clubID, userID, invoic
 		return fmt.Errorf("insert order source: %w", err)
 	}
 	return nil
-}
-
-// newFakturaPayToken is ensureFakturaOrderToken for a faktura that is not
-// stored yet: the create paths render the PDF, with its Betal nå QR code,
-// before the invoice row exists (BRY-741). It applies the same rules to the
-// new faktura (a member to bill, a provider configured, a total above zero,
-// within the club's online_max_amount, a provider that charges that amount)
-// and returns a fresh token, or "" when the faktura gets no pay link. The
-// caller stores the order with insertFakturaOrderTx in the faktura's
-// transaction, so the QR code and the email link are the same page.
-func (h *InvoiceHandler) newFakturaPayToken(ctx context.Context, clubID string, userID *string, total float64) string {
-	if userID == nil || *userID == "" || !h.providers.Configured() || toOre(total) <= 0 {
-		return ""
-	}
-	var capKr *float64
-	if err := h.db.QueryRow(ctx,
-		`SELECT online_max_amount FROM clubs WHERE id = $1`, clubID,
-	).Scan(&capKr); err != nil {
-		// No QR code rather than one the cap may forbid; the email's pay
-		// link is decided again at send.
-		h.log.Error().Err(err).Str("club_id", clubID).Msg("faktura pay token: load cap failed")
-		return ""
-	}
-	if capKr != nil && total > *capKr {
-		return ""
-	}
-	if len(h.providersFor(toOre(total))) == 0 {
-		return ""
-	}
-	return genCheckoutToken()
 }
 
 // onlinePaymentAllowedExpr is the tri-state rule deciding whether an invoice may
@@ -446,6 +448,12 @@ func (h *InvoiceHandler) HandleOrderPayRedirect(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// An order detached from its faktura (a refund collected again) sends the
+	// payer to the order that pays the faktura now.
+	if current := h.currentFakturaToken(ctx, "", orderID); current != "" {
+		http.Redirect(w, r, h.checkoutPageURL(current), http.StatusFound) // #nosec G710 -- fixed configured origin; token is a server-minted orders.token
+		return
+	}
 	// Already captured or refunded → don't charge again; show the receipt.
 	// 'pending'/'failed' fall through so an abandoned or failed attempt can retry.
 	if status == "paid" || status == "refunded" {
