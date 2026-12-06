@@ -23,6 +23,23 @@ The invoices the club pays to its suppliers (BRY-730, project P-BRY-97): supplie
 - `Parsers` are tried in order; the first whose `Detect` is true fills the fields (`Parse`), which `sanitizeFields` then cleans so a misread field cannot block the row. `parse_source` is `parsed`.
 - **Fjordkraft** (`fjordkraft.go`): detected by "Fjordkraft AS" and "Fakturanummer:". The invoice number is the one after "Fakturanummer:" (the grid company's own invoice number on the same invoice has no colon). KID, due date and amount come from the payment table (header `KID-nummer  Kontonummer  Trekkdato|Forfallsdato  Beløp kr` and the line under it); the amount falls back to the first "Sum inkl. mva" (page 1, with the fees). kWh is the sum of the "Din strømpris" lines, else the summary's whole "Forbruk". The usage period is the earliest start to the latest end of the line periods, and the end is made inclusive (a line period `01.06.26 - 01.07.26` with "30 dager" is June). The tests use a synthetic invoice in the same layout (`fjordkraft_test.go`), also drawn as a PDF.
 
+## Supplier parsers (BRY-742)
+
+One file per supplier; each file's comment shows the layout with made-up numbers. `parsehelp.go` holds what they share: `hasOrgNr` (org.nr with or without spaces, not inside a longer digit run), `group`/`dateGroup`/`amountGroup`, `cleanKID`, `periodSpan`, `tableRow` (a header line and the values under it) and `nokAmount` (a regexp for "1 234,50" and "1.234,50"). `parseNOK` accepts a dot as thousands separator when the number has a comma. Detect uses the org.nr first; Telia's text has no supplier name and Tryg's "Org nr" is the customer's, so those two use other labels (see below).
+
+| Parser key | Detected by | Account | Notes |
+|------------|-------------|---------|-------|
+| `telia` | org.nr 981 929 055, "Kundenummer/KID", "Fakturanummer: INV…" | 6800 Telefon og internett | KID is the customer number (same on every invoice). Fields from the payment table, with "Å betale" as the amount fallback. No period. |
+| `tryg` | "Tryg Forsikring" (return address), "KID-nummer", "Fakturanummer" | 6500 Forsikring | Amounts use a dot for thousands. Period from the product lines. |
+| `norengros` | org.nr 948 617 919 and "norengros" | 6600 Kontorrekvisita | The chart has no cleaning or consumables account. A KID that ends in "-" (check digit 10) is left empty. |
+| `knappensjo` | org.nr 882 104 192 and "Knappen Sjø" | 6100 Vedlikehold bryggeanlegg | The KID is the first number of the giro slip. The amount has a no-break space. |
+| `oyvar` | org.nr 985 345 899 and "ØyVAR" | 7790 Andre driftskostnader | The chart has no water or waste account. KID and amount from the payment table. Period from the "from-to" lines. |
+
+- **Tryg reminders are refused.** A reminder ("1. Purring", also "Påminnelse" and "Inkassovarsel" as a line of its own) has its own invoice number, the earlier invoice's amount plus a late fee and interest, and names the earlier invoice only in "Tidligere varslet beløp faktura nr". Read as an invoice it would be a second cost for one premium. `Detect` is false, so the PDF is stored for manual entry. The bank row that pays it is booked in Tildel.
+- The accounts are suggestions from the seeded NS 4102 chart (`accounting/kontoplan.go`); the treasurer confirms each once.
+- **Two reader fixes came with these parsers.** `ExtractText` trims NUL bytes after the last `%%EOF` (Norengros pads its files; the reader needs `%%EOF` at the end). When a page has no text of its own, `formGlyphs` (`formtext.go`) reads the page's Form XObjects (Visma Business draws the whole invoice in one; the vendored reader does not follow `Do`). It runs a small interpreter for `q Q cm BT Tm Td Tj TJ` only and reads strings as Latin-1.
+- Tests use made-up text in each layout (`parsers_test.go`) and a hand-built PDF with a Form XObject. Never put a real invoice, number or name in a test.
+
 ## Matching and booking (BRY-731)
 
 - `Proposals` lists every unmatched invoice with the best free bank row (`candidateSQL`; ranked by `score`: KID in the row 4, invoice number in its text 2, an unbooked row 1, then the date nearest the due date). `assign` gives each row to one invoice, best pairs first. `Ambiguous` marks an equal free alternative. Nothing is stored.

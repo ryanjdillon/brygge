@@ -8,9 +8,13 @@ import (
 )
 
 // parseNOK reads a Norwegian number: spaces (also no-break and thin
-// spaces) group thousands, a comma marks the decimals ("3 456,78"). nil
-// when it is not one.
+// spaces) group thousands, a comma marks the decimals ("3 456,78"). When
+// there is a comma, a dot also groups thousands ("3.456,78", as Tryg and
+// Norengros print it). nil when it is not a number.
 func parseNOK(s string) *float64 {
+	if strings.Contains(s, ",") {
+		s = strings.ReplaceAll(s, ".", "")
+	}
 	s = strings.Map(func(r rune) rune {
 		switch r {
 		case ' ', ' ', ' ', ' ':
