@@ -28,9 +28,13 @@ The owner's decisions about how Brygge behaves, one file per area. Read the area
 
 Audience: site admins (in-app club setup, config, data correction), board members, and members. Operating the running app from the frontend — not deploying or coding it.
 
+The treasurer's yearly calendar (what to report, when, and to whom) is in [user/README.md](user/README.md#treasurer-what-to-report-and-when).
+
 | Document | Description |
 |----------|-------------|
 | [user/faktura.md](user/faktura.md) | Treasurer's guide to the invoicing module (price catalogue, send, reconcile, card refunds and disputes) |
+| [user/supplier-invoices.md](user/supplier-invoices.md) | Booking supplier invoices: bank import, **Lag bilag** in **Tildel**, keeping the PDF, Fjordkraft Min Bedrift, planned batch upload |
+| [user/vat.md](user/vat.md) | MVA status, no MVA on fakturas, resale of power, momskompensasjon, frivillig strømstøtte |
 | [user/migrating-from-previous-system.md](user/migrating-from-previous-system.md) | Moving from a previous accounting system: exports, faktura import, open items, opening balance, the reference year |
 | [user/join.md](user/join.md) | Self-service joining (**Bli medlem**): opening it, the joiner's path to payment, the board's emails, the 60-day expiry |
 | [user/members.md](user/members.md) | The Members page signals: applicant and new-member filters, **Medlem sidan**, the can't-rejoin mark, the email rejected badge |
