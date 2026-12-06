@@ -7234,10 +7234,10 @@ export interface components {
             /** @enum {string} */
             status: "booked" | "linked" | "refused";
             /**
-             * @description attached: the PDF is now the bilag's voucher; kept: the bilag had one; none: no voucher allowed (reference year).
+             * @description attached: the PDF is now the bilag's voucher; kept: the bilag had one; none: no voucher allowed (reference year); failed: the booking stands but the PDF copy could not be stored or linked.
              * @enum {string}
              */
-            voucher?: "attached" | "kept" | "none";
+            voucher?: "attached" | "kept" | "none" | "failed";
         };
         SupplierInvoiceConfirmRequest: {
             /**
