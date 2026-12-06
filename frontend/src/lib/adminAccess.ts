@@ -39,6 +39,11 @@ export const WRITE_ROLES = {
    * mounted at /admin/payment-filter-groups.
    */
   paymentFilters: ['board', 'harbor_master', 'treasurer', 'admin'],
+  /**
+   * Power outlets, their assignments and usage readings (BRY-721), mounted
+   * at /admin/power with handlers.PowerWriteRoles. Billing rounds are 'money'.
+   */
+  power: ['harbor_master', 'admin'],
 } as const satisfies Record<string, readonly string[]>
 
 export type WriteArea = keyof typeof WRITE_ROLES

@@ -17,7 +17,7 @@ defineEmits<{
         type="button"
         role="tab"
         :aria-selected="tab.value === modelValue"
-        class="inline-flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium transition-colors"
+        class="inline-flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors"
         :class="
           tab.value === modelValue
             ? 'border-brand-600 text-brand-700'

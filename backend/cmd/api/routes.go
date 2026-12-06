@@ -82,6 +82,7 @@ type routeDeps struct {
 	orderRefundHandler      *handlers.OrderRefundHandler
 	passkeyHandler          *handlers.PasskeyHandler
 	paymentFilterHandler    *handlers.PaymentFilterHandler
+	powerHandler            *handlers.PowerHandler
 	priceItemsHandler       *handlers.PriceItemsHandler
 	productsHandler         *handlers.ProductsHandler
 	projectsHandler         *handlers.ProjectsHandler
@@ -151,6 +152,7 @@ func newRouter(d routeDeps) *chi.Mux {
 	orderRefundHandler := d.orderRefundHandler
 	passkeyHandler := d.passkeyHandler
 	paymentFilterHandler := d.paymentFilterHandler
+	powerHandler := d.powerHandler
 	priceItemsHandler := d.priceItemsHandler
 	productsHandler := d.productsHandler
 	projectsHandler := d.projectsHandler
@@ -955,6 +957,15 @@ func newRouter(d routeDeps) *chi.Mux {
 				// WRITE_ROLES.paymentFilters.
 				paymentFilterHandler.MountAdminRoutes(r,
 					middleware.RequireRoleOrBoardRead(handlers.PaymentFilterWriteRoles...),
+				)
+
+				// Power outlets and usage (BRY-721): any admin viewer reads
+				// them, the harbor master and admin enter them. No fresh
+				// TOTP: a reading only becomes money when a billing round is
+				// issued behind moneyGate. The SPA mirrors the roles as
+				// WRITE_ROLES.power.
+				powerHandler.MountAdminRoutes(r,
+					middleware.RequireRoleOrBoardRead(handlers.PowerWriteRoles...),
 				)
 
 				r.Route("/slips", func(r chi.Router) {

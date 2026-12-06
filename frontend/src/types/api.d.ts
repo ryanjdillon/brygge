@@ -599,6 +599,149 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/power/outlets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the club's power outlets with their active assignment and unbilled kWh */
+        get: operations["admin-list-power-outlets"];
+        put?: never;
+        /**
+         * Register a power outlet (harbor master, admin; any admin viewer reads)
+         * @description An empty label makes a placeholder outlet. Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`.
+         */
+        post: operations["admin-create-power-outlet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/power/outlets/{outletID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rename, annotate, activate or deactivate a power outlet (harbor master, admin; any admin viewer reads)
+         * @description Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`.
+         */
+        patch: operations["admin-update-power-outlet"];
+        trace?: never;
+    };
+    "/api/v1/admin/power/outlets/{outletID}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign a free outlet to a member (harbor master, admin; any admin viewer reads)
+         * @description An outlet has one active assignment. Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`.
+         */
+        post: operations["admin-assign-power-outlet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/power/outlets/{outletID}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The outlet's assignment history, newest first */
+        get: operations["admin-list-power-outlet-assignments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/power/outlets/{outletID}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the outlet's active assignment (harbor master, admin; any admin viewer reads)
+         * @description Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`.
+         */
+        post: operations["admin-release-power-outlet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/power/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List usage rows, newest reading first */
+        get: operations["admin-list-power-usage"];
+        put?: never;
+        /**
+         * Enter a reading for a member (quick entry) (harbor master, admin; any admin viewer reads)
+         * @description One reading per outlet and date. A member with no outlet gets a new placeholder outlet; one with several must name it (409 outlet_ambiguous). Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`.
+         */
+        post: operations["admin-create-power-usage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/power/usage/{usageID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an unbilled usage row (harbor master, admin; any admin viewer reads)
+         * @description Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`.
+         */
+        delete: operations["admin-delete-power-usage"];
+        options?: never;
+        head?: never;
+        /**
+         * Change an unbilled usage row (harbor master, admin; any admin viewer reads)
+         * @description A billed row cannot change (409 usage_billed). Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`.
+         */
+        patch: operations["admin-update-power-usage"];
+        trace?: never;
+    };
     "/api/v1/admin/pricing": {
         parameters: {
             query?: never;
@@ -3218,6 +3361,21 @@ export interface components {
             /** @description User UUID to assign */
             assignee_id: string;
         };
+        AssignPowerOutletRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/AssignPowerOutletRequest.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: date
+             * @description Defaults to today.
+             */
+            assigned_on?: string;
+            /** Format: uuid */
+            user_id: string;
+        };
         AvailabilityResponse: {
             /**
              * Format: uri
@@ -3897,6 +4055,37 @@ export interface components {
             name: string;
             /** @description Items to put in the group; one that is in another group moves. */
             price_item_ids?: string[] | null;
+        };
+        CreatePowerOutletRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreatePowerOutletRequest.json
+             */
+            readonly $schema?: string;
+            /** @description Empty makes a placeholder outlet with the next U-NNN label. */
+            label?: string;
+            note?: string;
+        };
+        CreatePowerUsageRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreatePowerUsageRequest.json
+             */
+            readonly $schema?: string;
+            /** Format: double */
+            kwh: number;
+            note?: string;
+            /**
+             * Format: uuid
+             * @description Optional. Without it the member's one active outlet is used, or a new placeholder outlet is made and assigned.
+             */
+            outlet_id?: string;
+            /** Format: date */
+            reading_date: string;
+            /** Format: uuid */
+            user_id: string;
         };
         DashboardResponse: {
             /**
@@ -5589,6 +5778,137 @@ export interface components {
             /** @description Entry status */
             status: string;
         };
+        PowerAssignment: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PowerAssignment.json
+             */
+            readonly $schema?: string;
+            /** Format: date */
+            assigned_on: string;
+            /** Format: uuid */
+            id: string;
+            member_name: string;
+            /** Format: uuid */
+            outlet_id: string;
+            /**
+             * Format: date
+             * @description Null while the assignment is active.
+             */
+            released_on: string | null;
+            /** Format: uuid */
+            user_id: string;
+        };
+        PowerAssignmentsResponse: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PowerAssignmentsResponse.json
+             */
+            readonly $schema?: string;
+            assignments: components["schemas"]["PowerAssignment"][];
+        };
+        PowerOutlet: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PowerOutlet.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            /** @description The active assignment; null when the outlet is free. */
+            assignment: components["schemas"]["PowerAssignment"];
+            /** Format: uuid */
+            id: string;
+            /** @description A generated label (U-001, ...) until the real ID is set. A placeholder label never shows on a faktura. */
+            is_placeholder: boolean;
+            label: string;
+            note: string;
+            /** Format: int64 */
+            unbilled_count: number;
+            /**
+             * Format: double
+             * @description kWh entered on the outlet that no faktura has billed.
+             */
+            unbilled_kwh: number;
+        };
+        PowerOutletsResponse: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PowerOutletsResponse.json
+             */
+            readonly $schema?: string;
+            outlets: components["schemas"]["PowerOutlet"][];
+        };
+        PowerUsage: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PowerUsage.json
+             */
+            readonly $schema?: string;
+            /** Format: date-time */
+            created_at: string;
+            entered_by_name: string | null;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The faktura that billed the row; null while unbilled.
+             */
+            invoice_id: string | null;
+            /** Format: int64 */
+            invoice_number: number | null;
+            /**
+             * Format: double
+             * @description kWh used since the previous reading, up to 3 decimals.
+             */
+            kwh: number;
+            member_name: string;
+            note: string;
+            /** Format: uuid */
+            outlet_id: string;
+            outlet_is_placeholder: boolean;
+            outlet_label: string;
+            /** Format: date */
+            reading_date: string;
+            /** @enum {string} */
+            source: "manual" | "import" | "meter";
+            /**
+             * Format: uuid
+             * @description The member the outlet was assigned to when the row was entered; the row bills this member.
+             */
+            user_id: string;
+        };
+        PowerUsageCreatedResponse: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PowerUsageCreatedResponse.json
+             */
+            readonly $schema?: string;
+            /** @description The assignment the entry made, if any. */
+            new_assignment: components["schemas"]["PowerAssignment"];
+            /** @description The placeholder outlet the entry created for a member with none. */
+            new_outlet: components["schemas"]["PowerOutlet"];
+            usage: components["schemas"]["PowerUsage"];
+        };
+        PowerUsageListResponse: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PowerUsageListResponse.json
+             */
+            readonly $schema?: string;
+            has_more: boolean;
+            items: components["schemas"]["PowerUsage"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+        };
         PriceItem: {
             /**
              * Format: uri
@@ -5862,6 +6182,19 @@ export interface components {
         ReissuedInvoiceGLBookingStruct: {
             error?: string;
             status: string;
+        };
+        ReleasePowerOutletRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ReleasePowerOutletRequest.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: date
+             * @description Defaults to today.
+             */
+            released_on?: string;
         };
         "Reorder-waiting-list-entryRequest": {
             /**
@@ -6303,6 +6636,32 @@ export interface components {
             name?: string;
             /** @description Back to the translated default name; only a group with a label_key has one (400 no_default_name). */
             reset_name?: boolean;
+        };
+        UpdatePowerOutletRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdatePowerOutletRequest.json
+             */
+            readonly $schema?: string;
+            /** @description An assigned outlet cannot be made inactive (409 outlet_assigned). */
+            active?: boolean;
+            /** @description A new label is a real ID: it clears is_placeholder. */
+            label?: string;
+            note?: string;
+        };
+        UpdatePowerUsageRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdatePowerUsageRequest.json
+             */
+            readonly $schema?: string;
+            /** Format: double */
+            kwh?: number;
+            note?: string;
+            /** Format: date */
+            reading_date?: string;
         };
         UserProfile: {
             /**
@@ -7776,6 +8135,336 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentFilterGroupResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-list-power-outlets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerOutletsResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-create-power-outlet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePowerOutletRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerOutlet"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-update-power-outlet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                outletID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePowerOutletRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerOutlet"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-assign-power-outlet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                outletID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignPowerOutletRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerAssignment"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-list-power-outlet-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                outletID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerAssignmentsResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-release-power-outlet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                outletID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleasePowerOutletRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerAssignment"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-list-power-usage": {
+        parameters: {
+            query?: {
+                billed?: "unbilled" | "billed";
+                user_id?: string;
+                outlet_id?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerUsageListResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-create-power-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePowerUsageRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerUsageCreatedResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-delete-power-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                usageID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-update-power-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                usageID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePowerUsageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerUsage"];
                 };
             };
             /** @description Error */

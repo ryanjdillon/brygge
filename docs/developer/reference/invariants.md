@@ -497,6 +497,12 @@ Price items carry no account. The category map (`revenueAccountMap`, read throug
 
 **Failure mode:** ledger says money is in account A, bank statement says it's in account B. Reconciliation breaks silently.
 
+### A billed power reading never changes, and bills the member it was entered for
+
+**Rule:** a `power_usage` row stores the member the outlet was assigned to when the row was entered (`user_id`), and a billing round bills that member, whoever holds the outlet later. Once `invoice_id` is set, `power.UpdateUsage` and `power.DeleteUsage` refuse the row (409 `usage_billed`); both lock the row first and repeat `invoice_id IS NULL` in their `UPDATE`/`DELETE`. An outlet has at most one active assignment (`idx_power_outlet_assignments_active`), and a reading is unique per outlet and date (`idx_power_usage_outlet_date`). See [ACC-16](../../adr/accounting.md#acc-16-power-is-billed-per-kwh-at-cost-plus-a-club-markup-from-the-harbor-masters-readings).
+
+**Failure mode:** a faktura line names kWh that no longer match the reading behind it, or a reading moves to the next holder of the outlet and bills the wrong member.
+
 ### Invoice PDFs are retained for 5 years
 
 **Rule:** Bokføringsloven §13 requires invoice documents to be retained for 5 years in the form the recipient was shown. `regenerateOnePDF` archives `invoices.pdf_data` into `invoice_pdf_archive` *before* overwriting, inside the same transaction. If the archive INSERT fails, the transaction rolls back and the original PDF stays in place.

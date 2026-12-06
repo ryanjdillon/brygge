@@ -37,6 +37,7 @@ func RegisterAllOperations(api huma.API) {
 	registerAdminOps(api)
 	registerRefundOps(api)
 	registerPaymentFilterOps(api)
+	registerPowerOps(api)
 }
 
 func registerHealthOps(api huma.API) {

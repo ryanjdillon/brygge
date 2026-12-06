@@ -284,6 +284,7 @@ func main() {
 	passkeyHandler.SetLoginFailDedupe(rdb)
 	waitingListHandler := handlers.NewWaitingListHandler(db, rdb, &cfg, log)
 	paymentFilterHandler := handlers.NewPaymentFilterHandler(db, auditService, log)
+	powerHandler := handlers.NewPowerHandler(db, auditService, log)
 	adminUsersHandler := handlers.NewAdminUsersHandler(db, &cfg, log)
 	if inboxReconciler != nil && inboxReconciler.HasMailboxes() {
 		adminUsersHandler.RoleChangeHook = inboxReconciler.OnRoleChanged
@@ -496,6 +497,7 @@ func main() {
 		orderRefundHandler:      orderRefundHandler,
 		passkeyHandler:          passkeyHandler,
 		paymentFilterHandler:    paymentFilterHandler,
+		powerHandler:            powerHandler,
 		priceItemsHandler:       priceItemsHandler,
 		productsHandler:         productsHandler,
 		projectsHandler:         projectsHandler,

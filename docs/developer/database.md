@@ -494,6 +494,22 @@ in `backend/migrations/` for the source of truth. The high-level shape:
   Payments page's nudge ask per price item whether an order line has it, and
   the price-item delete's reference count does too. Vocabulary:
   [`enums.md`](reference/enums.md#payment-overview-groups-payment_filter_groups-migration-000123-bry-522).
+- **Power outlets and usage.** 000147 (BRY-721, [ACC-16](../adr/accounting.md#acc-16-power-is-billed-per-kwh-at-cost-plus-a-club-markup-from-the-harbor-masters-readings))
+  adds `power_outlets` (per club: `label`, unique per club case-blind in
+  `idx_power_outlets_club_label`; `is_placeholder` for a generated `U-001`
+  label; `note`; `active`), `power_outlet_assignments` (`outlet_id`,
+  `user_id`, `assigned_on`, `released_on`; one active row per outlet in the
+  partial unique index `idx_power_outlet_assignments_active`) and
+  `power_usage` (one reading: `outlet_id`, `user_id` as the member the
+  outlet was assigned to when the row was entered, `reading_date`, `kwh`
+  NUMERIC(12,3) > 0, `source` `manual`|`import`|`meter`, `note`,
+  `entered_by`, and `invoice_id`, NULL while unbilled). A reading is unique
+  per outlet and date (`idx_power_usage_outlet_date`). `power_usage.outlet_id`
+  and `user_id` are `ON DELETE RESTRICT`; `invoice_id` is `ON DELETE SET
+  NULL`, so deleting a draft faktura frees its readings for the next round.
+  Code: [`backend/internal/power`](../../backend/internal/power/README.md).
+  Vocabulary: [enums.md](reference/enums.md#power_usagesource-migration-000147-bry-721).
+  The three tables are not readable by `brygge_dev_ro` (notes are free text).
 - **Audit identity scrub.** 000124 (BRY-536) is a data-only migration, no
   schema change: it removes the identity keys (`audit.MemberPIIKeys`) from
   `audit_log.details` of rows about members who are already erased (an

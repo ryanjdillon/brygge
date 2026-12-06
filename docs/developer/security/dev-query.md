@@ -136,6 +136,8 @@ The join form's address search results are cached in Redis for 10 minutes under 
 
 Migration 000143 (BRY-666) adds `clubs.public_description`, which passes through raw: it is the text the club publishes under the heading of its public landing page.
 
+The power tables of migration 000147 (BRY-721), `power_outlets`, `power_outlet_assignments` and `power_usage`, are left unclassified, so the role cannot read them (default-deny): outlet and reading notes are free text the harbor master types and may name a person.
+
 The harbour share columns of migration 000133 (BRY-77, BRD-14), `users.harbor_share_owner` and `users.harbor_share_paid_on`, pass through raw: whether and when a member bought a share is club membership data, not identity, and the role sees it only against a `user_id`.
 
 ### Allowlist — readable raw (verified no PII)

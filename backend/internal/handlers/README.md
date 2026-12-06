@@ -118,6 +118,10 @@ An address the board marked "can't rejoin" (`users.rejoin_blocked`, BRD-15; set 
 
 Common misses: a new branch must send at most one email through `send`, after `allowRecipient`, and must not put anything the visitor typed in it; anything per-address in `HandleJoin` itself (a lookup, an early return) breaks the identical answer, and so does a check placed after the honeypot test, which must stay last. Background jobs go through `h.async`, whose default runs them under `runJoinJob`'s recover.
 
+## Power (Strøm)
+
+`power.go` (BRY-721) serves `/admin/power/outlets` and `/admin/power/usage` through `PowerHandler.MountAdminRoutes(r, roleGate)`: any admin viewer reads, `PowerWriteRoles` (harbor master, admin; the SPA's `WRITE_ROLES.power`) write, inside the 12-hour step-up and with no fresh TOTP, because a reading becomes money only when a billing round is issued behind `moneyGate`. The rules live in [`internal/power`](../power/README.md); the handler decodes, runs each write in one transaction (`inTx`), answers a `power.Error` as `{error, code}` with the status from `powerStatus`, and audits after the commit (`power_outlet.*`, `power_usage.*`). A quick entry that made or assigned an outlet writes those rows too, with `via: usage_entry`. `TestPowerAdminRouteGates` walks the mount; a new route fails it until its gate is listed.
+
 ## Bulk action conventions
 
 `POST {ids: []}` returns `{processed, skipped, failures: [...]}`. Two burns from past PRs:
