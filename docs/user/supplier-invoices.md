@@ -91,7 +91,7 @@ A scanned PDF has no text, and another supplier's layout is not known yet. Such 
 3. Choose the supplier, and type the invoice number, the dates and the amount to pay. The usage period, KID and kWh are optional. The kWh is used by [power billing](power-billing.md).
 4. Click **Lagre**.
 
-Add a supplier that is not in the list under **Leverandører** at the bottom of the tab. Choose its cost account there too. A supplier without a cost account cannot be booked.
+Add a supplier that is not in the list with **+ Ny leverandør** in the form, or under **Leverandører** at the bottom of the tab. Choose its cost account there too. A supplier without a cost account cannot be booked: **Bokfør valgte** stays off and names the supplier until you save an account.
 
 ### Confirm the matches
 
