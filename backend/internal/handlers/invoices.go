@@ -222,13 +222,15 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 	// fakturas are valid (e.g. invoicing an external org with no
 	// internal contact) — in that case the recipient name and address
 	// have to come from the recipient_* override fields.
-	var memberName, memberEmail, memberAddress string
+	var memberName, memberEmail, street, postalCode, city string
+	var memberAddress []string
 	if req.UserID != "" {
 		err = h.db.QueryRow(ctx,
-			`SELECT full_name, email, COALESCE(address_line || ', ' || postal_code || ' ' || city, '')
+			`SELECT full_name, email, COALESCE(address_line, ''), COALESCE(postal_code, ''), COALESCE(city, '')
 			 FROM users WHERE id = $1 AND club_id = $2 AND kind = 'person'`,
 			req.UserID, claims.ClubID,
-		).Scan(&memberName, &memberEmail, &memberAddress)
+		).Scan(&memberName, &memberEmail, &street, &postalCode, &city)
+		memberAddress = finance.AddressLines(street, postalCode, city)
 		if err == pgx.ErrNoRows {
 			Error(w, http.StatusNotFound, "user not found")
 			return
@@ -434,8 +436,8 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 	if pdfMemberName == "" {
 		pdfMemberName = memberName
 	}
-	pdfMemberAddress := overrideAddress
-	if pdfMemberAddress == "" {
+	pdfMemberAddress := finance.SplitAddress(overrideAddress)
+	if len(pdfMemberAddress) == 0 {
 		pdfMemberAddress = memberAddress
 	}
 	if pdfMemberName == "" && req.RecipientKind != "organization" {
@@ -456,7 +458,7 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 		orgRecipient = &finance.OrgRecipient{
 			Name:          overrideName,
 			OrgNumber:     deref(req.RecipientOrgNumber),
-			Address:       overrideAddress,
+			Address:       finance.SplitAddress(overrideAddress),
 			ContactPerson: contact,
 			TheirRef:      deref(req.RecipientTheirRef),
 		}

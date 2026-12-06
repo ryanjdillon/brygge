@@ -49,3 +49,29 @@ func twoDigits(n int64) string {
 
 // formatDate is the Norwegian date, DD.MM.YYYY.
 func formatDate(t time.Time) string { return t.Format("02.01.2006") }
+
+// AddressLines is a member's postal address as the faktura prints it: the
+// street line, then "postal code city". Empty parts are dropped, so a member
+// with no address gets no lines (and never a stray ", ").
+func AddressLines(street, postalCode, city string) []string {
+	var lines []string
+	if s := strings.TrimSpace(street); s != "" {
+		lines = append(lines, s)
+	}
+	if pc := strings.TrimSpace(strings.TrimSpace(postalCode) + " " + strings.TrimSpace(city)); pc != "" {
+		lines = append(lines, pc)
+	}
+	return lines
+}
+
+// SplitAddress turns a free-text address (the faktura form's recipient
+// address) into lines: one per line of input, trimmed, empty lines dropped.
+func SplitAddress(s string) []string {
+	var lines []string
+	for _, l := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			lines = append(lines, l)
+		}
+	}
+	return lines
+}

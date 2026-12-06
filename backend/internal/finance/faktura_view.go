@@ -106,9 +106,9 @@ func nonEmpty(xs ...string) []string {
 }
 
 // buildBuyer is the window field: an organisation's name, "Att:", org
-// number and address, or the member's name and address.
+// number and address, or the member's name and address, one line each.
 func buildBuyer(inv Invoice) viewBuyer {
-	b := viewBuyer{Name: inv.MemberName, Lines: nonEmpty(inv.MemberAddress)}
+	b := viewBuyer{Name: inv.MemberName, Lines: nonEmpty(inv.MemberAddress...)}
 	if o := inv.OrgRecipient; o != nil {
 		var lines []string
 		if o.ContactPerson != "" {
@@ -117,7 +117,7 @@ func buildBuyer(inv Invoice) viewBuyer {
 		if o.OrgNumber != "" {
 			lines = append(lines, "Org.nr. "+o.OrgNumber)
 		}
-		b = viewBuyer{Name: o.Name, Lines: append(lines, nonEmpty(o.Address)...)}
+		b = viewBuyer{Name: o.Name, Lines: append(lines, nonEmpty(o.Address...)...)}
 	}
 	if b.Lines == nil {
 		b.Lines = []string{}
@@ -170,6 +170,9 @@ func buildView(inv Invoice, logoFile string) fakturaView {
 	case kindCreditNote:
 		v.Title = "Kreditnota"
 		v.Facts = []viewFact{{Label: "Kreditnotadato", Value: formatDate(inv.IssueDate)}}
+		if inv.CreditsInvoiceNumber > 0 {
+			v.Facts = append(v.Facts, viewFact{Label: "Krediterer faktura", Value: strconv.Itoa(inv.CreditsInvoiceNumber)})
+		}
 		v.Summary.Stats = []viewFact{{Label: "Kreditert beløp", Value: formatNOK(math.Abs(total))}}
 		v.Summary.Message = "Ingen betaling kreves."
 		if inv.CardRefund {

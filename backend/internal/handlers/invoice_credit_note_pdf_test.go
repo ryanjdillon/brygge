@@ -40,7 +40,8 @@ func TestRefundCreditNotePDFAsksForNothing(t *testing.T) {
 		t.Fatalf("send: %v", err)
 	}
 	text := f.storedPDFText(t, note.ID)
-	for _, want := range []string{"Kreditnota", "Kreditnotadato", "KREDITERT BELØP", "Ingen betaling kreves.", "refunderes til kortet"} {
+	for _, want := range []string{"Kreditnota", "Kreditnotadato", "KREDITERT BELØP", "Ingen betaling kreves.", "refunderes til kortet",
+		"Krediterer faktura"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("credit note PDF lacks %q", want)
 		}
@@ -82,14 +83,22 @@ func TestStoredPDFInputsMarkCreditNotes(t *testing.T) {
 	manual := f.club.NewInvoice(t, fin.InvoiceOpts{Member: &f.alice, Cents: -45000})
 	refund := f.refundCreditNote(t, faktura, 9000)
 
+	// A manual full credit links the faktura it credits (credits_invoice_id).
+	linked := f.club.NewInvoice(t, fin.InvoiceOpts{Member: &f.alice, Cents: -45000})
+	if _, err := f.h.db.Exec(ctx, `UPDATE invoices SET credits_invoice_id = $1 WHERE id = $2`, faktura.ID, linked.ID); err != nil {
+		t.Fatal(err)
+	}
+
 	for _, tc := range []struct {
 		name                     string
 		id                       string
 		wantCredit, wantRefunded bool
+		wantCredits              int
 	}{
-		{"faktura", faktura.ID, false, false},
-		{"manual credit note", manual.ID, true, false},
-		{"refund credit note", refund.ID, true, true},
+		{"faktura", faktura.ID, false, false, 0},
+		{"manual credit note", manual.ID, true, false, 0},
+		{"linked credit note", linked.ID, true, false, faktura.Number},
+		{"refund credit note", refund.ID, true, true, faktura.Number},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			st, err := f.h.loadStoredInvoicePDF(ctx, f.club.ID, tc.id, club)
@@ -99,6 +108,9 @@ func TestStoredPDFInputsMarkCreditNotes(t *testing.T) {
 			if st.inv.CreditNote != tc.wantCredit || st.inv.CardRefund != tc.wantRefunded {
 				t.Errorf("CreditNote, CardRefund = %v, %v; want %v, %v",
 					st.inv.CreditNote, st.inv.CardRefund, tc.wantCredit, tc.wantRefunded)
+			}
+			if st.inv.CreditsInvoiceNumber != tc.wantCredits {
+				t.Errorf("CreditsInvoiceNumber = %d, want %d", st.inv.CreditsInvoiceNumber, tc.wantCredits)
 			}
 		})
 	}

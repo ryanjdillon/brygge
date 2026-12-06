@@ -10,7 +10,7 @@ Pure helpers, no DB, no HTTP. Two main responsibilities: the `Invoice` data stru
 | `faktura_view.go` | `buildView`: maps an `Invoice` to `data.json` for the template, with every amount, date and label formatted; decides the document kind (faktura, credit note, zero, settled) |
 | `faktura.typ` | The Typst template (embedded). Lays out `data.json`; formats nothing |
 | `render.go` | Runs `typst compile` in a temp root: finds the binary and fonts, writes the files, tries the logos in order |
-| `format.go` | `formatNOK`, `formatDate`, `DefaultAccentColor` |
+| `format.go` | `formatNOK`, `formatDate`, `AddressLines`, `SplitAddress`, `DefaultAccentColor` |
 | `kid.go` | `GenerateKID(prefix, sequenceNumber, padding) string` + Luhn (mod-10) check digit |
 | `line_category.go` | `LineCategorySQL` — the one expression for an issued invoice line's category: the line's stored category, then its price item's (see invariants) |
 | `settled.go` | `SettledForMemberSQL` / `OwedByMemberSQL` / `IsDebtSQL` / `CreditedSQL` / `SettledForGLSQL` — the single definition of "is this invoice settled / still owed?", credit notes included (see invariants) |
@@ -29,7 +29,7 @@ type Invoice struct {
 
     // Buyer (private). Used when OrgRecipient is nil.
     MemberName    string
-    MemberAddress string
+    MemberAddress []string  // lines: "Sjøveien 4", "5003 Bergen"
 
     // Buyer (organization). When non-nil, replaces the private buyer block.
     OrgRecipient *OrgRecipient
@@ -42,8 +42,9 @@ type Invoice struct {
     BankAccount   string
 
     // A credit note asks for nothing: see "Credit notes" below.
-    CreditNote bool
-    CardRefund bool  // CreditNote only: the amount went back to the card
+    CreditNote           bool
+    CreditsInvoiceNumber int   // "Krediterer faktura N"; 0 = not linked
+    CardRefund           bool  // CreditNote only: the amount went back to the card
 
     // A settled faktura asks for nothing either: see "Settled fakturas" below.
     Settled bool
@@ -59,7 +60,7 @@ type Logo struct {
 type OrgRecipient struct {
     Name          string
     OrgNumber     string
-    Address       string
+    Address       []string  // lines; SplitAddress turns the form's free text into them
     ContactPerson string    // Prints as "Att: <name>"
     TheirRef      string    // Prints as "Deres ref." with the dates
 }
@@ -113,21 +114,23 @@ The handler builds an `Invoice` from:
 
 1. Club seller fields — `loadClubInvoiceFields` (`handlers/invoices_bulk_actions.go`) reads `clubs.name`, `org_number`, `address`, `website_url`, `treasurer_email`, `faktura_logo_data`/`faktura_logo_mime` and `kid_check_method`; `sellerInvoice()` turns them into an `Invoice` with `Logos` in order
 2. Bank account — `club_bank_accounts.account_number` where `is_default_for_invoices` (falls back to legacy `clubs.bank_account` for one release)
-3. Buyer — `users.full_name` + `users.address_line + postal_code + city` for private; `invoices.recipient_*` columns for organization
+3. Buyer — `users.full_name` and `AddressLines(address_line, postal_code, city)` for private; `invoices.recipient_*` columns for organization, with `SplitAddress(recipient_org_address)`. A private faktura made with an address override prints that override (the form stores it in `recipient_org_address`)
 4. Invoice metadata — `invoices.invoice_number`, `invoices.issue_date`, `invoices.due_date`, `invoices.kid_number`
 5. Lines — `invoice_lines.description`, `sub_description`, `quantity`, `unit_price`
-6. Document kind — `CreditNote` from `invoices.total_amount < 0`, `CardRefund` from a `refund_documents` row of kind `credit` pointing at it (`refundCreditNoteSQL`), `Settled` from a `refund_documents` row of kind `refail_invoice` pointing at it (`refundRefailInvoiceSQL`)
+6. Document kind — `CreditNote` from `invoices.total_amount < 0`, `CreditsInvoiceNumber` from `credits_invoice_id` or else the faktura of the credit note's `refund_documents` row of kind `credit`, `CardRefund` from such a row (`refundCreditNoteSQL`), `Settled` from a `refund_documents` row of kind `refail_invoice` pointing at it (`refundRefailInvoiceSQL`)
 See `handlers/invoices_bulk_actions.go:loadStoredInvoicePDF` for the canonical "rebuild Invoice from DB row" pattern.
 
 ## Credit notes
 
 A credit note is an invoice with a negative total, and it shares the faktura number series (`NextInvoiceNumberTx`), so `InvoiceNumber` is its number. `GeneratePDF` renders it from `Invoice.CreditNote`:
 
-- title **Kreditnota** and **Nr. N**; the dates are **Kreditnotadato**, then "Deres ref." when set; the summary is **Kreditert beløp** (the absolute amount); the lines and "Sum kreditert" keep their negative amounts;
+- title **Kreditnota** and **Nr. N**; the dates are **Kreditnotadato**, then **Krediterer faktura N** when `CreditsInvoiceNumber` is set, then "Deres ref." when set; the summary is **Kreditert beløp** (the absolute amount); the lines and "Sum kreditert" keep their negative amounts;
 - no "Til konto", KID, forfallsdato or "Å betale", and the message is "Ingen betaling kreves.";
 - with `CardRefund`, the message adds that the amount is refunded to the card the payer used. Only a credit note a card refund issued (`refund_documents.kind = 'credit'`) sets it; a credit note made by hand says nothing about how the money moves.
 
 `CreditNote` is the explicit signal, and callers set it: `HandleCreateInvoice` from the total it computes for the new faktura (`isCreditTotal`), and `loadStoredInvoicePDF` (regenerate, reissue KID, and the refund delivery's `ensureInvoicePDF`) from the stored `total_amount`. Bulk creation only makes fakturas. As a fail-safe, `GeneratePDF` also renders any negative line total as a credit note, so a caller that omits the flag never asks for a negative payment; `CardRefund` is never inferred and stays with the caller.
+
+`CreditsInvoiceNumber` is read at render time, so a credit note linked by hand after it was made (**Motregn mot faktura**) shows the reference only after **Regenerer PDF**.
 
 The faktura that nets to zero (every line exempted) is still a Faktura, with "Å betale 0,00 kr", the message "Ingen betaling. Fakturaen er fullt fritatt og er kun til orientering." and no payment details.
 
@@ -178,5 +181,6 @@ The email templates have their own `formatNOK` in `email/templates.go`, which st
 
 ## Common misses
 
+- A buyer address passed as one joined string prints ", " when a part is empty. Pass lines (`AddressLines`, `SplitAddress`).
 - A test that inflates content streams to find text sees nothing on a Typst PDF: use `pdftext.Text`/`Plain`.
 - A long name wraps inside the 85 mm window field, so a text check of the whole name fails; check its parts.

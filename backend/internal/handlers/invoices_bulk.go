@@ -643,12 +643,12 @@ func (h *InvoiceHandler) createBulkInvoice(
 	club *clubInvoiceFields,
 	exemptionAccountID string,
 ) (string, int, float64, error) {
-	var memberName, memberEmail, memberAddress string
+	var memberName, memberEmail, street, postalCode, city string
 	if err := h.db.QueryRow(ctx,
-		`SELECT full_name, email, COALESCE(address_line || ', ' || postal_code || ' ' || city, '')
+		`SELECT full_name, email, COALESCE(address_line, ''), COALESCE(postal_code, ''), COALESCE(city, '')
 		   FROM users WHERE id = $1 AND club_id = $2 AND kind = 'person'`,
 		userID, clubID,
-	).Scan(&memberName, &memberEmail, &memberAddress); err != nil {
+	).Scan(&memberName, &memberEmail, &street, &postalCode, &city); err != nil {
 		return "", 0, 0, err
 	}
 
@@ -746,7 +746,7 @@ func (h *InvoiceHandler) createBulkInvoice(
 	}
 	inv := club.sellerInvoice()
 	inv.MemberName = memberName
-	inv.MemberAddress = memberAddress
+	inv.MemberAddress = finance.AddressLines(street, postalCode, city)
 	inv.InvoiceNumber = invoiceSeq
 	inv.IssueDate = time.Now()
 	inv.DueDate = dueDate
