@@ -1,6 +1,6 @@
 # power
 
-Power outlets on the docks, who each outlet is assigned to, and the kWh each outlet used ([ACC-16](../../../docs/adr/accounting.md#acc-16-power-is-billed-per-kwh-at-cost-plus-a-club-markup-from-the-harbor-masters-readings)). The HTTP layer is `handlers/power.go`; this package holds the rules. Tables: migration 000147 ([database.md](../../../docs/developer/database.md)). User guide: [docs/user/power.md](../../../docs/user/power.md).
+Power outlets on the docks, who each outlet is assigned to, and the kWh each outlet used ([ACC-16](../../../docs/adr/accounting.md#acc-16-power-is-billed-per-kwh-at-cost-plus-a-club-markup-from-the-harbor-masters-readings)). The HTTP layer is `handlers/power.go`; this package holds the rules. Tables: migration 000147 ([database.md](../../../docs/developer/database.md)). User guide: [docs/user/power-billing.md](../../../docs/user/power-billing.md).
 
 ## Outlets and assignments
 
