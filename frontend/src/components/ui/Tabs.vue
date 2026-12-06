@@ -10,7 +10,7 @@ defineEmits<{
 
 <template>
   <div class="border-b border-gray-200">
-    <nav class="-mb-px flex gap-4" role="tablist">
+    <nav class="-mb-px flex gap-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist">
       <button
         v-for="tab in tabs"
         :key="tab.value"
