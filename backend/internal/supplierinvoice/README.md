@@ -5,7 +5,7 @@ The invoices the club pays to its suppliers (BRY-730, project P-BRY-97): supplie
 ## Suppliers
 
 - A supplier has a `name` (unique per club, case-blind), an `account_code` (the expense account its invoices book to, `''` until set; `checkExpenseAccount` accepts only an active `expense` account of the club) and a `parser_key` (the parser that recognises its PDFs, `''` for none).
-- No supplier is seeded. The first upload a parser recognises makes the club's supplier for that parser (`supplierForParser`): it takes the parser's `Name()`, or gives the parser key to a supplier the treasurer already added under that name, and gets the parser's `SuggestedAccount()` only when the club's chart has it as an active expense account.
+- No supplier is seeded. The first upload a parser recognises makes the club's supplier for that parser (`supplierForParser`): it takes the parser's `Name()`, or gives the parser key to a supplier the treasurer already added under that name. Its `account_code` stays empty: the API shows the parser's `SuggestedAccount()` as `suggested_account` (only when the club's chart has it as an active expense account), the SPA prefills it, and nothing books until the treasurer saves an account (`supplier_account_missing`).
 - A supplier with invoices cannot be deleted (`supplier_has_invoices`).
 
 ## Invoices

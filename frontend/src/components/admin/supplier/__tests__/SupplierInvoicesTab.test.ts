@@ -93,6 +93,7 @@ function routeGET(path: string) {
             account_code: '6300',
             account_name: 'Strøm',
             invoice_count: 3,
+            suggested_account: '',
           },
         ],
       })

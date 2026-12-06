@@ -23,7 +23,9 @@ const accountOf = ref<Record<string, string>>({})
 watch(
   () => props.suppliers,
   (list) => {
-    accountOf.value = Object.fromEntries(list.map((s) => [s.id, s.account_code]))
+    // A supplier with no account yet starts with the parser's suggestion;
+    // it counts only once the treasurer saves it.
+    accountOf.value = Object.fromEntries(list.map((s) => [s.id, s.account_code || s.suggested_account]))
   },
   { immediate: true },
 )
@@ -85,6 +87,9 @@ function add() {
               ·
               <span class="text-amber-800">{{ t('admin.supplierInvoices.noAccount') }}</span>
             </template>
+          </p>
+          <p v-if="!s.account_code && s.suggested_account" class="text-amber-800" :data-testid="`suggested-${s.id}`">
+            {{ t('admin.supplierInvoices.suggestedAccount', { code: s.suggested_account }) }}
           </p>
         </div>
         <fieldset :disabled="!canEdit || busy">

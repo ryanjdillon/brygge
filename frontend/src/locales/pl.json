@@ -2127,7 +2127,8 @@
         "timeout": "Odczyt tego pliku PDF trwał za długo i został przerwany. Wypełnij pola ręcznie.",
         "failed": "Odczyt tego pliku PDF został przerwany (plik jest uszkodzony lub za duży). Wypełnij pola ręcznie."
       },
-      "voucherFailed": "zaksięgowano jako dowód {number}, ale nie udało się dołączyć pliku PDF. Dołącz go na stronie Bilag."
+      "voucherFailed": "zaksięgowano jako dowód {number}, ale nie udało się dołączyć pliku PDF. Dołącz go na stronie Bilag.",
+      "suggestedAccount": "Sugestia: {code}. Zapisz, aby potwierdzić; do tego czasu nic nie zostanie zaksięgowane."
     }
   },
   "projects": {

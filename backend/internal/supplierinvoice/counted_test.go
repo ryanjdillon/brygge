@@ -81,3 +81,30 @@ func TestConfirmRefusesAPowerDoubleCount(t *testing.T) {
 	_, err = confirm(t, c, inv.ID, row)
 	must(t, err)
 }
+
+// The first Fjordkraft upload makes the supplier with no expense account:
+// the parser's 6300 is only a suggestion until the treasurer saves it.
+func TestParsedSupplierWaitsForTheTreasurersAccount(t *testing.T) {
+	c := newClub(t)
+	ctx := context.Background()
+	inv, err := upload(t, c, "jj01", fixtureText())
+	must(t, err)
+	if inv.ParseSource != SourceParsed || inv.SupplierID == nil {
+		t.Fatalf("upload = %+v", inv)
+	}
+	s, err := GetSupplier(ctx, c.Pool, c.ID, *inv.SupplierID)
+	must(t, err)
+	if s.AccountCode != "" || s.SuggestedAccount != "6300" || s.ParserKey != "fjordkraft" {
+		t.Fatalf("supplier = %+v", s)
+	}
+	row := c.NewBankRow(t, c.NewBankImport(t), fin.BankRowOpts{Date: day("2026-03-20"), Cents: -245560})
+	_, err = confirm(t, c, inv.ID, row)
+	wantCode(t, err, CodeAccountMissing)
+
+	must(t, inTx(t, c.Pool, func(ctx context.Context, tx pgx.Tx) error {
+		_, _, err := UpdateSupplier(ctx, tx, c.ID, s.ID, SupplierInput{Name: s.Name, AccountCode: s.SuggestedAccount})
+		return err
+	}))
+	_, err = confirm(t, c, inv.ID, row)
+	must(t, err)
+}

@@ -2156,7 +2156,8 @@
         "timeout": "Das Lesen dieses PDFs dauerte zu lange und wurde gestoppt. Füllen Sie die Felder von Hand aus.",
         "failed": "Das Lesen dieses PDFs wurde gestoppt (die Datei ist defekt oder zu groß). Füllen Sie die Felder von Hand aus."
       },
-      "voucherFailed": "als Beleg {number} gebucht, aber das PDF konnte nicht angehängt werden. Hängen Sie es auf der Seite Bilag an."
+      "voucherFailed": "als Beleg {number} gebucht, aber das PDF konnte nicht angehängt werden. Hängen Sie es auf der Seite Bilag an.",
+      "suggestedAccount": "Vorschlag: {code}. Speichern Sie, um ihn zu bestätigen; vorher wird nichts gebucht."
     }
   },
   "projects": {

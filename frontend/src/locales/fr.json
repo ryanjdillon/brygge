@@ -2155,7 +2155,8 @@
         "timeout": "La lecture de ce PDF a pris trop de temps et a été arrêtée. Remplissez les champs à la main.",
         "failed": "La lecture de ce PDF a été arrêtée (fichier endommagé ou trop volumineux). Remplissez les champs à la main."
       },
-      "voucherFailed": "comptabilisée comme pièce {number}, mais le PDF n'a pas pu être joint. Joignez-le sur la page Bilag."
+      "voucherFailed": "comptabilisée comme pièce {number}, mais le PDF n'a pas pu être joint. Joignez-le sur la page Bilag.",
+      "suggestedAccount": "Suggestion : {code}. Enregistrez pour la confirmer ; rien n'est comptabilisé avant."
     }
   },
   "projects": {

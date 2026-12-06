@@ -86,7 +86,7 @@ func Confirm(ctx context.Context, tx pgx.Tx, clubID, actorID, invoiceID, rowID s
 		return ConfirmResult{}, err
 	}
 	if s.AccountCode == "" {
-		return ConfirmResult{}, refuse(CodeAccountMissing, "the supplier has no expense account")
+		return ConfirmResult{}, refuse(CodeAccountMissing, "choose and save the supplier's expense account first")
 	}
 	if err := checkExpenseAccount(ctx, tx, clubID, s.AccountCode); err != nil {
 		return ConfirmResult{}, err

@@ -18,6 +18,11 @@ type Supplier struct {
 	AccountCode  string `json:"account_code"`
 	AccountName  string `json:"account_name"`
 	InvoiceCount int    `json:"invoice_count"`
+	// SuggestedAccount is the parser's suggestion for a supplier with no
+	// account yet, when the club's chart has it as an active expense
+	// account. The treasurer confirms it by saving it as AccountCode;
+	// until then nothing books.
+	SuggestedAccount string `json:"suggested_account"`
 }
 
 const supplierSelect = `
@@ -38,16 +43,47 @@ func ListSuppliers(ctx context.Context, q Querier, clubID string) ([]Supplier, e
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []Supplier{}
 	for rows.Next() {
 		s, err := scanSupplier(rows)
 		if err != nil {
+			rows.Close()
 			return nil, err
 		}
 		out = append(out, s)
 	}
-	return out, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		if err := suggestAccount(ctx, q, clubID, &out[i]); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// suggestAccount sets the parser's suggested account on a supplier with
+// none, when the club's chart has it as an active expense account.
+func suggestAccount(ctx context.Context, q Querier, clubID string, s *Supplier) error {
+	if s.AccountCode != "" || s.ParserKey == "" {
+		return nil
+	}
+	for _, p := range Parsers {
+		if p.Key() != s.ParserKey || p.SuggestedAccount() == "" {
+			continue
+		}
+		err := checkExpenseAccount(ctx, q, clubID, p.SuggestedAccount())
+		if CodeOf(err) == CodeInvalidAccount {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		s.SuggestedAccount = p.SuggestedAccount()
+	}
+	return nil
 }
 
 // GetSupplier returns one supplier of the club, or supplier_not_found.
@@ -56,7 +92,10 @@ func GetSupplier(ctx context.Context, q Querier, clubID, id string) (Supplier, e
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Supplier{}, refuse(CodeSupplierNotFound, "supplier not found")
 	}
-	return s, err
+	if err != nil {
+		return Supplier{}, err
+	}
+	return s, suggestAccount(ctx, q, clubID, &s)
 }
 
 // SupplierInput creates or changes a supplier.
@@ -165,9 +204,9 @@ func DeleteSupplier(ctx context.Context, tx pgx.Tx, clubID, id string) (Supplier
 }
 
 // supplierForParser returns the club's supplier for a parser, and creates
-// it with the parser's name the first time. The expense account is the
-// parser's suggestion when the club's chart has it as an active expense
-// account, else unset.
+// it with the parser's name the first time. Its expense account stays
+// unset: the treasurer confirms the parser's suggestion (SuggestedAccount)
+// once, so nothing books to an account no person chose.
 func supplierForParser(ctx context.Context, tx pgx.Tx, clubID string, p Parser) (string, error) {
 	var id string
 	err := tx.QueryRow(ctx, `SELECT id FROM suppliers WHERE club_id = $1 AND parser_key = $2`, clubID, p.Key()).Scan(&id)
@@ -176,10 +215,6 @@ func supplierForParser(ctx context.Context, tx pgx.Tx, clubID string, p Parser) 
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
-	}
-	account := p.SuggestedAccount()
-	if checkExpenseAccount(ctx, tx, clubID, account) != nil {
-		account = ""
 	}
 	// A supplier the treasurer already added by the same name gets the
 	// parser key instead of a second row.
@@ -193,6 +228,6 @@ func supplierForParser(ctx context.Context, tx pgx.Tx, clubID string, p Parser) 
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
 	}
-	s, err := createSupplier(ctx, tx, clubID, SupplierInput{Name: p.Name(), AccountCode: account}, p.Key())
+	s, err := createSupplier(ctx, tx, clubID, SupplierInput{Name: p.Name()}, p.Key())
 	return s.ID, err
 }
