@@ -31,6 +31,9 @@ func ExtractText(data []byte) (text string, err error) {
 			text, err = "", fmt.Errorf("%w: reader panic: %v", ErrNoText, r)
 		}
 	}()
+	// Some generators pad the file with NUL bytes after the last %%EOF; the
+	// reader wants %%EOF at the very end.
+	data = bytes.TrimRight(data, "\x00")
 	r, err := pdf.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return "", fmt.Errorf("%w: %v", ErrNoText, err)
@@ -48,7 +51,11 @@ func ExtractText(data []byte) (text string, err error) {
 		if i > 1 {
 			b.WriteString("\f\n")
 		}
-		for _, line := range pageLines(p.Content().Text) {
+		glyphs := p.Content().Text
+		if len(glyphs) == 0 {
+			glyphs = formGlyphs(p)
+		}
+		for _, line := range pageLines(glyphs) {
 			b.WriteString(line)
 			b.WriteByte('\n')
 		}
