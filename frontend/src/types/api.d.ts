@@ -32,7 +32,7 @@ export interface paths {
         put?: never;
         /**
          * Book the confirmed matches (treasurer, admin; fresh TOTP)
-         * @description Each match in its own transaction. An unbooked row is booked as Tildel's Lag bilag does (debit the supplier's expense account, credit the bank, bank date, posted); a row booked before is linked to its bilag. The PDF becomes the bilag's voucher when it has none. 1 to 100 items, else 400 `invalid_items`. Per-item refusals: `not_found`, `invoice_booked`, `invoice_incomplete`, `reference_period`, `supplier_account_missing`, `invalid_account`, `bank_row_not_candidate`, `bank_row_taken`, `booking_refused` (the Tildel booking's own refusal, e.g. a closed year), `voucher_unavailable`, `internal`.
+         * @description Each match in its own transaction. An unbooked row is booked as Tildel's Lag bilag does (debit the supplier's expense account, credit the bank, bank date, posted); a row booked before is linked to its bilag. The PDF becomes the bilag's voucher when it has none. 1 to 100 items, else 400 `invalid_items`. Per-item refusals: `not_found`, `invoice_booked`, `invoice_incomplete`, `reference_period`, `supplier_account_missing`, `invalid_account`, `bank_row_not_candidate`, `bank_row_taken`, `invoice_bank_row_counted` (a power round counts the invoice and another round the row), `booking_refused` (the Tildel booking's own refusal, e.g. a closed year), `voucher_unavailable`, `internal`.
          */
         post: operations["admin-confirm-supplier-invoices"];
         delete?: never;

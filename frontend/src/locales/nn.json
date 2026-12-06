@@ -2942,7 +2942,8 @@
         "upload_failed": "Klarte ikkje å lagra PDF-en. Prøv igjen.",
         "too_many_files": "For mange filer i éi opplasting.",
         "upload_too_large": "Opplastinga er for stor.",
-        "invoice_counted": "Ei straumavrekning reknar denne fakturaen. Fjern krysset der før du endrar beløp, kWh eller periode, eller slettar han."
+        "invoice_counted": "Ei straumavrekning reknar denne fakturaen. Fjern krysset der før du endrar beløp, kWh eller periode, eller slettar han.",
+        "invoice_bank_row_counted": "Ei straumavrekning reknar denne fakturaen, og ei anna avrekning reknar bankbetalinga. Fjern eitt av krossa først."
       },
       "parseError": {
         "no_text": "Brygge kunne ikkje lesa teksten i denne PDF-en (ei skanna fil, eller ei fil han ikkje kan opna). Fyll ut felta for hand.",

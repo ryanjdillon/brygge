@@ -2148,7 +2148,8 @@
         "upload_failed": "Impossibile salvare il PDF. Riprova.",
         "too_many_files": "Troppi file in un solo caricamento.",
         "upload_too_large": "Il caricamento è troppo grande.",
-        "invoice_counted": "Un conteggio dell'elettricità conta questa fattura. Togli la spunta lì prima di cambiare importo, kWh o periodo, o di eliminarla."
+        "invoice_counted": "Un conteggio dell'elettricità conta questa fattura. Togli la spunta lì prima di cambiare importo, kWh o periodo, o di eliminarla.",
+        "invoice_bank_row_counted": "Un conteggio dell'elettricità conta questa fattura e un altro conta il pagamento bancario. Togli prima una delle spunte."
       },
       "parseError": {
         "no_text": "Brygge non è riuscito a leggere il testo di questo PDF (una scansione o un file che non può aprire). Compila i campi a mano.",

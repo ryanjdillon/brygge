@@ -2119,7 +2119,8 @@
         "upload_failed": "Nie udało się zapisać pliku PDF. Spróbuj ponownie.",
         "too_many_files": "Za dużo plików w jednym przesłaniu.",
         "upload_too_large": "Przesyłka jest za duża.",
-        "invoice_counted": "Rozliczenie prądu liczy tę fakturę. Odznacz ją tam, zanim zmienisz kwotę, kWh lub okres albo ją usuniesz."
+        "invoice_counted": "Rozliczenie prądu liczy tę fakturę. Odznacz ją tam, zanim zmienisz kwotę, kWh lub okres albo ją usuniesz.",
+        "invoice_bank_row_counted": "Jedno rozliczenie prądu liczy tę fakturę, a inne płatność bankową. Najpierw odznacz jedno z nich."
       },
       "parseError": {
         "no_text": "Brygge nie odczytał tekstu tego pliku PDF (skan lub plik, którego nie może otworzyć). Wypełnij pola ręcznie.",

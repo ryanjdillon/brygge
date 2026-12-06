@@ -41,6 +41,7 @@ export const SUPPLIER_INVOICE_ERROR_CODES = [
   'supplier_account_missing',
   'bank_row_not_candidate',
   'bank_row_taken',
+  'invoice_bank_row_counted',
   'booking_refused',
   'voucher_unavailable',
   'file_too_large',

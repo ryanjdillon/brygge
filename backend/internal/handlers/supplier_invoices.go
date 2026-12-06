@@ -148,6 +148,7 @@ var supplierInvoiceStatus = map[string]int{
 	supplierinvoice.CodeNotCandidate:      http.StatusConflict,
 	supplierinvoice.CodeBankRowTaken:      http.StatusConflict,
 	supplierinvoice.CodeBookingRefused:    http.StatusConflict,
+	supplierinvoice.CodePowerDoubleCount:  http.StatusConflict,
 }
 
 // fail answers a failed request and reports whether it did: a refusal with
