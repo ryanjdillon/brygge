@@ -19,6 +19,10 @@ const (
 	CodeNotCandidate      = "bank_row_not_candidate"
 	CodeBankRowTaken      = "bank_row_taken"
 	CodeBookingRefused    = "booking_refused"
+	// CodePowerDoubleCount: a power billing round counts the invoice and
+	// another round counts the bank row; linking them would count one
+	// payment in two rounds (BRY-737).
+	CodePowerDoubleCount = "invoice_bank_row_counted"
 )
 
 // ConfirmResult is what a confirmed match did.
@@ -95,6 +99,9 @@ func Confirm(ctx context.Context, tx pgx.Tx, clubID, actorID, invoiceID, rowID s
 		return ConfirmResult{}, refuse(CodeNotCandidate, "the bank row does not fit the invoice (amount, date or already used)")
 	}
 	row := pairs[0].row
+	if err := refusePowerDoubleCount(ctx, tx, inv.ID, row.ID); err != nil {
+		return ConfirmResult{}, err
+	}
 	res := ConfirmResult{InvoiceID: inv.ID, BankRowID: row.ID, AccountCode: s.AccountCode, Description: bookingText(inv)}
 
 	// A link left by a voided bilag (an undone booking) does not hold the
@@ -146,4 +153,23 @@ func Confirm(ctx context.Context, tx pgx.Tx, clubID, actorID, invoiceID, rowID s
 // did.
 func LinkVoucherTx(ctx context.Context, tx pgx.Tx, clubID, entryID, key string) (bool, error) {
 	return accounting.LinkFirstVoucherTx(ctx, tx, clubID, entryID, key)
+}
+
+// refusePowerDoubleCount refuses a link between an invoice one power round
+// counts and a bank row another round counts: each round would count the
+// same payment. In one round the link is fine: the round then leaves the
+// row out of its bank cost (power.coveredRowSQL).
+func refusePowerDoubleCount(ctx context.Context, tx pgx.Tx, invoiceID, rowID string) error {
+	var clash bool
+	err := tx.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM power_billing_round_supplier_invoices i
+		                  JOIN power_billing_round_bank_rows b ON b.bank_row_id = $2 AND b.round_id <> i.round_id
+		                 WHERE i.invoice_id = $1)`, invoiceID, rowID).Scan(&clash)
+	if err != nil {
+		return err
+	}
+	if clash {
+		return refuse(CodePowerDoubleCount, "a power billing round counts the invoice and another round counts the bank row")
+	}
+	return nil
 }

@@ -3058,7 +3058,8 @@
         "upload_failed": "Klarte ikke å lagre PDF-en. Prøv igjen.",
         "too_many_files": "For mange filer i én opplasting.",
         "upload_too_large": "Opplastingen er for stor.",
-        "invoice_counted": "En strømavregning teller denne fakturaen. Fjern krysset der før du endrer beløp, kWh eller periode, eller sletter den."
+        "invoice_counted": "En strømavregning teller denne fakturaen. Fjern krysset der før du endrer beløp, kWh eller periode, eller sletter den.",
+        "invoice_bank_row_counted": "En strømavregning teller denne fakturaen, og en annen avregning teller bankbetalingen. Fjern ett av kryssene først."
       },
       "parseError": {
         "no_text": "Brygge kunne ikke lese teksten i denne PDF-en (en skannet fil, eller en fil den ikke kan åpne). Fyll ut feltene for hånd.",

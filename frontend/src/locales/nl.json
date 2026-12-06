@@ -2148,7 +2148,8 @@
         "upload_failed": "De pdf kon niet worden opgeslagen. Probeer het opnieuw.",
         "too_many_files": "Te veel bestanden in één upload.",
         "upload_too_large": "De upload is te groot.",
-        "invoice_counted": "Een stroomafrekening telt deze factuur. Vink haar daar uit voordat u bedrag, kWh of periode wijzigt of haar verwijdert."
+        "invoice_counted": "Een stroomafrekening telt deze factuur. Vink haar daar uit voordat u bedrag, kWh of periode wijzigt of haar verwijdert.",
+        "invoice_bank_row_counted": "Een stroomafrekening telt deze factuur en een andere telt de bankbetaling. Vink eerst een van beide uit."
       },
       "parseError": {
         "no_text": "Brygge kon de tekst van deze pdf niet lezen (een scan, of een bestand dat het niet kan openen). Vul de velden met de hand in.",

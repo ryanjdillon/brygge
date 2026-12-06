@@ -3062,7 +3062,8 @@
         "upload_failed": "The PDF could not be stored. Try again.",
         "too_many_files": "Too many files in one upload.",
         "upload_too_large": "The upload is too large.",
-        "invoice_counted": "A power billing round counts this invoice. Untick it there before you change the amount, kWh or period, or delete it."
+        "invoice_counted": "A power billing round counts this invoice. Untick it there before you change the amount, kWh or period, or delete it.",
+        "invoice_bank_row_counted": "A power billing round counts this invoice and another round counts the bank payment. Untick one of them first."
       },
       "parseError": {
         "no_text": "Brygge could not read the text of this PDF (a scan, or a file it cannot open). Fill in the fields by hand.",

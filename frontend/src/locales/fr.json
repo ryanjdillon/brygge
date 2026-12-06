@@ -2147,7 +2147,8 @@
         "upload_failed": "Impossible d'enregistrer le PDF. Réessayez.",
         "too_many_files": "Trop de fichiers dans un seul envoi.",
         "upload_too_large": "L'envoi est trop volumineux.",
-        "invoice_counted": "Une facturation d'électricité compte cette facture. Décochez-la là-bas avant de changer le montant, les kWh ou la période, ou de la supprimer."
+        "invoice_counted": "Une facturation d'électricité compte cette facture. Décochez-la là-bas avant de changer le montant, les kWh ou la période, ou de la supprimer.",
+        "invoice_bank_row_counted": "Une facturation d'électricité compte cette facture et une autre compte le paiement bancaire. Décochez d'abord l'un des deux."
       },
       "parseError": {
         "no_text": "Brygge n'a pas pu lire le texte de ce PDF (un scan, ou un fichier qu'il ne peut pas ouvrir). Remplissez les champs à la main.",

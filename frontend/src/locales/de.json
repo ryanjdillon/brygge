@@ -2148,7 +2148,8 @@
         "upload_failed": "Das PDF konnte nicht gespeichert werden. Erneut versuchen.",
         "too_many_files": "Zu viele Dateien in einem Upload.",
         "upload_too_large": "Der Upload ist zu groß.",
-        "invoice_counted": "Eine Stromabrechnung zählt diese Rechnung. Entfernen Sie dort das Kreuz, bevor Sie Betrag, kWh oder Zeitraum ändern oder sie löschen."
+        "invoice_counted": "Eine Stromabrechnung zählt diese Rechnung. Entfernen Sie dort das Kreuz, bevor Sie Betrag, kWh oder Zeitraum ändern oder sie löschen.",
+        "invoice_bank_row_counted": "Eine Stromabrechnung zählt diese Rechnung und eine andere die Bankzahlung. Entfernen Sie zuerst eines der Kreuze."
       },
       "parseError": {
         "no_text": "Brygge konnte den Text dieses PDFs nicht lesen (ein Scan oder eine Datei, die es nicht öffnen kann). Füllen Sie die Felder von Hand aus.",

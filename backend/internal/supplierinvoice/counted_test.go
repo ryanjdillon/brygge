@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/brygge-klubb/brygge/internal/testutil/fin"
+
 	"github.com/jackc/pgx/v5"
 )
 
@@ -43,4 +45,39 @@ func TestCountedInvoiceKeepsItsCost(t *testing.T) {
 		return err
 	})
 	wantCode(t, err, CodeInvoiceCounted)
+}
+
+// A confirm refuses to link an invoice one power round counts to a bank row
+// another round counts: the payment would count in both (BRY-737).
+func TestConfirmRefusesAPowerDoubleCount(t *testing.T) {
+	c := newClub(t)
+	ctx := context.Background()
+	s := newSupplier(t, c, "Kraftselskapet AS", "6300")
+	inv := completeInvoice(t, c, "hh01", s.ID, "57001", "2026-03-05", "2026-03-20", 700, "")
+	row := c.NewBankRow(t, c.NewBankImport(t), fin.BankRowOpts{Date: day("2026-03-20"), Cents: -70000})
+	var issued, draft string
+	must(t, c.Pool.QueryRow(ctx,
+		`INSERT INTO power_billing_rounds (club_id, period_start, period_end, status, issued_at, unit_price, base_rate,
+		                                   cost_total, purchased_kwh, due_date)
+		 VALUES ($1, '2025-10-01', '2026-02-28', 'issued', now(), 1, 1, 700, 700, '2026-03-31') RETURNING id`,
+		c.ID).Scan(&issued))
+	must(t, c.Pool.QueryRow(ctx,
+		`INSERT INTO power_billing_rounds (club_id, period_start, period_end) VALUES ($1, '2026-02-28', '2026-06-30') RETURNING id`,
+		c.ID).Scan(&draft))
+	_, err := c.Pool.Exec(ctx,
+		`INSERT INTO power_billing_round_supplier_invoices (round_id, invoice_id, club_id, amount) VALUES ($1, $2, $3, 700)`,
+		issued, inv.ID, c.ID)
+	must(t, err)
+	_, err = c.Pool.Exec(ctx,
+		`INSERT INTO power_billing_round_bank_rows (round_id, bank_row_id, club_id, amount) VALUES ($1, $2, $3, 700)`,
+		draft, row, c.ID)
+	must(t, err)
+	_, err = confirm(t, c, inv.ID, row)
+	wantCode(t, err, CodePowerDoubleCount)
+
+	// In the same round the link is allowed.
+	_, err = c.Pool.Exec(ctx, `UPDATE power_billing_round_bank_rows SET round_id = $1 WHERE bank_row_id = $2`, issued, row)
+	must(t, err)
+	_, err = confirm(t, c, inv.ID, row)
+	must(t, err)
 }
