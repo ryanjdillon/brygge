@@ -3978,7 +3978,9 @@
       "noInvoices": "No stored supplier invoice with an amount and kWh bills usage in the period.",
       "invoiceRowElsewhere": "Its bank payment counts in another round",
       "tickedInvoiceSum": "Ticked invoices: {amount} kr, {kwh} kWh",
-      "purchasedFromInvoices": "Leave it empty to use the ticked invoices' {kwh} kWh."
+      "purchasedFromInvoices": "Leave it empty to use the ticked invoices' {kwh} kWh.",
+      "costOnly": "cost only, no kWh",
+      "warning_invoice_kwh_overlap": "Two ticked invoices with kWh bill the same months. Their kWh may be the same power counted twice (an energy and a grid invoice). Untick one, clear the kWh on the grid invoice, or type the purchased kWh."
     }
   }
 }

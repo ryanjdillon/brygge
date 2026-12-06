@@ -2839,7 +2839,9 @@
       "noInvoices": "Nessuna fattura fornitore salvata con importo e kWh riguarda consumi del periodo.",
       "invoiceRowElsewhere": "Il suo pagamento bancario conta in un altro conteggio",
       "tickedInvoiceSum": "Fatture selezionate: {amount} kr, {kwh} kWh",
-      "purchasedFromInvoices": "Lascia vuoto per usare i {kwh} kWh delle fatture selezionate."
+      "purchasedFromInvoices": "Lascia vuoto per usare i {kwh} kWh delle fatture selezionate.",
+      "costOnly": "solo costo, senza kWh",
+      "warning_invoice_kwh_overlap": "Due fatture selezionate con kWh riguardano gli stessi mesi. I loro kWh potrebbero essere la stessa energia contata due volte (una fattura di energia e una di rete). Togli una spunta, svuota i kWh della fattura di rete o inserisci i kWh acquistati."
     }
   }
 }

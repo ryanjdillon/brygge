@@ -529,6 +529,10 @@ type Preview struct {
 	// Missing lists what the round needs before it can be issued:
 	// "cost" and/or "purchased_kwh".
 	Missing []string `json:"missing"`
+	// Warnings are things to check before issuing (BRY-737):
+	// "invoice_kwh_overlap" when two ticked invoices with kWh bill
+	// overlapping usage while their kWh is the purchased kWh.
+	Warnings []string `json:"warnings"`
 	// Fingerprint is a hash of what the fakturas would hold: each billed
 	// reading, its whole kWh and its member, and the unit price. Issue
 	// compares it, so a reading added, changed or moved since the preview
@@ -584,16 +588,9 @@ func BuildPreview(ctx context.Context, q Querier, clubID, roundID string) (Previ
 	return buildPreview(ctx, q, clubID, r)
 }
 
-func buildPreview(ctx context.Context, q Querier, clubID string, r Round) (Preview, error) {
-	s, err := GetSettings(ctx, q, clubID)
-	if err != nil {
-		return Preview{}, err
-	}
-	p := Preview{Round: r, MarkupPercent: s.MarkupPercent, MinInvoiceAmount: s.MinInvoiceAmount,
-		Members: []PreviewMember{}, Missing: []string{}}
-	if r.Status == RoundIssued && r.MarkupPercent != nil && r.MinInvoice != nil {
-		p.MarkupPercent, p.MinInvoiceAmount = *r.MarkupPercent, *r.MinInvoice
-	}
+// previewCost sets the preview's cost, purchased kWh and its source, what
+// is missing, and the kWh overlap warning.
+func previewCost(ctx context.Context, q Querier, p *Preview, r Round) error {
 	p.CostTotal = math.Round((r.BankCost+r.SupplierInvoiceCost+r.ManualCost)*100) / 100
 	if p.CostTotal <= 0 {
 		p.Missing = append(p.Missing, "cost")
@@ -601,6 +598,29 @@ func buildPreview(ctx context.Context, q Querier, clubID string, r Round) (Previ
 	p.PurchasedKWh, p.PurchasedKWhSource = purchasedKWh(r)
 	if p.PurchasedKWh == nil {
 		p.Missing = append(p.Missing, "purchased_kwh")
+	}
+	if p.PurchasedKWhSource != "invoices" {
+		return nil
+	}
+	overlap, err := kwhOverlap(ctx, q, r.ID)
+	if overlap {
+		p.Warnings = append(p.Warnings, "invoice_kwh_overlap")
+	}
+	return err
+}
+
+func buildPreview(ctx context.Context, q Querier, clubID string, r Round) (Preview, error) {
+	s, err := GetSettings(ctx, q, clubID)
+	if err != nil {
+		return Preview{}, err
+	}
+	p := Preview{Round: r, MarkupPercent: s.MarkupPercent, MinInvoiceAmount: s.MinInvoiceAmount,
+		Members: []PreviewMember{}, Missing: []string{}, Warnings: []string{}}
+	if r.Status == RoundIssued && r.MarkupPercent != nil && r.MinInvoice != nil {
+		p.MarkupPercent, p.MinInvoiceAmount = *r.MarkupPercent, *r.MinInvoice
+	}
+	if err := previewCost(ctx, q, &p, r); err != nil {
+		return Preview{}, err
 	}
 	var unitOre int64
 	if len(p.Missing) == 0 {

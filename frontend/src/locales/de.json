@@ -2839,7 +2839,9 @@
       "noInvoices": "Keine gespeicherte Eingangsrechnung mit Betrag und kWh betrifft Verbrauch im Zeitraum.",
       "invoiceRowElsewhere": "Ihre Bankzahlung zählt in einer anderen Abrechnung",
       "tickedInvoiceSum": "Angekreuzte Rechnungen: {amount} kr, {kwh} kWh",
-      "purchasedFromInvoices": "Leer lassen, um die {kwh} kWh der angekreuzten Rechnungen zu nutzen."
+      "purchasedFromInvoices": "Leer lassen, um die {kwh} kWh der angekreuzten Rechnungen zu nutzen.",
+      "costOnly": "nur Kosten, keine kWh",
+      "warning_invoice_kwh_overlap": "Zwei angekreuzte Rechnungen mit kWh betreffen dieselben Monate. Ihre kWh könnten derselbe Strom doppelt sein (eine Energie- und eine Netzrechnung). Entfernen Sie ein Kreuz, leeren Sie die kWh der Netzrechnung oder geben Sie die gekauften kWh ein."
     }
   }
 }

@@ -2810,7 +2810,9 @@
       "noInvoices": "Żadna zapisana faktura zakupowa z kwotą i kWh nie dotyczy zużycia w okresie.",
       "invoiceRowElsewhere": "Jej płatność bankowa jest liczona w innym rozliczeniu",
       "tickedInvoiceSum": "Zaznaczone faktury: {amount} kr, {kwh} kWh",
-      "purchasedFromInvoices": "Zostaw puste, aby użyć {kwh} kWh z zaznaczonych faktur."
+      "purchasedFromInvoices": "Zostaw puste, aby użyć {kwh} kWh z zaznaczonych faktur.",
+      "costOnly": "tylko koszt, bez kWh",
+      "warning_invoice_kwh_overlap": "Dwie zaznaczone faktury z kWh dotyczą tych samych miesięcy. Ich kWh może być tym samym prądem liczonym dwa razy (faktura za energię i za sieć). Odznacz jedną, wyczyść kWh na fakturze za sieć lub wpisz kupione kWh."
     }
   }
 }

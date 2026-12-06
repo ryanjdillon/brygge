@@ -61,7 +61,14 @@ func TestRoundTakesCostAndKWhFromSupplierInvoices(t *testing.T) {
 	oct25 := newInvoice(t, c, supplierID, "1001", "2025-10-01", "2025-10-31", 600, kwhPtr(1000), nil)
 	oct26 := newInvoice(t, c, supplierID, "1002", "2026-10-01", "2026-10-31", 400, kwhPtr(1000), &f.bankRow)
 	old := newInvoice(t, c, supplierID, "1003", "2024-01-01", "2024-01-31", 300, kwhPtr(500), nil)
-	newInvoice(t, c, supplierID, "1004", "2026-06-01", "2026-06-30", 999, nil, nil) // no kWh: not offered
+	// No kWh, but the supplier's invoices carry kWh: offered as cost only.
+	costOnly := newInvoice(t, c, supplierID, "1004", "2026-06-01", "2026-06-30", 999, nil, nil)
+	// Another supplier with no kWh at all (insurance, say): not offered.
+	var otherID string
+	if err := c.Pool.QueryRow(ctx, `INSERT INTO suppliers (club_id, name) VALUES ($1, 'Forsikring AS') RETURNING id`, c.ID).Scan(&otherID); err != nil {
+		t.Fatal(err)
+	}
+	newInvoice(t, c, otherID, "5001", "2026-01-01", "2026-12-31", 2000, nil, nil)
 
 	start := day("2025-10-14")
 	r := f.newRound(t, &start, "2026-11-03")
@@ -69,7 +76,7 @@ func TestRoundTakesCostAndKWhFromSupplierInvoices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cands) != 2 || cands[0].ID != oct25 || cands[1].ID != oct26 {
+	if len(cands) != 3 || cands[0].ID != oct25 || cands[1].ID != costOnly || cands[2].ID != oct26 {
 		t.Fatalf("candidates = %+v", cands)
 	}
 
@@ -176,5 +183,91 @@ func TestLateLinkedBankRowIsNotCountedTwice(t *testing.T) {
 		if cand.ID == f.bankRow && !cand.InvoiceCounted {
 			t.Fatalf("candidate %+v not marked as paid for a counted invoice", cand)
 		}
+	}
+}
+
+// A cost-only invoice (no kWh) adds its cost but no kWh; two ticked
+// invoices with kWh for the same usage raise a warning, as their kWh may be
+// the same power twice (an energy and a grid invoice).
+func TestCostOnlyInvoiceAndKWhOverlapWarning(t *testing.T) {
+	f := newBillingFixture(t)
+	c := f.c
+	ctx := context.Background()
+	var energy, grid string
+	if err := c.Pool.QueryRow(ctx, `INSERT INTO suppliers (club_id, name) VALUES ($1, 'Energi AS') RETURNING id`, c.ID).Scan(&energy); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Pool.QueryRow(ctx, `INSERT INTO suppliers (club_id, name) VALUES ($1, 'Nett AS') RETURNING id`, c.ID).Scan(&grid); err != nil {
+		t.Fatal(err)
+	}
+	e := newInvoice(t, c, energy, "3001", "2026-10-01", "2026-10-31", 600, kwhPtr(1000), nil)
+	gKWh := newInvoice(t, c, grid, "4001", "2026-10-01", "2026-10-31", 300, kwhPtr(1000), nil)
+	gCost := newInvoice(t, c, grid, "4002", "2026-09-01", "2026-09-30", 200, nil, nil)
+	start := day("2025-10-14")
+	r := f.newRound(t, &start, "2026-11-03")
+
+	got, err := setInvoices(t, c, r.ID, e, gCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.SupplierInvoiceCost != 800 || got.SupplierInvoiceKWh == nil || *got.SupplierInvoiceKWh != 1000 {
+		t.Fatalf("cost-only: %+v", got)
+	}
+	p, err := BuildPreview(ctx, c.Pool, c.ID, r.ID)
+	if err != nil || len(p.Warnings) != 0 {
+		t.Fatalf("warnings = %v, %v", p.Warnings, err)
+	}
+
+	if _, err := setInvoices(t, c, r.ID, e, gKWh); err != nil {
+		t.Fatal(err)
+	}
+	p, err = BuildPreview(ctx, c.Pool, c.ID, r.ID)
+	if err != nil || len(p.Warnings) != 1 || p.Warnings[0] != "invoice_kwh_overlap" {
+		t.Fatalf("warnings = %v, %v", p.Warnings, err)
+	}
+	// A typed kWh does not use the invoices' kWh, so no warning.
+	typed := 1500.0
+	if err := inTx(t, c.Pool, func(ctx context.Context, tx pgx.Tx) error {
+		_, _, err := UpdateRound(ctx, tx, c.ID, r.ID, RoundPatch{PurchasedKWh: &typed})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	p, err = BuildPreview(ctx, c.Pool, c.ID, r.ID)
+	if err != nil || len(p.Warnings) != 0 {
+		t.Fatalf("warnings with a typed kWh = %v, %v", p.Warnings, err)
+	}
+}
+
+// Ticking an invoice locks it until the round's transaction ends, so an
+// edit (which takes the invoice FOR UPDATE) waits and then sees it counted.
+func TestSetRoundInvoicesLocksTheInvoices(t *testing.T) {
+	f := newBillingFixture(t)
+	c := f.c
+	ctx := context.Background()
+	var supplierID string
+	if err := c.Pool.QueryRow(ctx, `INSERT INTO suppliers (club_id, name) VALUES ($1, 'Energi AS') RETURNING id`, c.ID).Scan(&supplierID); err != nil {
+		t.Fatal(err)
+	}
+	inv := newInvoice(t, c, supplierID, "6001", "2026-10-01", "2026-10-31", 600, kwhPtr(1000), nil)
+	start := day("2025-10-14")
+	r := f.newRound(t, &start, "2026-11-03")
+
+	tx, err := c.Pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, _, err := SetRoundInvoices(ctx, tx, c.ID, r.ID, []string{inv}); err != nil {
+		t.Fatal(err)
+	}
+	other, err := c.Pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = other.Rollback(ctx) }()
+	_, err = other.Exec(ctx, `SELECT id FROM supplier_invoices WHERE id = $1 FOR UPDATE NOWAIT`, inv)
+	if err == nil {
+		t.Fatal("an edit could lock the invoice while a round ticks it")
 	}
 }

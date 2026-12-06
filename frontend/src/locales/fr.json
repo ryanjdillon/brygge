@@ -2838,7 +2838,9 @@
       "noInvoices": "Aucune facture fournisseur enregistrée avec montant et kWh ne concerne une consommation de la période.",
       "invoiceRowElsewhere": "Son paiement bancaire compte dans une autre facturation",
       "tickedInvoiceSum": "Factures cochées : {amount} kr, {kwh} kWh",
-      "purchasedFromInvoices": "Laissez vide pour utiliser les {kwh} kWh des factures cochées."
+      "purchasedFromInvoices": "Laissez vide pour utiliser les {kwh} kWh des factures cochées.",
+      "costOnly": "coût seul, sans kWh",
+      "warning_invoice_kwh_overlap": "Deux factures cochées avec kWh portent sur les mêmes mois. Leurs kWh peuvent être la même électricité comptée deux fois (une facture d'énergie et une de réseau). Décochez-en une, videz les kWh de la facture de réseau ou saisissez les kWh achetés."
     }
   }
 }

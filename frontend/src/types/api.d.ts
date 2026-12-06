@@ -972,7 +972,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Supplier invoices with an amount and kWh whose usage overlaps the cost period (BRY-737) */
+        /** Supplier invoices with an amount whose usage overlaps the cost period, with kWh or from a supplier whose invoices carry kWh (BRY-737) */
         get: operations["admin-list-power-round-supplier-invoices"];
         /**
          * Set the supplier invoices a draft round counts as cost and kWh (treasurer, admin; fresh TOTP)
@@ -6203,7 +6203,10 @@ export interface components {
             /** Format: date */
             invoice_date: string | null;
             invoice_number: string;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description null: a cost-only invoice of a power supplier (for example a separate grid invoice); it adds cost, no kWh.
+             */
             kwh: number | null;
             /** Format: date */
             period_from: string | null;
@@ -6326,6 +6329,8 @@ export interface components {
             total_amount: number;
             /** Format: double */
             unit_price: number | null;
+            /** @description Things to check before issuing: invoice_kwh_overlap when two ticked invoices with kWh bill overlapping usage and their kWh is the purchased kWh. */
+            warnings: "invoice_kwh_overlap"[];
         };
         PowerPreviewLine: {
             /** Format: double */

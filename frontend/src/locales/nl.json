@@ -2839,7 +2839,9 @@
       "noInvoices": "Geen opgeslagen inkoopfactuur met bedrag en kWh betreft verbruik in de periode.",
       "invoiceRowElsewhere": "De bankbetaling telt in een andere afrekening",
       "tickedInvoiceSum": "Aangevinkte facturen: {amount} kr, {kwh} kWh",
-      "purchasedFromInvoices": "Laat leeg om de {kwh} kWh van de aangevinkte facturen te gebruiken."
+      "purchasedFromInvoices": "Laat leeg om de {kwh} kWh van de aangevinkte facturen te gebruiken.",
+      "costOnly": "alleen kosten, geen kWh",
+      "warning_invoice_kwh_overlap": "Twee aangevinkte facturen met kWh betreffen dezelfde maanden. Hun kWh kan dezelfde stroom twee keer zijn (een energie- en een netfactuur). Vink er een uit, maak de kWh van de netfactuur leeg of vul de ingekochte kWh in."
     }
   }
 }
