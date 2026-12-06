@@ -11,6 +11,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -75,6 +76,9 @@ func (h *SupplierInvoiceHandler) MountRoutes(r chi.Router, moneyGate ...func(htt
 	r.Route("/supplier-invoices", func(r chi.Router) {
 		r.Get("/", h.HandleList)
 		r.With(moneyGate...).Post("/upload", h.HandleUpload)
+		// Static paths before {invoiceID}.
+		r.Get("/matches", h.HandleMatches)
+		r.With(moneyGate...).Post("/confirm", h.HandleConfirm)
 		r.Get("/{invoiceID}", h.HandleGet)
 		r.Get("/{invoiceID}/pdf", h.HandleGetPDF)
 		r.With(moneyGate...).Put("/{invoiceID}", h.HandleUpdate)
@@ -131,6 +135,12 @@ var supplierInvoiceStatus = map[string]int{
 	supplierinvoice.CodeDuplicatePDF:      http.StatusConflict,
 	supplierinvoice.CodeInvoiceBooked:     http.StatusConflict,
 	supplierinvoice.CodeSupplierHasRecord: http.StatusConflict,
+	supplierinvoice.CodeInvoiceIncomplete: http.StatusConflict,
+	supplierinvoice.CodeReferencePeriod:   http.StatusConflict,
+	supplierinvoice.CodeAccountMissing:    http.StatusConflict,
+	supplierinvoice.CodeNotCandidate:      http.StatusConflict,
+	supplierinvoice.CodeBankRowTaken:      http.StatusConflict,
+	supplierinvoice.CodeBookingRefused:    http.StatusConflict,
 }
 
 // fail answers a failed request and reports whether it did: a refusal with
@@ -358,8 +368,16 @@ func (h *SupplierInvoiceHandler) uploadOne(r *http.Request, claims *auth.Claims,
 }
 
 // extractText returns the PDF's text layer for the parsers, or "" when it
-// has none (BRY-731 adds the reader).
-func (h *SupplierInvoiceHandler) extractText(_ []byte) string { return "" }
+// has none (a scan) or the reader fails: the invoice is then stored for
+// manual entry.
+func (h *SupplierInvoiceHandler) extractText(data []byte) string {
+	text, err := supplierinvoice.ExtractText(data)
+	if err != nil {
+		h.log.Info().Err(err).Msg("supplier invoice: no text layer; manual entry")
+		return ""
+	}
+	return text
+}
 
 // removeObject deletes an object nothing links to, logging a failure.
 func (h *SupplierInvoiceHandler) removeObject(ctx context.Context, key string) {
@@ -501,4 +519,171 @@ func (h *SupplierInvoiceHandler) HandleDeleteSupplier(w http.ResponseWriter, r *
 		"name": s.Name, "account_code": s.AccountCode,
 	})
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// Matching and booking (BRY-731) ------------------------------------------------
+
+// maxConfirmItems caps the matches one confirm books.
+const maxConfirmItems = 100
+
+// HandleMatches proposes a bank row for each unmatched invoice. Nothing is
+// stored: a later bank import gives new proposals.
+func (h *SupplierInvoiceHandler) HandleMatches(w http.ResponseWriter, r *http.Request) {
+	claims, ok := h.claims(w, r)
+	if !ok {
+		return
+	}
+	items, err := supplierinvoice.Proposals(r.Context(), h.db, claims.ClubID)
+	if h.fail(w, err, "propose matches") {
+		return
+	}
+	JSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+type confirmItem struct {
+	InvoiceID string `json:"invoice_id"`
+	BankRowID string `json:"bank_row_id"`
+}
+
+type confirmRequest struct {
+	Items []confirmItem `json:"items"`
+}
+
+// confirmOutcome is one match's result in a confirm.
+type confirmOutcome struct {
+	InvoiceID string                         `json:"invoice_id"`
+	Status    string                         `json:"status"` // booked | linked | refused
+	Code      string                         `json:"code,omitempty"`
+	Error     string                         `json:"error,omitempty"`
+	Result    *supplierinvoice.ConfirmResult `json:"result,omitempty"`
+	// Voucher: attached (the PDF is now the bilag's voucher), kept (the
+	// bilag had one) or none (a reference year).
+	Voucher string `json:"voucher,omitempty"`
+}
+
+// HandleConfirm books the matches the treasurer confirmed, each in its own
+// transaction: one refused match does not stop the others. Each booking
+// goes through the Tildel path and gets the invoice PDF as its voucher.
+func (h *SupplierInvoiceHandler) HandleConfirm(w http.ResponseWriter, r *http.Request) {
+	claims, ok := h.claims(w, r)
+	if !ok || !h.storeReady(w) {
+		return
+	}
+	var req confirmRequest
+	if !decodeBody(w, r, &req) {
+		return
+	}
+	if len(req.Items) == 0 || len(req.Items) > maxConfirmItems {
+		JSON(w, http.StatusBadRequest, map[string]string{
+			"error": fmt.Sprintf("send 1 to %d matches", maxConfirmItems), "code": "invalid_items",
+		})
+		return
+	}
+	seen := map[string]bool{}
+	out := make([]confirmOutcome, 0, len(req.Items))
+	for _, it := range req.Items {
+		if _, err := uuid.Parse(it.InvoiceID); err != nil {
+			out = append(out, confirmOutcome{InvoiceID: it.InvoiceID, Status: "refused", Code: supplierinvoice.CodeNotFound, Error: "supplier invoice not found"})
+			continue
+		}
+		if _, err := uuid.Parse(it.BankRowID); err != nil || seen[strings.ToLower(it.BankRowID)] {
+			out = append(out, confirmOutcome{InvoiceID: it.InvoiceID, Status: "refused", Code: supplierinvoice.CodeNotCandidate, Error: "the bank row is missing or named twice"})
+			continue
+		}
+		seen[strings.ToLower(it.BankRowID)] = true
+		out = append(out, h.confirmOne(r, claims, it))
+	}
+	JSON(w, http.StatusOK, map[string]any{"results": out})
+}
+
+func refusedConfirm(id string, err error) confirmOutcome {
+	var refused *supplierinvoice.Error
+	if errors.As(err, &refused) {
+		return confirmOutcome{InvoiceID: id, Status: "refused", Code: refused.Code, Error: refused.Message}
+	}
+	return confirmOutcome{InvoiceID: id, Status: "refused", Code: "internal", Error: "internal error"}
+}
+
+func (h *SupplierInvoiceHandler) confirmOne(r *http.Request, claims *auth.Claims, it confirmItem) confirmOutcome {
+	ctx := r.Context()
+	inv, err := supplierinvoice.GetInvoice(ctx, h.db, claims.ClubID, it.InvoiceID)
+	if err != nil {
+		if supplierinvoice.CodeOf(err) == "" {
+			h.log.Error().Err(err).Msg("supplier invoice confirm: load")
+		}
+		return refusedConfirm(it.InvoiceID, err)
+	}
+	// Read the PDF before the transaction, so no lock waits on the store.
+	if !strings.HasPrefix(inv.PDFKey(), supplierInvoicePrefix(claims.ClubID)) {
+		return confirmOutcome{InvoiceID: inv.ID, Status: "refused", Code: "voucher_unavailable", Error: "the invoice PDF is not in the club's folder"}
+	}
+	pdf, err := h.s3.Get(ctx, inv.PDFKey())
+	if err != nil {
+		h.log.Error().Err(err).Str("invoice_id", inv.ID).Msg("supplier invoice confirm: read PDF")
+		return confirmOutcome{InvoiceID: inv.ID, Status: "refused", Code: "voucher_unavailable", Error: "the invoice PDF could not be read"}
+	}
+
+	var (
+		res        supplierinvoice.ConfirmResult
+		voucherKey string
+		voucher    = "kept"
+	)
+	err = h.inTx(ctx, func(ctx context.Context, tx pgx.Tx) (err error) {
+		if res, err = supplierinvoice.Confirm(ctx, tx, claims.ClubID, claims.UserID, inv.ID, it.BankRowID); err != nil {
+			return err
+		}
+		if !res.NeedsVoucher {
+			if !res.Linked {
+				voucher = "none"
+			}
+			return nil
+		}
+		key := journalAttachmentPrefix(claims.ClubID, res.JournalEntryID) + uuid.NewString() + "-" + inv.PDFFilename
+		if err = h.s3.Upload(ctx, key, bytes.NewReader(pdf), int64(len(pdf)), "application/pdf"); err != nil {
+			return fmt.Errorf("store voucher: %w", err)
+		}
+		voucherKey = key
+		linked, err := supplierinvoice.LinkVoucherTx(ctx, tx, claims.ClubID, res.JournalEntryID, key)
+		if err != nil {
+			return err
+		}
+		if linked {
+			voucher = "attached"
+		}
+		return nil
+	})
+	if err != nil {
+		if voucherKey != "" {
+			h.removeObject(ctx, voucherKey)
+		}
+		if supplierinvoice.CodeOf(err) == "" {
+			h.log.Error().Err(err).Str("invoice_id", inv.ID).Msg("supplier invoice confirm")
+		}
+		return refusedConfirm(inv.ID, err)
+	}
+
+	status := "booked"
+	if res.Linked {
+		status = "linked"
+	}
+	h.logAudit(r, claims, audit.ActionSupplierInvoiceBooked, supplierInvoiceResource, inv.ID, map[string]any{
+		"bank_row_id": res.BankRowID, "journal_entry_id": res.JournalEntryID, "account_code": res.AccountCode,
+		"linked": res.Linked, "voucher": voucher, "amount": inv.Amount, "invoice_number": inv.InvoiceNumber,
+	})
+	if !res.Linked {
+		// The same row a Tildel "Lag bilag" writes, so the bank row's trail
+		// reads alike whichever screen booked it.
+		h.logAudit(r, claims, audit.ActionBankRowAssignedAccount, "bank_import_row", res.BankRowID, map[string]any{
+			"account_code": res.AccountCode, "kind": "expense", "description": res.Description,
+			"journal_entry_id": res.JournalEntryID, "via": "supplier_invoice", "supplier_invoice_id": inv.ID,
+		})
+	}
+	if voucher == "attached" {
+		h.logAudit(r, claims, audit.ActionJournalAttachmentUploaded, "journal_entry", res.JournalEntryID, map[string]any{
+			"entry_status": "posted", "object_id": path.Base(voucherKey), "filename": inv.PDFFilename,
+			"content_type": "application/pdf", "size": len(pdf), "money_gated": true,
+			"via": "supplier_invoice", "supplier_invoice_id": inv.ID,
+		})
+	}
+	return confirmOutcome{InvoiceID: inv.ID, Status: status, Result: &res, Voucher: voucher}
 }

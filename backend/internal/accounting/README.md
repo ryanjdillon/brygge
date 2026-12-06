@@ -328,6 +328,7 @@ Full list: [`../../../docs/developer/reference/invariants.md`](../../../docs/dev
 
 ## Common misses
 
+- **A supplier invoice books through `AssignBankRowToAccountTx`** (BRY-731), the transaction-scoped body of `AssignBankRowToAccount` (Tildel's Lag bilag). Change the Lag bilag booking there, and both paths change together; do not copy it.
 - **A bank row a power billing round counts stays** (BRY-722). `InPowerRoundSQL` marks it: the two re-imports never delete it and skip its twin in the file, `DismissBankRow` refuses it with `ErrBankRowInPowerRound`, and `SupersedeProvisionalBankRows` moves the count to the settled row before it dismisses a provisional one. A new path that deletes, dismisses or replaces bank rows checks it too, or the payment can count in two rounds.
 
 - **A new automatic pass goes in two places.** Add it to `RunAutomaticBooking` (or decide in its README section why the run leaves it to a person) **and** mirror its row set in `WaitingFiscalYears` (`period_waiting.go`), or the run books rows nobody was told about, or the treasurer is told about rows nothing books. An automatic pass never calls a person-only undo, never takes its actor from a request, and runs its post-commit writes on `postCommitContext`.

@@ -34,7 +34,7 @@ type Parser interface {
 
 // Parsers are the parsers an upload tries, in order. The first that
 // detects the text parses it.
-var Parsers = []Parser{}
+var Parsers = []Parser{fjordkraftParser{}}
 
 // detect returns the first parser that recognises text, or nil.
 func detect(text string) Parser {

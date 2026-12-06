@@ -1,8 +1,11 @@
 # Booking supplier invoices (inngående fakturaer)
 
-> Audience: the club treasurer. This guide covers the bills the club pays: power, insurance, repairs, software. It shows how they get into the books in Brygge today, where to keep the PDF, and what is planned.
+> Audience: the club treasurer. This guide covers the bills the club pays: power, insurance, repairs, software. It shows how they get into the books in Brygge, and where the PDF is kept.
 
-Brygge has no supplier register and no inbox for supplier invoices yet. A supplier invoice enters the books through the bank. Pay it in the online bank and import the bank statement. Then book the outgoing payment to a cost account in **Tildel**.
+A supplier invoice enters the books through the bank. Pay it in the online bank and import the bank statement. Then book the outgoing payment to a cost account. There are two ways:
+
+- **Many invoices with PDFs:** upload the PDFs on the **Inngående fakturaer** tab. Brygge reads them, finds the bank payment for each one, and books the ones you confirm, with the PDF attached. See [Upload invoices in a batch](#5-upload-invoices-in-a-batch).
+- **One payment at a time:** book the row in **Tildel** with **Lag bilag**. See [Book the payment in Tildel](#3-book-the-payment-in-tildel).
 
 ## 1. Pay the invoice in the online bank
 
@@ -56,17 +59,72 @@ A year kept in the club's previous system is a reference year in Brygge. Its inc
 
 Bokføringsloven requires documentation for each booking. In Brygge a bilag holds one voucher file: PDF, JPEG, PNG, WebP or HEIC, up to 10 MB.
 
-Today the app attaches a voucher only to a bilag you make with **Nytt bilag** on the **Bilag** page. The field is **Bilag / Kvittering**. The bilag that **Lag bilag** makes in **Tildel** has no upload button. The server accepts a first voucher on a posted bilag from a treasurer or an admin. It asks for a fresh authenticator code. No screen offers it yet. A voucher on a posted bilag is never replaced, and a reference year takes none.
+- A bilag booked from **Inngående fakturaer** gets the invoice PDF as its voucher. Nothing more to do.
+- A bilag you make with **Nytt bilag** on the **Bilag** page takes a file in the field **Bilag / Kvittering**.
+- A bilag that **Lag bilag** made in **Tildel** has no upload button. Upload the invoice PDF on **Inngående fakturaer** and confirm it against the same bank payment: Brygge links the invoice to that bilag and attaches the PDF when the bilag has no voucher. It does not book a second time.
 
-Until a button exists:
-
-1. Keep the PDF in the club's document archive.
-2. Name the file with the bilag number and the supplier, for example `bilag-412-fjordkraft-123456.pdf`. The bilag number shows on the **Bilag** page.
-3. Put the supplier's invoice number in the bilag's **Beskrivelse**, so the auditor can find the PDF from the bilag.
+A voucher on a posted bilag is never replaced, and a reference year takes none.
 
 Do not make a second bilag with **Nytt bilag** for an invoice you booked in **Tildel**. That books the cost twice.
 
 A bilag with a voucher shows a paperclip on the **Bilag** page. Click it (**Vis bilag / kvittering**) to open the file.
+
+## 5. Upload invoices in a batch
+
+Open **Regnskap → Bank og Vipps** and the **Inngående fakturaer** tab. You need the treasurer or admin role. Each button asks for your authenticator code first. Board members can see the list but not change it.
+
+### Upload
+
+1. Drop the PDFs on the upload area, or click it and choose them. Many at once is fine. Each file is at most 10 MB.
+2. Click **Last opp**.
+
+Brygge tells you how many it stored, how many it read automatically, and how many were stored already. A file uploaded twice, or a second invoice with a number the supplier already has, is not stored again. A file that is not a PDF, or is too large, is listed with the reason.
+
+Brygge reads the text in the PDF. For a supplier it knows (today: **Fjordkraft**), it fills in the invoice number, invoice date, due date, usage period, amount, KID and kWh. The first Fjordkraft invoice adds Fjordkraft as a supplier, with the cost account 6300 Strøm og oppvarming when your chart of accounts has it.
+
+A scanned PDF has no text, and another supplier's layout is not known yet. Such an invoice gets the status **Må fylles ut**.
+
+### Fill in what is missing
+
+1. In the list, click **Rediger** on an invoice with **Må fylles ut**. The list shows which fields are missing.
+2. Click **Åpne PDF-en** to see the invoice.
+3. Choose the supplier, and type the invoice number, the dates and the amount to pay. The usage period, KID and kWh are optional. The kWh is used by [power billing](power-billing.md).
+4. Click **Lagre**.
+
+Add a supplier that is not in the list under **Leverandører** at the bottom of the tab. Choose its cost account there too. A supplier without a cost account cannot be booked.
+
+### Confirm the matches
+
+Under **Avstem mot bankbetalinger**, Brygge proposes a bank payment for each invoice that waits. A payment fits when:
+
+- it is an outgoing payment of exactly the invoice amount,
+- its date is from 7 days before to 30 days after the due date,
+- it is not dismissed, and pays no other invoice.
+
+A payment with the invoice's KID comes first, then one with the invoice number in the bank text, then the date nearest the due date. A payment goes to one invoice only.
+
+The labels on each proposal tell you why it fits: **KID stemmer**, **Fakturanummer i banktekst**. **Allerede bokført som bilag N** means you booked the payment in **Tildel** before; confirming links the invoice to that bilag. **En annen betaling passer like godt** means two payments fit equally well: check it before you tick it.
+
+1. Tick the proposals to book. The clear ones are ticked already.
+2. Click **Bokfør valgte**. The dialog shows the number and the total.
+3. Click to confirm.
+
+Each invoice is booked like **Lag bilag** in **Tildel**: debit the supplier's cost account, credit the bank account, dated the bank date, with the text "Supplier faktura number, period". The PDF becomes the bilag's voucher. The payment leaves **Tildel**. Brygge never books an invoice you have not confirmed.
+
+A proposal that can no longer be booked is listed with the reason, for example a closed year or a supplier without a cost account. The others are booked.
+
+An invoice with no proposal waits. Import the next bank statement, and Brygge tries again when you open the tab.
+
+There is no undo in the app (BRY-735). Correct a wrong account with a new bilag, as in [Book the payment in Tildel](#3-book-the-payment-in-tildel).
+
+### Statuses
+
+| Status | Meaning |
+|---|---|
+| **Må fylles ut** | A field the booking needs is missing: supplier, invoice number, invoice date, due date or amount. |
+| **Venter på bank** | Complete. It waits for its bank payment and your confirm. |
+| **Referanseår** | The invoice date is in a reference year. Brygge keeps the PDF and the data for cost analysis, but does not book it. Book that year's costs in **Tildel** as before. |
+| **Bokført** | A posted bilag books it. The list shows the bilag number. It cannot change or be deleted. |
 
 ## Getting PDFs from a supplier portal: Fjordkraft Min Bedrift
 
@@ -82,18 +140,18 @@ The public pages do not name the menus. Check in the portal for these steps:
 2. Look for an account statement (it may be **Last ned kontoutdrag**). It lists every invoice and payment, so you can check that no invoice is missing.
 3. Look under **Rapporter** for consumption per month in kWh. The power support application needs the kWh (see [vat.md](vat.md#frivillig-strømstøtte-power-support)).
 
-Then name each PDF as in [Keep the PDF](#4-keep-the-pdf). Owner task: KBL-44.
+Then upload the PDFs on the **Inngående fakturaer** tab (see [Upload invoices in a batch](#5-upload-invoices-in-a-batch)). Owner task: KBL-44.
+
+A Fjordkraft Bedrift invoice ("Strøm og nettleie") shows the energy from Fjordkraft and the grid rent (nettleie) from the local grid company on one invoice, each with its own lines, plus fees such as a paper invoice fee, and 25 % MVA on all of it. The amount to pay is the total with MVA and fees. Brygge stores that amount, and the kWh of the energy lines.
 
 ## Planned
 
-These are planned and do not exist yet:
-
-- **Supplier invoice record** (BRY-730): a record per supplier invoice in Brygge, with its PDF.
-- **Batch upload with matching** (BRY-731): upload many supplier PDFs at once. Brygge matches each one to its bank row in **Tildel**.
 - **Cost report per supplier** (BRY-732): costs per supplier and account, over several years.
+- More suppliers that Brygge reads automatically. Until then, fill in the fields by hand.
 
 ## Related
 
 - [faktura.md](faktura.md#reconciliation-tips) — Tildel, bank import and reconciliation in depth
 - [vat.md](vat.md) — MVA status and momskompensasjon, which reads the costs you book here
 - [migrating-from-previous-system.md](migrating-from-previous-system.md) — reference years
+- [power-billing.md](power-billing.md) — a billing round can take its cost and kWh from the invoices stored here

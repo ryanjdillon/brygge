@@ -16,6 +16,18 @@ The invoices the club pays to its suppliers (BRY-730, project P-BRY-97): supplie
 - **Manual entry** (`UpdateInvoice`) replaces every field, sets `parse_source = manual`, and refuses a booked invoice (`invoice_booked`). A period needs both ends. A KID keeps digits only (spaces dropped). Amounts round to øre, kWh to 3 decimals.
 - `DeleteInvoice` refuses a booked invoice; the handler then deletes the PDF.
 
+## Reading the PDF (BRY-731)
+
+- `ExtractText` reads the text layer with [`github.com/ledongthuc/pdf`](https://github.com/ledongthuc/pdf) (pure Go, BSD-3, no external program). That reader gives every glyph of one show-text operator the operator's start point when the font has no width table, so `pageLines` rebuilds the lines itself: glyphs at one point form a run, runs on one baseline (2 pt tolerance) form a line, left to right with two spaces between runs, lines top to bottom, pages split by a form feed. At most 10 pages and 256 KiB of text. A reader error or panic is `ErrNoText`, and the invoice is stored for manual entry.
+- `Parsers` are tried in order; the first whose `Detect` is true fills the fields (`Parse`), which `sanitizeFields` then cleans so a misread field cannot block the row. `parse_source` is `parsed`.
+- **Fjordkraft** (`fjordkraft.go`): detected by "Fjordkraft AS" and "Fakturanummer:". The invoice number is the one after "Fakturanummer:" (the grid company's own invoice number on the same invoice has no colon). KID, due date and amount come from the payment table (header `KID-nummer  Kontonummer  Trekkdato|Forfallsdato  Beløp kr` and the line under it); the amount falls back to the first "Sum inkl. mva" (page 1, with the fees). kWh is the sum of the "Din strømpris" lines, else the summary's whole "Forbruk". The usage period is the earliest start to the latest end of the line periods, and the end is made inclusive (a line period `01.06.26 - 01.07.26` with "30 dager" is June). The tests use a synthetic invoice in the same layout (`fjordkraft_test.go`), also drawn as a PDF.
+
+## Matching and booking (BRY-731)
+
+- `Proposals` lists every unmatched invoice with the best free bank row (`candidateSQL`; ranked by `score`: KID in the row 4, invoice number in its text 2, an unbooked row 1, then the date nearest the due date). `assign` gives each row to one invoice, best pairs first. `Ambiguous` marks an equal free alternative. Nothing is stored.
+- `Confirm` books one pair; see the invariant "A supplier invoice books only on confirm, through the Tildel path, once". The bilag text is `bookingText`: "Supplier faktura Number, dd.mm.yyyy–dd.mm.yyyy".
+- A reference-year invoice (by its invoice date) or bank row is never proposed or booked. The issue asked for the record and PDF to be kept but not booked; the year's costs are still booked in Tildel's Referanseår mode.
+
 ## Common misses
 
 - A new refusal code needs a status in `handlers/supplier_invoices.go` (`supplierInvoiceStatus`, default 400), a row in [enums.md](../../../docs/developer/reference/enums.md#supplier-invoice-refusal-codes-no-column-bry-730) and the SPA's error words in all 8 locale files.
