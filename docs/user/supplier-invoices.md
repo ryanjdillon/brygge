@@ -25,16 +25,27 @@ Supplier payments are outgoing rows. Brygge never books an outgoing row to a cos
 1. Open the **Tildel** tab. Find the row by the supplier's name, the text or the amount in the search box.
 2. Click **Lag bilag** on the row.
 3. Pick the cost account. The search box finds accounts by number, name or price item. For an outgoing row it lists only cost accounts. Type part of the account number or a word from its name.
-4. Write a **Beskrivelse** that names the supplier and the invoice number, for example "Fjordkraft faktura 123456, mars". Without it the bilag text is "Manuell tildeling:" and the bank text.
+4. Check the **Beskrivelse**. It starts filled with the bank text. Change it to name the supplier and the invoice number, for example "Fjordkraft faktura 123456, mars".
 5. Click **Tildel** on the account.
 
-Brygge posts the bilag at once, dated the bank date: debit the cost account, credit the bank account. The row leaves **Tildel**. **Angre** on the row voids the bilag and puts the row back.
+Brygge posts the bilag at once, dated the bank date: debit the cost account, credit the bank account. The row leaves **Tildel**.
+
+Book supplier invoices one row at a time. If you select several rows, the one **Beskrivelse** goes on every bilag.
+
+**There is no undo in the app today** (BRY-735). The row has no **Angre** once it leaves **Tildel**. The **Bilag** page refuses to annul a bilag that is linked to a bank row. If you picked the wrong account, correct it with a new bilag:
+
+1. On the **Bilag** page, click **Nytt bilag**.
+2. Use the same date. Debit the right account and credit the wrong account, with the same amount.
+3. In **Beskrivelse**, name the bilag you correct, for example "Retting av bilag 412: feil konto".
+4. Click **Poster**.
+
+To book the row again from scratch, ask the developer.
 
 Rules that apply:
 
 - The year must exist and be open. A closed year refuses the booking.
 - A row marked **Mulig par** seems to belong with another row, for example a refund from the same supplier. Book them together; see [Rows that belong together](faktura.md#rows-that-belong-together-mogleg-par).
-- A refund from a supplier is an incoming row. For an incoming row, **Lag bilag** lists only income accounts. If the refund shows **Mulig par** with its payment, book the two rows together. Then you can pick any account except a bank account.
+- A refund from a supplier is an incoming row. For an incoming row, **Lag bilag** lists only income accounts. If the refund shows **Mulig par** with its payment, book the two rows together. Then you can pick any account except a bank account and 1500 Kundefordringer.
 - **Lag bilag** records no MVA amount. The documented model for momskompensasjon needs the MVA per cost (see [vat.md](vat.md#momskompensasjon-vat-compensation)).
 
 ### A reference year
@@ -45,7 +56,7 @@ A year kept in the club's previous system is a reference year in Brygge. Its inc
 
 Bokføringsloven requires documentation for each booking. In Brygge a bilag holds one voucher file: PDF, JPEG, PNG, WebP or HEIC, up to 10 MB.
 
-Today the app attaches a voucher only to a bilag you make with **Nytt bilag** on the **Bilag** page. The field is **Bilag / Kvittering**. The bilag that **Lag bilag** makes in **Tildel** has no upload button. The server accepts a first voucher on a posted bilag from a treasurer, after a fresh authenticator code. No screen offers it yet. A voucher on a posted bilag is never replaced, and a reference year takes none.
+Today the app attaches a voucher only to a bilag you make with **Nytt bilag** on the **Bilag** page. The field is **Bilag / Kvittering**. The bilag that **Lag bilag** makes in **Tildel** has no upload button. The server accepts a first voucher on a posted bilag from a treasurer or an admin. It asks for a fresh authenticator code. No screen offers it yet. A voucher on a posted bilag is never replaced, and a reference year takes none.
 
 Until a button exists:
 
@@ -71,7 +82,7 @@ The public pages do not name the menus. Check in the portal for these steps:
 2. Look for an account statement (it may be **Last ned kontoutdrag**). It lists every invoice and payment, so you can check that no invoice is missing.
 3. Look under **Rapporter** for consumption per month in kWh. The power support application needs the kWh (see [vat.md](vat.md#frivillig-strømstøtte-power-support)).
 
-Then name each PDF as in [Keep the PDF](#4-keep-the-pdf). Owner task: BRY-733.
+Then name each PDF as in [Keep the PDF](#4-keep-the-pdf). Owner task: KBL-44.
 
 ## Planned
 
