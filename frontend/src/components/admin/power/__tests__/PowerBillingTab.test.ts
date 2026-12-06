@@ -80,6 +80,7 @@ const preview = {
   skipped_count: 1,
   skipped_kwh: 10,
   missing: [] as string[],
+  warnings: [] as string[],
   fingerprint: 'fp-1',
 }
 
@@ -204,6 +205,18 @@ describe('PowerBillingTab', () => {
       ['/api/v1/admin/power/rounds/{roundID}/supplier-invoices', { invoice_ids: ['i1'] }],
       ['/api/v1/admin/power/rounds/{roundID}/bank-rows', { bank_row_ids: ['b2'] }],
     ])
+  })
+
+  it('shows the kWh overlap warning and marks a cost-only invoice', async () => {
+    preview.warnings = ['invoice_kwh_overlap']
+    invoiceCands = [invoiceCand('i3', { kwh: null })]
+    try {
+      const w = await mountTab()
+      expect(w.find('[data-testid="preview-warning-invoice_kwh_overlap"]').exists()).toBe(true)
+      expect(w.find('[data-testid="invoice-candidates"]').text()).toContain('power.billing.costOnly')
+    } finally {
+      preview.warnings = []
+    }
   })
 
   it('blocks an invoice whose bank payment counts in another round', async () => {

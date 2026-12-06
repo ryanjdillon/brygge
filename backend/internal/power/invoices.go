@@ -37,8 +37,10 @@ const invoiceOverlapSQL = `COALESCE(si.period_from, si.invoice_date) <= pr.perio
 	   AND COALESCE(si.period_to, si.invoice_date) >= pr.period_start`
 
 // InvoiceCandidate is a supplier invoice a round may take its cost and
-// purchased kWh from: it has an amount and kWh, and its usage overlaps the
-// cost period.
+// purchased kWh from: it has an amount, its usage overlaps the cost
+// period, and it has kWh or comes from a supplier whose invoices carry kWh
+// (a power supplier). An invoice without kWh counts as cost only, so a
+// separate grid invoice can add its cost without adding its kWh again.
 type InvoiceCandidate struct {
 	ID            string   `json:"id"`
 	SupplierName  string   `json:"supplier_name"`
@@ -70,7 +72,10 @@ const invoiceCandidateSQL = `
 	  JOIN power_billing_rounds pr ON pr.id::text = $2 AND pr.club_id = si.club_id
 	  LEFT JOIN suppliers s ON s.id = si.supplier_id
 	  LEFT JOIN power_billing_round_supplier_invoices p ON p.invoice_id = si.id
-	 WHERE si.club_id = $1 AND si.amount IS NOT NULL AND si.kwh IS NOT NULL
+	 WHERE si.club_id = $1 AND si.amount IS NOT NULL
+	   AND (si.kwh IS NOT NULL
+	        OR EXISTS (SELECT 1 FROM supplier_invoices k
+	                    WHERE k.supplier_id = si.supplier_id AND k.kwh IS NOT NULL))
 	   AND ` + invoiceOverlapSQL
 
 // ListInvoiceCandidates lists the round's candidate supplier invoices by
@@ -110,6 +115,15 @@ func ListInvoiceCandidates(ctx context.Context, q Querier, clubID, roundID strin
 // as they are now.
 func SetRoundInvoices(ctx context.Context, tx pgx.Tx, clubID, roundID string, ids []string) (before, after Round, err error) {
 	if before, err = lockDraftRound(ctx, tx, clubID, roundID); err != nil {
+		return
+	}
+	// Lock the invoices to tick (in id order), so a concurrent edit cannot
+	// change an amount or kWh between the read below and the insert; the
+	// edit then waits and sees the invoice counted (invoice_counted).
+	if _, err = tx.Exec(ctx,
+		`SELECT id FROM supplier_invoices
+		  WHERE club_id = $1 AND id::text = ANY($2::text[]) ORDER BY id FOR SHARE`,
+		clubID, lowerIDs(ids)); err != nil {
 		return
 	}
 	cands, err := ListInvoiceCandidates(ctx, tx, clubID, before.ID)
@@ -165,4 +179,32 @@ func SetRoundInvoices(ctx context.Context, tx pgx.Tx, clubID, roundID string, id
 	}
 	after, err = GetRound(ctx, tx, clubID, before.ID)
 	return
+}
+
+func lowerIDs(ids []string) []string {
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, strings.ToLower(strings.TrimSpace(id)))
+	}
+	return out
+}
+
+// kwhOverlap reports whether two of the round's ticked invoices that carry
+// kWh bill overlapping usage (by usage period, or invoice date when one
+// names none): their kWh may be the same power counted twice, as with an
+// energy invoice and a grid invoice for the same month.
+func kwhOverlap(ctx context.Context, q Querier, roundID string) (bool, error) {
+	var overlap bool
+	err := q.QueryRow(ctx,
+		`SELECT EXISTS (
+		   SELECT 1
+		     FROM power_billing_round_supplier_invoices a
+		     JOIN supplier_invoices sa ON sa.id = a.invoice_id
+		     JOIN power_billing_round_supplier_invoices b ON b.round_id = a.round_id AND b.invoice_id > a.invoice_id
+		     JOIN supplier_invoices sb ON sb.id = b.invoice_id
+		    WHERE a.round_id::text = $1 AND a.kwh IS NOT NULL AND b.kwh IS NOT NULL
+		      AND COALESCE(sa.period_from, sa.invoice_date) <= COALESCE(sb.period_to, sb.invoice_date)
+		      AND COALESCE(sb.period_from, sb.invoice_date) <= COALESCE(sa.period_to, sa.invoice_date))`,
+		roundID).Scan(&overlap)
+	return overlap, err
 }

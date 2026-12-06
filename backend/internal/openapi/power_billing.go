@@ -77,7 +77,7 @@ type PowerInvoiceCandidate struct {
 	PeriodFrom    *string  `json:"period_from" format:"date"`
 	PeriodTo      *string  `json:"period_to" format:"date"`
 	Amount        float64  `json:"amount"`
-	KWh           *float64 `json:"kwh"`
+	KWh           *float64 `json:"kwh" doc:"null: a cost-only invoice of a power supplier (for example a separate grid invoice); it adds cost, no kWh."`
 	Selected      bool     `json:"selected"`
 	TakenBy       *string  `json:"taken_by" format:"uuid" doc:"Another round that counts the invoice."`
 	BankRowID     *string  `json:"bank_row_id" format:"uuid" doc:"The bank row that paid the invoice, once a confirmed match links it."`
@@ -132,6 +132,7 @@ type PowerPreview struct {
 	SkippedCount       int                  `json:"skipped_count"`
 	SkippedKWh         int                  `json:"skipped_kwh"`
 	Missing            []string             `json:"missing" nullable:"false" enum:"cost,purchased_kwh" doc:"What the round needs before it can be issued."`
+	Warnings           []string             `json:"warnings" nullable:"false" enum:"invoice_kwh_overlap" doc:"Things to check before issuing: invoice_kwh_overlap when two ticked invoices with kWh bill overlapping usage and their kWh is the purchased kWh."`
 	Fingerprint        string               `json:"fingerprint" doc:"Hash of the billed readings, their whole kWh, their members and the unit price; send it back as expected_fingerprint."`
 }
 
@@ -233,7 +234,7 @@ func registerPowerBillingOps(api huma.API) {
 
 	huma.Register(api, huma.Operation{
 		OperationID: "admin-list-power-round-supplier-invoices", Method: http.MethodGet, Path: "/api/v1/admin/power/rounds/{roundID}/supplier-invoices",
-		Tags: tags, Summary: "Supplier invoices with an amount and kWh whose usage overlaps the cost period (BRY-737)",
+		Tags: tags, Summary: "Supplier invoices with an amount whose usage overlaps the cost period, with kWh or from a supplier whose invoices carry kWh (BRY-737)",
 		Security: BearerSecurity,
 	}, stub[powerRoundPath, struct {
 		Body PowerInvoiceCandidatesResponse

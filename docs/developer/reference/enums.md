@@ -645,7 +645,7 @@ CHECK `power_usage_source_check`. `manual` is the harbor master's quick entry, t
 draft   issued
 ```
 
-`PowerPreview.purchased_kwh_source` (no column, BRY-737) is `manual` (typed on the round), `invoices` (the ticked supplier invoices' kWh) or `''` (none yet, or an issued round). A club has at most one `draft` (partial unique index). `issued` is final: the issue snapshot columns are set (CHECK `power_billing_rounds_issued_complete`) and nothing changes the row again. The constants are `power.RoundDraft` and `power.RoundIssued`; the OpenAPI enum of `PowerRound.status` lists the same two. `PowerPreview.missing` lists `cost` and `purchased_kwh` (no column).
+`PowerPreview.warnings` (no column, BRY-737) lists `invoice_kwh_overlap` when two ticked invoices with kWh bill overlapping usage while the round uses the invoices' kWh. `PowerPreview.purchased_kwh_source` (no column, BRY-737) is `manual` (typed on the round), `invoices` (the ticked supplier invoices' kWh) or `''` (none yet, or an issued round). A club has at most one `draft` (partial unique index). `issued` is final: the issue snapshot columns are set (CHECK `power_billing_rounds_issued_complete`) and nothing changes the row again. The constants are `power.RoundDraft` and `power.RoundIssued`; the OpenAPI enum of `PowerRound.status` lists the same two. `PowerPreview.missing` lists `cost` and `purchased_kwh` (no column).
 
 ### Power refusal codes (no column, BRY-721)
 

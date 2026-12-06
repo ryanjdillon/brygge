@@ -502,7 +502,8 @@ function kwh(n: number | null | undefined): string {
                   />
                   <span class="min-w-0 flex-1">
                     <span class="block font-medium text-gray-900">
-                      {{ c.supplier_name }} {{ c.invoice_number }} · {{ formatKr(c.amount) }} kr · {{ kwh(c.kwh) }} kWh
+                      {{ c.supplier_name }} {{ c.invoice_number }} · {{ formatKr(c.amount) }} kr ·
+                      {{ c.kwh != null ? `${kwh(c.kwh)} kWh` : t('power.billing.costOnly') }}
                     </span>
                     <span class="block text-gray-600">
                       {{
@@ -587,6 +588,15 @@ function kwh(n: number | null | undefined): string {
           >
             {{ t('power.billing.missing') }}
             <span v-for="m in preview.missing" :key="m" class="ml-1">{{ t(`power.billing.missing_${m}`) }}</span>
+          </p>
+          <p
+            v-for="w in preview.warnings"
+            :key="w"
+            role="alert"
+            class="rounded-md bg-amber-50 p-3 text-sm text-amber-800"
+            :data-testid="`preview-warning-${w}`"
+          >
+            {{ t(`power.billing.warning_${w}`) }}
           </p>
           <dl class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
             <div class="rounded-md bg-gray-50 p-2">

@@ -3974,7 +3974,9 @@
       "noInvoices": "Ingen lagret inngående faktura med beløp og kWh gjelder forbruk i perioden.",
       "invoiceRowElsewhere": "Bankbetalingen telles i en annen avregning",
       "tickedInvoiceSum": "Avkryssede fakturaer: {amount} kr, {kwh} kWh",
-      "purchasedFromInvoices": "La feltet stå tomt for å bruke {kwh} kWh fra de avkryssede fakturaene."
+      "purchasedFromInvoices": "La feltet stå tomt for å bruke {kwh} kWh fra de avkryssede fakturaene.",
+      "costOnly": "bare kostnad, ingen kWh",
+      "warning_invoice_kwh_overlap": "To avkryssede fakturaer med kWh gjelder de samme månedene. kWh kan være den samme strømmen telt to ganger (en strømfaktura og en nettleiefaktura). Fjern ett kryss, tøm kWh på nettleiefakturaen, eller skriv inn innkjøpte kWh."
     }
   }
 }
