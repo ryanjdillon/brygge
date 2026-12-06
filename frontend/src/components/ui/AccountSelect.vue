@@ -37,7 +37,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocClick))
   <div ref="root" class="relative">
     <button
       type="button"
-      class="flex w-full items-center justify-between gap-2 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-left text-sm hover:border-gray-400"
+      class="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-left text-sm hover:border-gray-400"
       :aria-expanded="open"
       @click="open = !open"
     >

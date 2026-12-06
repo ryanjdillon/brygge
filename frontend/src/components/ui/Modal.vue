@@ -100,7 +100,7 @@ function close() {
           <button
             v-if="showCloseButton"
             type="button"
-            class="text-gray-400 hover:text-gray-700"
+            class="-m-3 inline-flex h-11 w-11 shrink-0 items-center justify-center text-gray-400 hover:text-gray-700"
             :aria-label="t('common.close')"
             @click="close"
           >
