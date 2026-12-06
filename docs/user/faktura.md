@@ -23,15 +23,20 @@ Brygge does not send eFaktura, EHF or paper post. For a member without email, us
 - Click **Forhåndsvis PDF**, then print the PDF and post it yourself.
 - Click **Kopier betalingslenke** (the link icon on the **Sendt** tab) and send the link by SMS or chat.
 
-The PDF always shows the club's account number and the KID, so the member can also pay in the online bank.
+The PDF always shows the club's account number and the KID. The member can also pay in the online bank.
 
 ### Reminders
 
-Reminders are manual. Brygge does not send them on a schedule. Select fakturas on the **Sendt** tab and click **Send purring**; the text changes from "ubetalt" to "forfalt" after the due date. Brygge skips fakturas that are paid. The column **Sist purring** shows when the last reminder went out. Brygge adds no reminder fee.
+Reminders are manual. Brygge does not send them on a schedule. Select fakturas on the **Sendt** tab and click **Send purring**. After the due date the text says "forfalt" instead of "ubetalt". Brygge skips fakturas that are paid. The column **Sist purring** shows when the last reminder went out. Brygge adds no reminder fee.
 
 ### Credit notes
 
-Brygge makes a credit note by itself when you refund a card payment and choose **Krediter** (see [Krediter or Krev inn på nytt](#krediter-or-krev-inn-på-nytt)). A self-service join faktura that stays unpaid for 60 days is also credited by itself. The **Enkeltfaktura** form takes only positive prices, so you cannot make any other credit note in the app. To cancel an unpaid faktura in an open year, use **Annuller** instead. To cancel a faktura in a closed year, ask the developer. How credit notes look and how to link them to a faktura is in [Credit notes (kreditnotaer)](#credit-notes-kreditnotaer).
+Brygge makes a credit note by itself in two cases:
+
+- You refund a card payment and choose **Krediter** (see [Krediter or Krev inn på nytt](#krediter-or-krev-inn-på-nytt)).
+- A self-service join ends unpaid. This happens 60 days after the last step taken on the join (see [join.md](join.md)).
+
+The **Enkeltfaktura** form takes only positive prices. You cannot make any other credit note in the app. To cancel an unpaid faktura in an open year, use **Annuller** instead. To cancel a faktura in a closed year, ask the developer. How credit notes look and how to link them to a faktura is in [Credit notes (kreditnotaer)](#credit-notes-kreditnotaer).
 
 ## Before you send anything
 
@@ -98,7 +103,7 @@ Most clubs send one round of fakturas per year covering membership + plassleie. 
 
 ### Step 1. Filter the member list
 
-Open **Faktura → Opprett → Gruppefaktura**, or `Admin → Members` (**Medlemmer**). Both show the same filters. Apply filters so the rows in the table are exactly who you want to bill. Common slices:
+Open **Faktura → Opprett → Gruppefaktura**, or `Admin → Members` (**Medlemmer**). **Gruppefaktura** has a search box and the filters **Brygge**, **Båtplass** and **Notater**. The Members page has more filters. Apply filters so the rows in the table are exactly who you want to bill. Common slices:
 
 - **Just permanent slip holders, no notes** → Spot=Permanent, Notes=without
 - **A specific dock** → Dock=A
