@@ -2675,7 +2675,9 @@
       "no_cost": "La fatturazione non ha un costo dell'elettricità.",
       "no_purchased_kwh": "La fatturazione non ha kWh acquistati.",
       "preview_changed": "L'anteprima è cambiata. Controllala di nuovo, poi crea le fatture.",
-      "nothing_to_bill": "Nessun socio raggiunge l'importo minimo."
+      "nothing_to_bill": "Nessun socio raggiunge l'importo minimo.",
+      "reading_before_assignment": "La data della lettura è precedente all'assegnazione della presa a questo socio. Registrala per il titolare precedente o correggi la data di assegnazione.",
+      "power_round_bank_row": "La riga bancaria conta come costo dell'elettricità in una fatturazione e non può essere scartata. Toglila prima dalla fatturazione."
     },
     "billing": {
       "settingsTitle": "Impostazioni della fatturazione dell'elettricità",

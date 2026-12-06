@@ -35,6 +35,9 @@ const (
 	CodeInvalidDate       = "invalid_date"
 	CodeDuplicateReading  = "duplicate_reading"
 	CodeUsageBilled       = "usage_billed"
+	// CodeReadingBeforeAssignment: the reading date is before the outlet's
+	// active assignment began.
+	CodeReadingBeforeAssignment = "reading_before_assignment"
 )
 
 // Error is a refused write: a code the SPA matches on and an English message.

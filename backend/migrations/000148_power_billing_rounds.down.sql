@@ -1,4 +1,6 @@
 DROP VIEW IF EXISTS dev_masked.clubs;
+DROP TRIGGER IF EXISTS power_usage_clear_round ON power_usage;
+DROP FUNCTION IF EXISTS power_usage_clear_round();
 ALTER TABLE power_usage DROP COLUMN IF EXISTS billing_round_id;
 DROP TABLE IF EXISTS power_billing_round_bank_rows;
 DROP TABLE IF EXISTS power_billing_rounds;

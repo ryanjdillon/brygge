@@ -90,6 +90,13 @@ func seedExportMember(t *testing.T, db *pgxpool.Pool, clubID, tag string, invoic
 	        VALUES ($1, $2, $3, $4, 15000)`, slipID, userID, clubID, s.boatID)
 	exec("waiting list", `INSERT INTO waiting_list_entries (user_id, club_id, boat_id, position, status)
 	        VALUES ($1, $2, $3, $4, 'active')`, userID, clubID, s.boatID, invoiceNumber)
+	var outletID string
+	scan("power outlet", `INSERT INTO power_outlets (club_id, label) VALUES ($1, $2) RETURNING id`,
+		&outletID, clubID, "P-"+tag)
+	exec("power assignment", `INSERT INTO power_outlet_assignments (club_id, outlet_id, user_id, assigned_on)
+	        VALUES ($1, $2, $3, '2025-05-01')`, clubID, outletID, userID)
+	exec("power usage", `INSERT INTO power_usage (club_id, outlet_id, user_id, reading_date, kwh, note)
+	        VALUES ($1, $2, $3, '2025-10-14', 312.5, $4)`, clubID, outletID, userID, "reading-"+tag)
 
 	scan("payment", `INSERT INTO payments (club_id, user_id, type, amount, status, description, paid_at)
 	        VALUES ($1, $2, 'dues', 450, 'completed', $3, now()) RETURNING id`,
@@ -236,6 +243,16 @@ func TestIntegration_DataExportHoldsOnlyTheMembersOwnData(t *testing.T) {
 	if len(slips) != 1 || slips[0]["slip_label"] != "Salfa" || slips[0]["boat_id"] != me.boatID ||
 		slips[0]["harbor_membership_amount"] != 15000.0 {
 		t.Errorf("slip_assignments = %v", slips)
+	}
+
+	outlets := decodeSection[[]map[string]any](t, export, "power_outlet_assignments")
+	if len(outlets) != 1 || outlets[0]["outlet_label"] != "P-alfa" || outlets[0]["assigned_on"] != "2025-05-01" {
+		t.Errorf("power_outlet_assignments = %v", outlets)
+	}
+	usage := decodeSection[[]map[string]any](t, export, "power_usage")
+	if len(usage) != 1 || usage[0]["outlet_label"] != "P-alfa" || usage[0]["kwh"] != 312.5 ||
+		usage[0]["note"] != "reading-alfa" || usage[0]["reading_date"] != "2025-10-14" {
+		t.Errorf("power_usage = %v", usage)
 	}
 
 	waiting := decodeSection[[]map[string]any](t, export, "waiting_list")

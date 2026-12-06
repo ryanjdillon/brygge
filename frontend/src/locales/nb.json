@@ -3810,7 +3810,9 @@
       "no_cost": "Avregningen har ingen strømkostnad.",
       "no_purchased_kwh": "Avregningen har ingen innkjøpte kWh.",
       "preview_changed": "Forhåndsvisningen er endret. Sjekk den igjen, og lag så fakturaene.",
-      "nothing_to_bill": "Ingen medlemmer når minstebeløpet."
+      "nothing_to_bill": "Ingen medlemmer når minstebeløpet.",
+      "reading_before_assignment": "Avlesningsdatoen er før medlemmet fikk tildelt uttaket. Før den på forrige bruker, eller rett tildelingsdatoen.",
+      "power_round_bank_row": "Bankraden telles som strømkostnad i en avregning og kan ikke avvises. Ta den ut av avregningen først."
     },
     "billing": {
       "settingsTitle": "Innstillinger for strømfakturering",

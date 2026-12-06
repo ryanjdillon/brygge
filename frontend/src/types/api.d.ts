@@ -611,7 +611,7 @@ export interface paths {
         put?: never;
         /**
          * Register a power outlet (harbor master, admin; any admin viewer reads)
-         * @description An empty label makes a placeholder outlet. Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`.
+         * @description An empty label makes a placeholder outlet. Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`, `reading_before_assignment`.
          */
         post: operations["admin-create-power-outlet"];
         delete?: never;
@@ -635,7 +635,7 @@ export interface paths {
         head?: never;
         /**
          * Rename, annotate, activate or deactivate a power outlet (harbor master, admin; any admin viewer reads)
-         * @description Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`.
+         * @description Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`, `reading_before_assignment`.
          */
         patch: operations["admin-update-power-outlet"];
         trace?: never;
@@ -651,7 +651,7 @@ export interface paths {
         put?: never;
         /**
          * Assign a free outlet to a member (harbor master, admin; any admin viewer reads)
-         * @description An outlet has one active assignment. Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`.
+         * @description An outlet has one active assignment. Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`, `reading_before_assignment`.
          */
         post: operations["admin-assign-power-outlet"];
         delete?: never;
@@ -688,7 +688,7 @@ export interface paths {
         put?: never;
         /**
          * End the outlet's active assignment (harbor master, admin; any admin viewer reads)
-         * @description Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`.
+         * @description Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`, `reading_before_assignment`.
          */
         post: operations["admin-release-power-outlet"];
         delete?: never;
@@ -834,7 +834,7 @@ export interface paths {
         put?: never;
         /**
          * Enter a reading for a member (quick entry) (harbor master, admin; any admin viewer reads)
-         * @description One reading per outlet and date. A member with no outlet gets a new placeholder outlet; one with several must name it (409 outlet_ambiguous). Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`.
+         * @description One reading per outlet and date. A member with no outlet gets a new placeholder outlet; one with several must name it (409 outlet_ambiguous). Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`, `reading_before_assignment`.
          */
         post: operations["admin-create-power-usage"];
         delete?: never;
@@ -855,14 +855,14 @@ export interface paths {
         post?: never;
         /**
          * Delete an unbilled usage row (harbor master, admin; any admin viewer reads)
-         * @description Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`.
+         * @description Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`, `reading_before_assignment`.
          */
         delete: operations["admin-delete-power-usage"];
         options?: never;
         head?: never;
         /**
          * Change an unbilled usage row (harbor master, admin; any admin viewer reads)
-         * @description A billed row cannot change (409 usage_billed). Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`.
+         * @description A billed row cannot change (409 usage_billed). Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`, `reading_before_assignment`.
          */
         patch: operations["admin-update-power-usage"];
         trace?: never;
@@ -4868,6 +4868,8 @@ export interface components {
             readonly $schema?: string;
             /** Format: date */
             due_date: string;
+            /** @description The preview's fingerprint. */
+            expected_fingerprint: string;
             /** Format: int64 */
             expected_invoice_count: number;
             /** Format: double */
@@ -6065,6 +6067,8 @@ export interface components {
             billed_kwh: number;
             /** Format: double */
             cost_total: number;
+            /** @description Hash of the billed readings, their whole kWh, their members and the unit price; send it back as expected_fingerprint. */
+            fingerprint: string;
             /** Format: int64 */
             invoice_count: number;
             /** Format: double */

@@ -2,6 +2,8 @@ package power
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"math"
@@ -490,6 +492,11 @@ type Preview struct {
 	// Missing lists what the round needs before it can be issued:
 	// "cost" and/or "purchased_kwh".
 	Missing []string `json:"missing"`
+	// Fingerprint is a hash of what the fakturas would hold: each billed
+	// reading, its whole kWh and its member, and the unit price. Issue
+	// compares it, so a reading added, changed or moved since the preview
+	// is caught even when the totals happen to match.
+	Fingerprint string `json:"fingerprint"`
 }
 
 // LineDescription is a faktura line's text: the reading date, the kWh and,
@@ -551,10 +558,12 @@ func buildPreview(ctx context.Context, q Querier, clubID string, r Round) (Previ
 	}
 
 	// An issued round shows what it billed; a draft what it would bill.
-	cond := `pu.invoice_id IS NULL AND pu.reading_date <= $2`
+	// A reading that rounds to 0 kWh is left out and stays unbilled; it
+	// carries to the next round.
+	cond := `pu.invoice_id IS NULL AND pu.reading_date <= $2 AND round(pu.kwh) >= 1`
 	arg := any(r.PeriodEnd)
 	if r.Status == RoundIssued {
-		cond, arg = `pu.billing_round_id::text = $2`, r.ID
+		cond, arg = `pu.billing_round_id::text = $2 AND pu.invoice_id IS NOT NULL`, r.ID
 	}
 	rows, err := q.Query(ctx,
 		`SELECT pu.id, pu.user_id, COALESCE(u.full_name, u.email), o.label, o.is_placeholder,
@@ -614,9 +623,27 @@ func buildPreview(ctx context.Context, q Querier, clubID string, r Round) (Previ
 		p.Members = append(p.Members, *m)
 	}
 	p.TotalAmount = float64(totalOre) / 100
+	p.Fingerprint = fingerprint(p, unitOre)
 	// Billable members first, then the ones that wait.
 	sort.SliceStable(p.Members, func(i, j int) bool { return !p.Members[i].Skipped && p.Members[j].Skipped })
 	return p, nil
+}
+
+// fingerprint hashes the billable lines (usage id, whole kWh, member) and
+// the unit price in øre, in a fixed order.
+func fingerprint(p Preview, unitOre int64) string {
+	lines := []string{fmt.Sprintf("unit:%d", unitOre)}
+	for _, m := range p.Members {
+		if m.Skipped {
+			continue
+		}
+		for _, l := range m.Lines {
+			lines = append(lines, fmt.Sprintf("%s:%d:%s", l.UsageID, l.BilledKWh, m.UserID))
+		}
+	}
+	sort.Strings(lines[1:])
+	sum := sha256.Sum256([]byte(strings.Join(lines, "\n")))
+	return hex.EncodeToString(sum[:])
 }
 
 // IssueInput issues a round. The expected values are what the treasurer's
@@ -626,6 +653,7 @@ type IssueInput struct {
 	ExpectedUnitPrice    float64
 	ExpectedInvoiceCount int
 	ExpectedTotal        float64
+	ExpectedFingerprint  string
 }
 
 // IssuedInvoice is a draft faktura the round made.
@@ -682,8 +710,7 @@ func IssueRound(ctx context.Context, tx pgx.Tx, clubID, actorID, roundID string,
 		invs, err := RoundInvoices(ctx, tx, clubID, r.ID)
 		return IssueResult{Round: r, Invoices: invs, AlreadyIssued: true}, err
 	}
-	today := time.Now().Truncate(24 * time.Hour)
-	if in.DueDate.IsZero() || in.DueDate.Before(today) {
+	if in.DueDate.IsZero() || in.DueDate.Before(localToday()) {
 		return IssueResult{}, refuse(CodeInvalidDate, "the due date must be today or later")
 	}
 	// Lock the readings the round bills, so none changes under the preview.
@@ -769,7 +796,7 @@ func checkIssuable(p Preview, in IssueInput) error {
 	case slicesContains(p.Missing, "purchased_kwh"):
 		return refuse(CodeNoPurchasedKWh, "the round has no purchased kWh")
 	case !near(*p.UnitPrice, in.ExpectedUnitPrice) || p.InvoiceCount != in.ExpectedInvoiceCount ||
-		!near(p.TotalAmount, in.ExpectedTotal):
+		!near(p.TotalAmount, in.ExpectedTotal) || p.Fingerprint != in.ExpectedFingerprint:
 		return refuse(CodePreviewChanged, "the preview changed; review it again")
 	case p.InvoiceCount == 0:
 		return refuse(CodeNothingToBill, "no member reaches the minimum amount")

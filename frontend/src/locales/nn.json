@@ -3694,7 +3694,9 @@
       "no_cost": "Avrekninga har ingen straumkostnad.",
       "no_purchased_kwh": "Avrekninga har ingen innkjøpte kWh.",
       "preview_changed": "Førehandsvisinga er endra. Sjekk ho igjen, og lag så fakturaene.",
-      "nothing_to_bill": "Ingen medlemmer når minstebeløpet."
+      "nothing_to_bill": "Ingen medlemmer når minstebeløpet.",
+      "reading_before_assignment": "Avlesingsdatoen er før medlemmet fekk tildelt uttaket. Før ho på førre brukar, eller rett tildelingsdatoen.",
+      "power_round_bank_row": "Bankrada blir rekna som straumkostnad i ei avrekning og kan ikkje avvisast. Ta ho ut av avrekninga først."
     },
     "billing": {
       "settingsTitle": "Innstillingar for straumfakturering",

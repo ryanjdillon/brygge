@@ -3814,7 +3814,9 @@
       "no_cost": "The round has no power cost.",
       "no_purchased_kwh": "The round has no purchased kWh.",
       "preview_changed": "The preview changed. Check it again, then make the fakturas.",
-      "nothing_to_bill": "No member reaches the minimum amount."
+      "nothing_to_bill": "No member reaches the minimum amount.",
+      "reading_before_assignment": "The reading date is before this member's assignment of the outlet. Enter it for the previous holder, or correct the assignment date.",
+      "power_round_bank_row": "The bank row counts as power cost in a billing round, so it cannot be dismissed. Take it out of the round first."
     },
     "billing": {
       "settingsTitle": "Power billing settings",

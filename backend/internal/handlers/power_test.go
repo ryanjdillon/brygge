@@ -214,6 +214,7 @@ func TestPowerBillingRoundHTTP(t *testing.T) {
 		UnitPrice    float64 `json:"unit_price"`
 		InvoiceCount int     `json:"invoice_count"`
 		TotalAmount  float64 `json:"total_amount"`
+		Fingerprint  string  `json:"fingerprint"`
 	}](t, rec)
 	// 1500 kr / 3000 kWh = 0.5, + 20 % = 0.60; 1000 kWh = 600 kr.
 	if p.UnitPrice != 0.6 || p.InvoiceCount != 1 || p.TotalAmount != 600 {
@@ -222,6 +223,7 @@ func TestPowerBillingRoundHTTP(t *testing.T) {
 	issue := map[string]any{
 		"due_date": time.Now().AddDate(0, 0, 14).Format("2006-01-02"), "expected_unit_price": p.UnitPrice,
 		"expected_invoice_count": p.InvoiceCount, "expected_total": p.TotalAmount,
+		"expected_fingerprint": p.Fingerprint,
 	}
 	if rec := f.doAs(t, treasurer, http.MethodPost, base+"/issue", issue); rec.Code != http.StatusCreated {
 		t.Fatalf("issue: %d %s", rec.Code, rec.Body.String())

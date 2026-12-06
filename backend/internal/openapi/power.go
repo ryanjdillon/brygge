@@ -103,7 +103,7 @@ type UpdatePowerUsageRequest struct {
 }
 
 func registerPowerOps(api huma.API) {
-	const errors = " Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`."
+	const errors = " Refusals carry a `code`: 400 `invalid_label`, `invalid_note`, `invalid_kwh`, `invalid_date`; 404 `not_found`, `member_not_found`; 409 `label_taken`, `outlet_assigned`, `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous`, `duplicate_reading`, `usage_billed`, `reading_before_assignment`."
 	tags := []string{"Admin", "Power"}
 	const writers = " (harbor master, admin; any admin viewer reads)"
 

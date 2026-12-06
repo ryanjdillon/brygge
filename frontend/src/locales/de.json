@@ -2675,7 +2675,9 @@
       "no_cost": "Die Abrechnung hat keine Stromkosten.",
       "no_purchased_kwh": "Die Abrechnung hat keine eingekauften kWh.",
       "preview_changed": "Die Vorschau hat sich geändert. Prüfen Sie sie erneut und erstellen Sie dann die Rechnungen.",
-      "nothing_to_bill": "Kein Mitglied erreicht den Mindestbetrag."
+      "nothing_to_bill": "Kein Mitglied erreicht den Mindestbetrag.",
+      "reading_before_assignment": "Das Ablesedatum liegt vor der Zuweisung des Anschlusses an dieses Mitglied. Erfassen Sie sie beim vorherigen Nutzer oder korrigieren Sie das Zuweisungsdatum.",
+      "power_round_bank_row": "Die Bankzeile zählt als Stromkosten in einer Abrechnung und kann nicht abgewiesen werden. Nehmen Sie sie zuerst aus der Abrechnung."
     },
     "billing": {
       "settingsTitle": "Einstellungen der Stromabrechnung",

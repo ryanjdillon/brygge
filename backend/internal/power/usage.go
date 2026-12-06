@@ -3,6 +3,7 @@ package power
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"time"
 
@@ -173,6 +174,9 @@ func CreateUsage(ctx context.Context, tx pgx.Tx, clubID, actorID string, in Usag
 	if err != nil {
 		return res, err
 	}
+	if err := checkReadingInAssignment(ctx, tx, outletID, in.ReadingDate); err != nil {
+		return res, err
+	}
 
 	var actor *string
 	if actorID != "" {
@@ -196,7 +200,13 @@ func CreateUsage(ctx context.Context, tx pgx.Tx, clubID, actorID string, in Usag
 // resolveOutlet finds the outlet of a quick entry (see CreateUsage) and
 // records on res any outlet or assignment it made.
 func resolveOutlet(ctx context.Context, tx pgx.Tx, clubID, actorID string, in UsageInput, res *UsageCreated) (string, error) {
-	today := time.Now()
+	// An outlet the entry assigns is assigned from the reading date (or today,
+	// for a reading dated tomorrow), so a backfilled reading falls inside the
+	// member's assignment.
+	from := in.ReadingDate
+	if now := localToday(); now.Before(from) {
+		from = now
+	}
 	if in.OutletID != "" {
 		o, err := lockOutlet(ctx, tx, clubID, in.OutletID)
 		if err != nil {
@@ -206,7 +216,7 @@ func resolveOutlet(ctx context.Context, tx pgx.Tx, clubID, actorID string, in Us
 		case !o.Active:
 			return "", refuse(CodeOutletInactive, "the outlet is inactive")
 		case o.Assignment == nil:
-			a, err := assignLocked(ctx, tx, clubID, actorID, o, in.UserID, today)
+			a, err := assignLocked(ctx, tx, clubID, actorID, o, in.UserID, from)
 			if err != nil {
 				return "", err
 			}
@@ -226,7 +236,7 @@ func resolveOutlet(ctx context.Context, tx pgx.Tx, clubID, actorID string, in Us
 		if err != nil {
 			return "", err
 		}
-		a, err := assignLocked(ctx, tx, clubID, actorID, o, in.UserID, today)
+		a, err := assignLocked(ctx, tx, clubID, actorID, o, in.UserID, from)
 		if err != nil {
 			return "", err
 		}
@@ -238,6 +248,32 @@ func resolveOutlet(ctx context.Context, tx pgx.Tx, clubID, actorID string, in Us
 	default:
 		return "", refuse(CodeOutletAmbiguous, "the member has more than one outlet; pick one")
 	}
+}
+
+// checkReadingInAssignment refuses a reading dated before the outlet's
+// active assignment began: it would bill the new holder for the previous
+// holder's power.
+func checkReadingInAssignment(ctx context.Context, tx pgx.Tx, outletID string, reading time.Time) error {
+	var on *time.Time
+	if err := tx.QueryRow(ctx,
+		`SELECT assigned_on FROM power_outlet_assignments WHERE outlet_id = $1 AND released_on IS NULL`, outletID,
+	).Scan(&on); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if on != nil && reading.Before(*on) {
+		return refuse(CodeReadingBeforeAssignment, fmt.Sprintf(
+			"the reading date is before the outlet's assignment to this member (from %s); enter it on the previous holder or fix the assignment date",
+			formatDate(*on)))
+	}
+	return nil
+}
+
+// localToday is today's date in the server's time zone (the club's; see
+// nix/host.nix time.timeZone) as a UTC midnight, the form the parsed dates
+// of this package take.
+func localToday() time.Time {
+	now := time.Now()
+	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 }
 
 // lockUnbilledUsage locks a usage row and refuses one a faktura billed.

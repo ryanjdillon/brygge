@@ -29,6 +29,7 @@ export const POWER_ERROR_CODES = [
   'invalid_date',
   'duplicate_reading',
   'usage_billed',
+  'reading_before_assignment',
   'invalid_settings',
   'invalid_period',
   'invalid_amount',
@@ -234,7 +235,13 @@ export function usePowerBilling() {
       unwrap(await client.GET('/api/v1/admin/power/rounds/{roundID}/preview', path(roundID))),
     issue: (
       roundID: string,
-      body: { due_date: string; expected_unit_price: number; expected_invoice_count: number; expected_total: number },
+      body: {
+        due_date: string
+        expected_unit_price: number
+        expected_invoice_count: number
+        expected_total: number
+        expected_fingerprint: string
+      },
     ) => after(client.POST('/api/v1/admin/power/rounds/{roundID}/issue', { ...path(roundID), body }).then(unwrap)),
   }
 }
