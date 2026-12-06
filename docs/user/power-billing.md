@@ -48,8 +48,13 @@ The treasurer bills the readings about two times a year.
 ### Make a round
 
 1. **Kostnadsperiode.** The first round needs a start date. Later rounds start where the previous round ended. The round bills every unbilled reading up to the end date, also older ones, at this round's price.
-2. **Strømkostnad.** Tick the supplier's bank rows. A ticked row cannot be dismissed in **Tildel**, and a bank re-import keeps it. Brygge shows outgoing rows in the period and one month after it, because bills are paid after the month. A bank row can count in one round only. You can also enter a cost by hand, with a note.
-3. **Innkjøpte kWh.** Enter the kWh the club bought in the period, from Elhub (Min side).
+2. **Strømkostnad.** Take the cost from one or more of these:
+   - **Inngående fakturaer** (the best source): the supplier invoices stored on the **Inngående fakturaer** tab under **Regnskap → Bank og Vipps** (see [supplier-invoices.md](supplier-invoices.md#5-upload-invoices-in-a-batch)). Brygge lists every stored invoice with an amount and kWh whose usage period overlaps the cost period; a month that only partly overlaps counts in full. Tick them. Their amounts are the cost and their kWh the purchased kWh, so you type nothing. An invoice counts in one round only, and a counted invoice cannot change its amount, kWh or period, or be deleted. Invoices from a reference year count too: they are stored but not booked.
+   - **Bank rows**: the supplier's outgoing payments. A ticked row cannot be dismissed in **Tildel**, and a bank re-import keeps it. Brygge shows outgoing rows in the period and one month after it, because bills are paid after the month. A bank row can count in one round only.
+   - **Manual cost**, with a note.
+
+   Do not count one payment twice. When you tick an invoice, the bank row that paid it is unticked, because the invoice is the cost now; that row cannot be ticked while the invoice counts. A row that paid an invoice in another round cannot be ticked here.
+3. **Innkjøpte kWh.** Leave it empty to use the ticked invoices' kWh; the page shows the sum. Otherwise enter the kWh the club bought in the period, from Elhub (Min side). A typed number wins over the invoices. If you tick an invoice from the energy supplier and a separate invoice from the grid company for the same month, both show the same kWh: then type the purchased kWh.
 4. **Forhåndsvisning.** Select **Lagre og oppdater forhåndsvisning**. Brygge shows:
    - the cost per kWh (cost ÷ purchased kWh) and the price per kWh (plus the markup, in whole øre);
    - billed kWh against purchased kWh (the difference is the club's own use and losses);

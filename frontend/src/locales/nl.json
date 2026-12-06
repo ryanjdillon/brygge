@@ -2147,7 +2147,8 @@
         "unreadable": "Het bestand kon niet worden gelezen.",
         "upload_failed": "De pdf kon niet worden opgeslagen. Probeer het opnieuw.",
         "too_many_files": "Te veel bestanden in één upload.",
-        "upload_too_large": "De upload is te groot."
+        "upload_too_large": "De upload is te groot.",
+        "invoice_counted": "Een stroomafrekening telt deze factuur. Vink haar daar uit voordat u bedrag, kWh of periode wijzigt of haar verwijdert."
       }
     }
   },
@@ -2767,7 +2768,11 @@
       "preview_changed": "Het voorbeeld is veranderd. Controleer het opnieuw en maak dan de facturen.",
       "nothing_to_bill": "Geen enkel lid haalt het minimumbedrag.",
       "reading_before_assignment": "De meetdatum ligt voor de toewijzing van de aansluiting aan dit lid. Voer de meting in bij de vorige gebruiker of corrigeer de toewijzingsdatum.",
-      "power_round_bank_row": "De bankregel telt als stroomkosten in een afrekening en kan niet worden afgewezen. Haal hem eerst uit de afrekening."
+      "power_round_bank_row": "De bankregel telt als stroomkosten in een afrekening en kan niet worden afgewezen. Haal hem eerst uit de afrekening.",
+      "bank_row_invoice_counted": "De bankregel betaalde een inkoopfactuur die als kosten telt. Vink de factuur uit om de regel te tellen.",
+      "invoice_not_candidate": "De factuur heeft geen bedrag of kWh, of betreft geen verbruik in de periode.",
+      "invoice_taken": "De factuur telt al in een andere afrekening.",
+      "invoice_bank_row_counted": "De bankbetaling van de factuur telt in een andere afrekening."
     },
     "billing": {
       "settingsTitle": "Instellingen voor de stroomfacturatie",
@@ -2822,7 +2827,13 @@
       "openFaktura": "Faktura openen",
       "history": "Afgeronde afrekeningen",
       "noHistory": "Nog geen afrekeningen.",
-      "issuedSummary": "{count} facturen · {kwh} kWh · {price} kr/kWh · kosten {cost} kr"
+      "issuedSummary": "{count} facturen · {kwh} kWh · {price} kr/kWh · kosten {cost} kr",
+      "rowPaidInvoice": "Betaalde een inkoopfactuur die als kosten telt; de factuur telt in plaats daarvan",
+      "invoicesTitle": "Inkoopfacturen",
+      "noInvoices": "Geen opgeslagen inkoopfactuur met bedrag en kWh betreft verbruik in de periode.",
+      "invoiceRowElsewhere": "De bankbetaling telt in een andere afrekening",
+      "tickedInvoiceSum": "Aangevinkte facturen: {amount} kr, {kwh} kWh",
+      "purchasedFromInvoices": "Laat leeg om de {kwh} kWh van de aangevinkte facturen te gebruiken."
     }
   }
 }

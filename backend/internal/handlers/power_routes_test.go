@@ -64,6 +64,8 @@ var powerAdminCalls = []powerRouteCall{
 	{http.MethodDelete, "/admin/power/rounds/r-1", moneyRoles, true},
 	{http.MethodGet, "/admin/power/rounds/r-1/bank-rows", nil, false},
 	{http.MethodPut, "/admin/power/rounds/r-1/bank-rows", moneyRoles, true},
+	{http.MethodGet, "/admin/power/rounds/r-1/supplier-invoices", nil, false},
+	{http.MethodPut, "/admin/power/rounds/r-1/supplier-invoices", moneyRoles, true},
 	{http.MethodGet, "/admin/power/rounds/r-1/preview", nil, false},
 	{http.MethodPost, "/admin/power/rounds/r-1/issue", moneyRoles, true},
 }

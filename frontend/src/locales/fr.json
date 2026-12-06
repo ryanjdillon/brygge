@@ -2146,7 +2146,8 @@
         "unreadable": "Impossible de lire le fichier.",
         "upload_failed": "Impossible d'enregistrer le PDF. Réessayez.",
         "too_many_files": "Trop de fichiers dans un seul envoi.",
-        "upload_too_large": "L'envoi est trop volumineux."
+        "upload_too_large": "L'envoi est trop volumineux.",
+        "invoice_counted": "Une facturation d'électricité compte cette facture. Décochez-la là-bas avant de changer le montant, les kWh ou la période, ou de la supprimer."
       }
     }
   },
@@ -2766,7 +2767,11 @@
       "preview_changed": "L'aperçu a changé. Vérifiez-le à nouveau, puis créez les factures.",
       "nothing_to_bill": "Aucun membre n'atteint le montant minimum.",
       "reading_before_assignment": "La date du relevé précède l'attribution de la prise à ce membre. Saisissez-le pour le titulaire précédent ou corrigez la date d'attribution.",
-      "power_round_bank_row": "La ligne bancaire compte comme coût d'électricité dans une facturation et ne peut pas être écartée. Retirez-la d'abord de la facturation."
+      "power_round_bank_row": "La ligne bancaire compte comme coût d'électricité dans une facturation et ne peut pas être écartée. Retirez-la d'abord de la facturation.",
+      "bank_row_invoice_counted": "La ligne bancaire a payé une facture fournisseur comptée comme coût. Décochez la facture pour compter la ligne.",
+      "invoice_not_candidate": "La facture n'a pas de montant ou de kWh, ou ne concerne aucune consommation de la période.",
+      "invoice_taken": "La facture compte déjà dans une autre facturation.",
+      "invoice_bank_row_counted": "Le paiement bancaire de la facture compte dans une autre facturation."
     },
     "billing": {
       "settingsTitle": "Réglages de la facturation d'électricité",
@@ -2821,7 +2826,13 @@
       "openFaktura": "Ouvrir Faktura",
       "history": "Facturations terminées",
       "noHistory": "Aucune facturation pour l'instant.",
-      "issuedSummary": "{count} factures · {kwh} kWh · {price} kr/kWh · coût {cost} kr"
+      "issuedSummary": "{count} factures · {kwh} kWh · {price} kr/kWh · coût {cost} kr",
+      "rowPaidInvoice": "A payé une facture fournisseur comptée comme coût ; la facture compte à sa place",
+      "invoicesTitle": "Factures fournisseurs",
+      "noInvoices": "Aucune facture fournisseur enregistrée avec montant et kWh ne concerne une consommation de la période.",
+      "invoiceRowElsewhere": "Son paiement bancaire compte dans une autre facturation",
+      "tickedInvoiceSum": "Factures cochées : {amount} kr, {kwh} kWh",
+      "purchasedFromInvoices": "Laissez vide pour utiliser les {kwh} kWh des factures cochées."
     }
   }
 }

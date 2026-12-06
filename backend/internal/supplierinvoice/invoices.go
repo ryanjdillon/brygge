@@ -37,7 +37,10 @@ type Invoice struct {
 	EntryNumber    *int     `json:"entry_number"`
 	BankRowID      *string  `json:"bank_row_id"`
 	BankRowDate    *string  `json:"bank_row_date"`
-	CreatedAt      string   `json:"created_at"`
+	// PowerRoundID is the power billing round that counts the invoice as
+	// cost and kWh (BRY-737), if any.
+	PowerRoundID *string `json:"power_round_id"`
+	CreatedAt    string  `json:"created_at"`
 
 	pdfKey string
 }
@@ -63,6 +66,7 @@ func invoiceSelect() string {
 	       CASE WHEN je.status = 'posted' THEN je.id END, CASE WHEN je.status = 'posted' THEN je.entry_number END,
 	       CASE WHEN je.status = 'posted' THEN si.bank_import_row_id END,
 	       CASE WHEN je.status = 'posted' THEN bir.row_date END,
+	       (SELECT p.round_id FROM power_billing_round_supplier_invoices p WHERE p.invoice_id = si.id),
 	       si.created_at, si.pdf_key
 	  FROM supplier_invoices si
 	  LEFT JOIN suppliers s ON s.id = si.supplier_id
@@ -78,7 +82,7 @@ func scanInvoice(row pgx.Row) (Invoice, error) {
 	)
 	if err := row.Scan(&i.ID, &i.SupplierID, &i.SupplierName, &i.InvoiceNumber, &invDate, &due, &from, &to,
 		&i.Amount, &i.KID, &i.KWh, &i.PDFFilename, &i.PDFSize, &i.ParseSource, &i.ParserKey, &i.Status,
-		&i.JournalEntryID, &i.EntryNumber, &i.BankRowID, &bankRowDate, &created, &i.pdfKey); err != nil {
+		&i.JournalEntryID, &i.EntryNumber, &i.BankRowID, &bankRowDate, &i.PowerRoundID, &created, &i.pdfKey); err != nil {
 		return Invoice{}, err
 	}
 	i.InvoiceDate, i.DueDate = formatDatePtr(invDate), formatDatePtr(due)
@@ -358,17 +362,8 @@ func UpdateInvoice(ctx context.Context, tx pgx.Tx, clubID, id string, in Invoice
 	if err != nil {
 		return
 	}
-	var invDate, due, from, to *time.Time
-	for _, d := range []struct {
-		s   string
-		dst **time.Time
-	}{{in.InvoiceDate, &invDate}, {in.DueDate, &due}, {in.PeriodFrom, &from}, {in.PeriodTo, &to}} {
-		if *d.dst, err = optDate(d.s); err != nil {
-			return
-		}
-	}
-	if (from == nil) != (to == nil) || (from != nil && to.Before(*from)) {
-		err = refuse(CodeInvalidPeriod, "the period needs a start and an end, the end on or after the start")
+	invDate, due, from, to, err := inputDates(in)
+	if err != nil {
 		return
 	}
 	amount, err := checkAmount(in.Amount)
@@ -377,6 +372,9 @@ func UpdateInvoice(ctx context.Context, tx pgx.Tx, clubID, id string, in Invoice
 	}
 	kwh, err := checkKWh(in.KWh)
 	if err != nil {
+		return
+	}
+	if err = refuseCountedChange(before, amount, kwh, from, to); err != nil {
 		return
 	}
 	if supplierID != nil && number != "" {
@@ -403,6 +401,22 @@ func UpdateInvoice(ctx context.Context, tx pgx.Tx, clubID, id string, in Invoice
 		return
 	}
 	after, err = GetInvoice(ctx, tx, clubID, before.ID)
+	return
+}
+
+// inputDates parses the input's four dates and checks the period.
+func inputDates(in InvoiceInput) (invDate, due, from, to *time.Time, err error) {
+	for _, d := range []struct {
+		s   string
+		dst **time.Time
+	}{{in.InvoiceDate, &invDate}, {in.DueDate, &due}, {in.PeriodFrom, &from}, {in.PeriodTo, &to}} {
+		if *d.dst, err = optDate(d.s); err != nil {
+			return
+		}
+	}
+	if (from == nil) != (to == nil) || (from != nil && to.Before(*from)) {
+		err = refuse(CodeInvalidPeriod, "the period needs a start and an end, the end on or after the start")
+	}
 	return
 }
 
@@ -438,6 +452,37 @@ func DeleteInvoice(ctx context.Context, tx pgx.Tx, clubID, id string) (Invoice, 
 	if i.Status == StatusBooked {
 		return Invoice{}, refuse(CodeInvoiceBooked, "the invoice is booked; it cannot be deleted")
 	}
+	if i.PowerRoundID != nil {
+		return Invoice{}, refuse(CodeInvoiceCounted, "a power billing round counts the invoice")
+	}
 	_, err = tx.Exec(ctx, `DELETE FROM supplier_invoices WHERE club_id = $1 AND id = $2`, clubID, i.ID)
 	return i, err
+}
+
+func sameFloat(a, b *float64) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return math.Abs(*a-*b) < 0.0005
+}
+
+func sameDate(a *string, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == b.Format(DateLayout)
+}
+
+// refuseCountedChange refuses a change to the amount, kWh or usage period
+// of an invoice a power billing round counts (BRY-737): the round stored
+// them when it was ticked, and its price per kWh rests on them.
+func refuseCountedChange(before Invoice, amount, kwh *float64, from, to *time.Time) error {
+	if before.PowerRoundID == nil {
+		return nil
+	}
+	if sameFloat(before.Amount, amount) && sameFloat(before.KWh, kwh) &&
+		sameDate(before.PeriodFrom, from) && sameDate(before.PeriodTo, to) {
+		return nil
+	}
+	return refuse(CodeInvoiceCounted, "a power billing round counts the invoice; untick it there first")
 }

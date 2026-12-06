@@ -83,6 +83,36 @@ const preview = {
   fingerprint: 'fp-1',
 }
 
+// Synthetic bank rows and supplier invoices (BRY-737).
+let bankRows: Record<string, unknown>[] = []
+let invoiceCands: Record<string, unknown>[] = []
+const bankRow = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  row_date: '2026-11-20',
+  amount: 400,
+  counterpart: 'Kraftselskapet AS',
+  description: 'Strøm',
+  selected: false,
+  taken_by: null,
+  invoice_counted: false,
+  ...extra,
+})
+const invoiceCand = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  supplier_name: 'Kraftselskapet AS',
+  invoice_number: `9${id}`,
+  invoice_date: '2026-11-04',
+  period_from: '2026-10-01',
+  period_to: '2026-10-31',
+  amount: 400,
+  kwh: 800,
+  selected: false,
+  taken_by: null,
+  bank_row_id: null,
+  bank_row_round_id: null,
+  ...extra,
+})
+
 function routeGET(path: string) {
   switch (path) {
     case '/api/v1/admin/power/settings':
@@ -90,7 +120,9 @@ function routeGET(path: string) {
     case '/api/v1/admin/power/rounds':
       return ok({ rounds: [round()] })
     case '/api/v1/admin/power/rounds/{roundID}/bank-rows':
-      return ok({ bank_rows: [] })
+      return ok({ bank_rows: bankRows })
+    case '/api/v1/admin/power/rounds/{roundID}/supplier-invoices':
+      return ok({ supplier_invoices: invoiceCands })
     case '/api/v1/admin/power/rounds/{roundID}/preview':
       return ok(preview)
   }
@@ -99,6 +131,8 @@ function routeGET(path: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  bankRows = []
+  invoiceCands = []
   client.GET.mockImplementation(async (path: string) => routeGET(path))
   ensureFreshTotp.mockResolvedValue(true)
   askConfirm.mockResolvedValue(true)
@@ -153,5 +187,28 @@ describe('PowerBillingTab', () => {
     await w.find('[data-testid="round-issue"]').trigger('click')
     await flushPromises()
     expect(w.find('[data-testid="draft-error"]').text()).toBe('power.errors.preview_changed')
+  })
+
+  it('saves the ticked invoices before the bank rows and leaves out the row that paid one', async () => {
+    bankRows = [bankRow('b1', { selected: true }), bankRow('b2', { selected: true })]
+    invoiceCands = [invoiceCand('i1', { bank_row_id: 'b1', bank_row_round_id: 'r1' })]
+    client.PATCH.mockResolvedValue(ok(round()))
+    client.PUT.mockResolvedValue(ok(round()))
+    const w = await mountTab()
+    await w.find('[data-testid="invoice-i1"]').setValue(true)
+    expect(w.find('[data-testid="purchased-from-invoices"]').exists()).toBe(true)
+    await w.find('[data-testid="draft-save"]').trigger('click')
+    await flushPromises()
+    const puts = client.PUT.mock.calls.map((c) => [c[0], c[1].body])
+    expect(puts).toEqual([
+      ['/api/v1/admin/power/rounds/{roundID}/supplier-invoices', { invoice_ids: ['i1'] }],
+      ['/api/v1/admin/power/rounds/{roundID}/bank-rows', { bank_row_ids: ['b2'] }],
+    ])
+  })
+
+  it('blocks an invoice whose bank payment counts in another round', async () => {
+    invoiceCands = [invoiceCand('i2', { bank_row_id: 'bx', bank_row_round_id: 'other-round' })]
+    const w = await mountTab()
+    expect((w.find('[data-testid="invoice-i2"]').element as HTMLInputElement).disabled).toBe(true)
   })
 })

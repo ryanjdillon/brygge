@@ -12,6 +12,7 @@ export type PowerSettings = components['schemas']['PowerSettings']
 export type PowerRound = components['schemas']['PowerRound']
 export type PowerPreview = components['schemas']['PowerPreview']
 export type PowerBankCandidate = components['schemas']['PowerBankCandidate']
+export type PowerInvoiceCandidate = components['schemas']['PowerInvoiceCandidate']
 export type PowerIssueResult = components['schemas']['PowerIssueResult']
 
 /** The refusal codes of /admin/power; the SPA words each under power.errors. */
@@ -37,6 +38,10 @@ export const POWER_ERROR_CODES = [
   'round_issued',
   'bank_row_taken',
   'bank_row_not_candidate',
+  'bank_row_invoice_counted',
+  'invoice_not_candidate',
+  'invoice_taken',
+  'invoice_bank_row_counted',
   'no_cost',
   'no_purchased_kwh',
   'preview_changed',
@@ -229,6 +234,15 @@ export function usePowerBilling() {
       after(
         client
           .PUT('/api/v1/admin/power/rounds/{roundID}/bank-rows', { ...path(roundID), body: { bank_row_ids: ids } })
+          .then(unwrap),
+      ),
+    listInvoices: async (roundID: string) =>
+      unwrap(await client.GET('/api/v1/admin/power/rounds/{roundID}/supplier-invoices', path(roundID)))
+        .supplier_invoices,
+    setInvoices: (roundID: string, ids: string[]) =>
+      after(
+        client
+          .PUT('/api/v1/admin/power/rounds/{roundID}/supplier-invoices', { ...path(roundID), body: { invoice_ids: ids } })
           .then(unwrap),
       ),
     preview: async (roundID: string) =>

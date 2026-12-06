@@ -38,6 +38,10 @@ const (
 	CodeDuplicatePDF      = "duplicate_pdf"
 	CodeInvoiceBooked     = "invoice_booked"
 	CodeSupplierHasRecord = "supplier_has_invoices"
+	// CodeInvoiceCounted: a power billing round counts the invoice
+	// (BRY-737); its amount, kWh and period cannot change, nor can it be
+	// deleted.
+	CodeInvoiceCounted = "invoice_counted"
 )
 
 // Error is a refused write: a code the SPA matches on and an English message.
