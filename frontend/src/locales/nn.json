@@ -2943,6 +2943,11 @@
         "too_many_files": "For mange filer i éi opplasting.",
         "upload_too_large": "Opplastinga er for stor.",
         "invoice_counted": "Ei straumavrekning reknar denne fakturaen. Fjern krysset der før du endrar beløp, kWh eller periode, eller slettar han."
+      },
+      "parseError": {
+        "no_text": "Brygge kunne ikkje lesa teksten i denne PDF-en (ei skanna fil, eller ei fil han ikkje kan opna). Fyll ut felta for hand.",
+        "timeout": "Lesinga av denne PDF-en tok for lang tid og vart stoppa. Fyll ut felta for hand.",
+        "failed": "Lesinga av denne PDF-en vart stoppa (fila er øydelagd eller for stor å lesa). Fyll ut felta for hand."
       }
     }
   },

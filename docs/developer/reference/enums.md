@@ -659,6 +659,14 @@ parsed   manual
 
 CHECK `supplier_invoices_parse_source_check`. `parsed`: a parser read the fields from the PDF's text. `manual`: no parser recognised the PDF, or a person entered or corrected the fields (every manual edit sets it). The constants are `supplierinvoice.SourceParsed` and `SourceManual`; the OpenAPI enum of `SupplierInvoice.parse_source` lists the same two. `suppliers.parser_key` and `supplier_invoices.parser_key` hold a parser's `Key()` (`fjordkraft`) or `''`.
 
+### `supplier_invoices.parse_error` (migration 000151, BRY-731)
+
+```
+''   no_text   timeout   failed
+```
+
+CHECK `supplier_invoices_parse_error_check`. Why the PDF's text was not read; the invoice then waits for manual entry. `''`: it was read (or no parser knew the layout). `no_text`: a scan, or a file the reader cannot open. `timeout`: the reading child was killed after 15 s. `failed`: the child died, usually at its memory limit. The constants are `supplierinvoice.ParseError*`; the SPA words them under `admin.supplierInvoices.parseError.<value>`.
+
 ### Supplier invoice status (derived, no column, BRY-730)
 
 ```

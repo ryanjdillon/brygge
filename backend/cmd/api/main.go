@@ -43,11 +43,16 @@ import (
 	"github.com/brygge-klubb/brygge/internal/sesevents"
 	"github.com/brygge-klubb/brygge/internal/storage"
 	"github.com/brygge-klubb/brygge/internal/stripe"
+	"github.com/brygge-klubb/brygge/internal/supplierinvoice"
 	"github.com/brygge-klubb/brygge/internal/telemetry"
 	"github.com/brygge-klubb/brygge/internal/vipps"
 )
 
 func main() {
+	// The PDF text reader runs in a child of this binary (BRY-731); a
+	// child does that and exits here.
+	supplierinvoice.MaybeRunTextChild()
+
 	cfg := config.Load()
 	middleware.SetFreshTOTPWindow(cfg.FreshTOTPWindow)
 

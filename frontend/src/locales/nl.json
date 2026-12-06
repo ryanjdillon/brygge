@@ -2149,6 +2149,11 @@
         "too_many_files": "Te veel bestanden in één upload.",
         "upload_too_large": "De upload is te groot.",
         "invoice_counted": "Een stroomafrekening telt deze factuur. Vink haar daar uit voordat u bedrag, kWh of periode wijzigt of haar verwijdert."
+      },
+      "parseError": {
+        "no_text": "Brygge kon de tekst van deze pdf niet lezen (een scan, of een bestand dat het niet kan openen). Vul de velden met de hand in.",
+        "timeout": "Het lezen van deze pdf duurde te lang en is gestopt. Vul de velden met de hand in.",
+        "failed": "Het lezen van deze pdf is gestopt (het bestand is beschadigd of te groot). Vul de velden met de hand in."
       }
     }
   },

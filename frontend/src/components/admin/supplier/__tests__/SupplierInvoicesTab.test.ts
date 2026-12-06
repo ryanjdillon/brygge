@@ -50,6 +50,7 @@ const invoice = (id: string, extra: Record<string, unknown> = {}) => ({
   pdf_filename: `${id}.pdf`,
   pdf_size: 1000,
   parse_source: 'parsed',
+  parse_error: '',
   parser_key: 'fjordkraft',
   status: 'unmatched',
   missing: [] as string[],

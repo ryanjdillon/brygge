@@ -42,6 +42,7 @@ type SupplierInvoice struct {
 	PDFFilename    string   `json:"pdf_filename"`
 	PDFSize        int64    `json:"pdf_size"`
 	ParseSource    string   `json:"parse_source" enum:"parsed,manual"`
+	ParseError     string   `json:"parse_error" enum:",no_text,timeout,failed" doc:"Why the PDF's text was not read: no_text (a scan or unreadable file), timeout or failed (the reader was stopped at its time or memory limit). Empty when it was read."`
 	ParserKey      string   `json:"parser_key"`
 	Status         string   `json:"status" enum:"incomplete,unmatched,reference,booked" doc:"incomplete: a field the booking needs is missing. reference: dated in a reference year, never booked."`
 	Missing        []string `json:"missing" nullable:"false" enum:"supplier,invoice_number,invoice_date,due_date,amount"`

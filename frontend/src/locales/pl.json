@@ -2120,6 +2120,11 @@
         "too_many_files": "Za dużo plików w jednym przesłaniu.",
         "upload_too_large": "Przesyłka jest za duża.",
         "invoice_counted": "Rozliczenie prądu liczy tę fakturę. Odznacz ją tam, zanim zmienisz kwotę, kWh lub okres albo ją usuniesz."
+      },
+      "parseError": {
+        "no_text": "Brygge nie odczytał tekstu tego pliku PDF (skan lub plik, którego nie może otworzyć). Wypełnij pola ręcznie.",
+        "timeout": "Odczyt tego pliku PDF trwał za długo i został przerwany. Wypełnij pola ręcznie.",
+        "failed": "Odczyt tego pliku PDF został przerwany (plik jest uszkodzony lub za duży). Wypełnij pola ręcznie."
       }
     }
   },

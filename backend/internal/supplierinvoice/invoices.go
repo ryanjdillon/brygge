@@ -16,20 +16,23 @@ import (
 // Invoice is a supplier invoice as the API shows it. Status and Missing are
 // derived on read.
 type Invoice struct {
-	ID             string   `json:"id"`
-	SupplierID     *string  `json:"supplier_id"`
-	SupplierName   string   `json:"supplier_name"`
-	InvoiceNumber  string   `json:"invoice_number"`
-	InvoiceDate    *string  `json:"invoice_date"`
-	DueDate        *string  `json:"due_date"`
-	PeriodFrom     *string  `json:"period_from"`
-	PeriodTo       *string  `json:"period_to"`
-	Amount         *float64 `json:"amount"`
-	KID            string   `json:"kid"`
-	KWh            *float64 `json:"kwh"`
-	PDFFilename    string   `json:"pdf_filename"`
-	PDFSize        int64    `json:"pdf_size"`
-	ParseSource    string   `json:"parse_source"`
+	ID            string   `json:"id"`
+	SupplierID    *string  `json:"supplier_id"`
+	SupplierName  string   `json:"supplier_name"`
+	InvoiceNumber string   `json:"invoice_number"`
+	InvoiceDate   *string  `json:"invoice_date"`
+	DueDate       *string  `json:"due_date"`
+	PeriodFrom    *string  `json:"period_from"`
+	PeriodTo      *string  `json:"period_to"`
+	Amount        *float64 `json:"amount"`
+	KID           string   `json:"kid"`
+	KWh           *float64 `json:"kwh"`
+	PDFFilename   string   `json:"pdf_filename"`
+	PDFSize       int64    `json:"pdf_size"`
+	ParseSource   string   `json:"parse_source"`
+	// ParseError says why the PDF's text could not be read ("" when it
+	// was): no_text, timeout or failed.
+	ParseError     string   `json:"parse_error"`
 	ParserKey      string   `json:"parser_key"`
 	Status         string   `json:"status"`
 	Missing        []string `json:"missing"`
@@ -62,7 +65,7 @@ func invoiceSelect() string {
 	return `
 	SELECT si.id, si.supplier_id, COALESCE(s.name, ''), si.invoice_number, si.invoice_date, si.due_date,
 	       si.period_from, si.period_to, si.amount::float8, si.kid, si.kwh::float8,
-	       si.pdf_filename, si.pdf_size, si.parse_source, si.parser_key, ` + statusSQL() + `,
+	       si.pdf_filename, si.pdf_size, si.parse_source, si.parse_error, si.parser_key, ` + statusSQL() + `,
 	       CASE WHEN je.status = 'posted' THEN je.id END, CASE WHEN je.status = 'posted' THEN je.entry_number END,
 	       CASE WHEN je.status = 'posted' THEN si.bank_import_row_id END,
 	       CASE WHEN je.status = 'posted' THEN bir.row_date END,
@@ -81,7 +84,7 @@ func scanInvoice(row pgx.Row) (Invoice, error) {
 		created                             time.Time
 	)
 	if err := row.Scan(&i.ID, &i.SupplierID, &i.SupplierName, &i.InvoiceNumber, &invDate, &due, &from, &to,
-		&i.Amount, &i.KID, &i.KWh, &i.PDFFilename, &i.PDFSize, &i.ParseSource, &i.ParserKey, &i.Status,
+		&i.Amount, &i.KID, &i.KWh, &i.PDFFilename, &i.PDFSize, &i.ParseSource, &i.ParseError, &i.ParserKey, &i.Status,
 		&i.JournalEntryID, &i.EntryNumber, &i.BankRowID, &bankRowDate, &i.PowerRoundID, &created, &i.pdfKey); err != nil {
 		return Invoice{}, err
 	}
@@ -214,8 +217,9 @@ func duplicate(code, msg, existing string) error {
 }
 
 // NewInvoice is an uploaded PDF, already in the object store. Text is its
-// text layer ("" when it has none).
+// text layer ("" when it has none); ParseError says why it has none.
 type NewInvoice struct {
+	ParseError  string
 	PDFKey      string
 	PDFFilename string
 	PDFSize     int64
@@ -266,10 +270,10 @@ func CreateInvoice(ctx context.Context, tx pgx.Tx, clubID string, in NewInvoice)
 	err := tx.QueryRow(ctx,
 		`INSERT INTO supplier_invoices (club_id, supplier_id, invoice_number, invoice_date, due_date, period_from,
 		                                period_to, amount, kid, kwh, pdf_key, pdf_filename, pdf_size, pdf_sha256,
-		                                parse_source, parser_key, created_by)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id`,
+		                                parse_source, parser_key, created_by, parse_error)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING id`,
 		clubID, supplierID, f.InvoiceNumber, f.InvoiceDate, f.DueDate, f.PeriodFrom, f.PeriodTo, f.Amount, f.KID,
-		f.KWh, in.PDFKey, in.PDFFilename, in.PDFSize, in.PDFSHA256, source, parserKey, creator,
+		f.KWh, in.PDFKey, in.PDFFilename, in.PDFSize, in.PDFSHA256, source, parserKey, creator, in.ParseError,
 	).Scan(&id)
 	switch {
 	case isUniqueViolation(err, "idx_supplier_invoices_pdf"):
