@@ -43,6 +43,7 @@ type PowerUsage struct {
 	EnteredByName       *string `json:"entered_by_name"`
 	InvoiceID           *string `json:"invoice_id" format:"uuid" doc:"The faktura that billed the row; null while unbilled."`
 	InvoiceNumber       *int    `json:"invoice_number"`
+	BillingRoundID      *string `json:"billing_round_id" format:"uuid" doc:"The round that billed the row."`
 	CreatedAt           string  `json:"created_at" format:"date-time"`
 }
 

@@ -12,8 +12,9 @@ import (
 )
 
 // Creating a faktura. Every path that issues one (the single faktura form,
-// bulk issuing, the previous-system import, and the credit notes and debit
-// fakturas card refunds issue from the booking pass) numbers it through
+// bulk issuing, the previous-system import, a power billing round, and the
+// credit notes and debit fakturas card refunds issue from the booking pass)
+// numbers it through
 // NextInvoiceNumberTx, which serialises numbering per club on a transaction
 // advisory lock, so two of them running at once never take the same
 // number. The unique (club_id, invoice_number) index is the last line of

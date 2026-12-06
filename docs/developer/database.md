@@ -510,6 +510,22 @@ in `backend/migrations/` for the source of truth. The high-level shape:
   Code: [`backend/internal/power`](../../backend/internal/power/README.md).
   Vocabulary: [enums.md](reference/enums.md#power_usagesource-migration-000147-bry-721).
   The three tables are not readable by `brygge_dev_ro` (notes are free text).
+- **Power billing rounds.** 000148 (BRY-722, ACC-16) adds the per-club
+  settings `clubs.power_markup_percent` (NUMERIC(6,2), 0 to 1000),
+  `power_min_invoice_amount` and `power_supplier_match` (defaults 0, 0, '';
+  CHECK `clubs_power_settings_range`), `power_billing_rounds` (per club:
+  `period_start`, `period_end`, `manual_cost`, `manual_cost_note`,
+  `purchased_kwh`, `status` `draft`|`issued`, and the issue snapshot
+  `cost_total`, `base_rate` NUMERIC(12,5), `markup_percent`, `unit_price`,
+  `min_invoice_amount`, `billed_kwh`, `invoice_count`, `due_date`,
+  `issued_at`, `issued_by`; one draft per club in
+  `idx_power_billing_rounds_one_draft`; CHECK
+  `power_billing_rounds_issued_complete`), `power_billing_round_bank_rows`
+  (`round_id`, `bank_row_id` unique across rounds, `amount` as the positive
+  cost when ticked; cascades with the round and the bank row) and
+  `power_usage.billing_round_id` (`ON DELETE RESTRICT`). The new tables are
+  not readable by `brygge_dev_ro`; the three `clubs` columns pass through
+  its view. See [invariants.md](reference/invariants.md#a-power-reading-is-billed-once-and-a-bank-row-counts-in-one-power-round).
 - **Audit identity scrub.** 000124 (BRY-536) is a data-only migration, no
   schema change: it removes the identity keys (`audit.MemberPIIKeys`) from
   `audit_log.details` of rows about members who are already erased (an

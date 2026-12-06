@@ -168,6 +168,16 @@ const (
 	ActionPowerUsageDeleted   = "power_usage.deleted"
 	ActionPowerUsageUpdated   = "power_usage.updated"
 
+	// Power billing rounds (BRY-722): the treasurer sets the club's power
+	// settings, prepares a round (cost, purchased kWh) and issues it as
+	// draft fakturas.
+	ActionPowerRoundBankRowsSet = "power_round.bank_rows_set"
+	ActionPowerRoundCreated     = "power_round.created"
+	ActionPowerRoundDeleted     = "power_round.deleted"
+	ActionPowerRoundIssued      = "power_round.issued"
+	ActionPowerRoundUpdated     = "power_round.updated"
+	ActionPowerSettingsUpdated  = "power_settings.updated"
+
 	// Payer aliases taught from bank Tildel or the Vipps queue (BRY-383)
 	ActionPayerAliasTaught  = "payer_alias.taught"
 	ActionPayerAliasRemoved = "payer_alias.removed"

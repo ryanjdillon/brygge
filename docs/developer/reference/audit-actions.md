@@ -174,6 +174,17 @@ Outlets, assignments and readings (BRY-721). The actor is the harbor master or a
 | `ActionPowerUsageUpdated` | `power_usage.updated` | power_usage | `PATCH /admin/power/usage/{id}` (unbilled rows only) | `old`, `new`: `reading_date`, `kwh` |
 | `ActionPowerUsageDeleted` | `power_usage.deleted` | power_usage | `DELETE /admin/power/usage/{id}` (unbilled rows only) | `outlet_id`, `user_id`, `reading_date`, `kwh` |
 
+Billing rounds (BRY-722), by the treasurer or admin with a fresh TOTP:
+
+| Constant | String | Resource | When | `extra` |
+|---|---|---|---|---|
+| `ActionPowerSettingsUpdated` | `power_settings.updated` | club | `PUT /admin/power/settings` | `old`, `new`: `markup_percent`, `min_invoice_amount`, `supplier_match` |
+| `ActionPowerRoundCreated` | `power_round.created` | power_billing_round | `POST /admin/power/rounds` | `period_start`, `period_end` |
+| `ActionPowerRoundUpdated` | `power_round.updated` | power_billing_round | `PATCH /admin/power/rounds/{id}` (draft only) | `old`, `new`: `period_start`, `period_end`, `manual_cost`, `purchased_kwh`, `bank_cost` |
+| `ActionPowerRoundBankRowsSet` | `power_round.bank_rows_set` | power_billing_round | `PUT /admin/power/rounds/{id}/bank-rows` | `bank_row_ids`, `old_bank_cost`, `new_bank_cost` |
+| `ActionPowerRoundDeleted` | `power_round.deleted` | power_billing_round | `DELETE /admin/power/rounds/{id}` (draft only) | `period_start`, `period_end` |
+| `ActionPowerRoundIssued` | `power_round.issued` | power_billing_round | `POST /admin/power/rounds/{id}/issue`, once; a repeated call that returns `already_issued` writes nothing | `invoice_ids`, `invoice_count`, `unit_price`, `base_rate`, `markup_percent`, `cost_total`, `purchased_kwh`, `billed_kwh`, `due_date` |
+
 ## Booking
 
 | Constant | String | Resource | When | `extra` |

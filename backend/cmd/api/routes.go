@@ -964,8 +964,22 @@ func newRouter(d routeDeps) *chi.Mux {
 				// TOTP: a reading only becomes money when a billing round is
 				// issued behind moneyGate. The SPA mirrors the roles as
 				// WRITE_ROLES.power.
+				// Billing rounds (BRY-722) issue fakturas, so their writes take
+				// the accounting moneyGate (treasurer or admin, fresh TOTP);
+				// they exist only with the accounting feature.
+				var powerBilling *handlers.PowerBillingGates
+				if cfg.Features.Accounting {
+					powerBilling = &handlers.PowerBillingGates{
+						Read: middleware.RequireAdminViewer(),
+						Write: []func(http.Handler) http.Handler{
+							middleware.RequireRole("treasurer", "admin"),
+							middleware.RequireFreshTOTPDefault(),
+						},
+					}
+				}
 				powerHandler.MountAdminRoutes(r,
 					middleware.RequireRoleOrBoardRead(handlers.PowerWriteRoles...),
+					powerBilling,
 				)
 
 				r.Route("/slips", func(r chi.Router) {
