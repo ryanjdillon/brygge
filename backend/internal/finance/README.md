@@ -6,7 +6,11 @@ Pure helpers, no DB, no HTTP. Two main responsibilities: the `Invoice` data stru
 
 | File | What |
 |---|---|
-| `invoice.go` | `Invoice`, `OrgRecipient`, `InvoiceLine` data structs + `GeneratePDF(inv) ([]byte, error)` |
+| `invoice.go` | `Invoice`, `Logo`, `OrgRecipient`, `InvoiceLine` data structs + `GeneratePDF(inv) ([]byte, error)` |
+| `faktura_view.go` | `buildView`: maps an `Invoice` to `data.json` for the template, with every amount, date and label formatted; decides the document kind (faktura, credit note, zero, settled) |
+| `faktura.typ` | The Typst template (embedded). Lays out `data.json`; formats nothing |
+| `render.go` | Runs `typst compile` in a temp root: finds the binary and fonts, writes the files, tries the logos in order |
+| `format.go` | `formatNOK`, `formatDate`, `DefaultAccentColor` |
 | `kid.go` | `GenerateKID(prefix, sequenceNumber, padding) string` + Luhn (mod-10) check digit |
 | `line_category.go` | `LineCategorySQL` — the one expression for an issued invoice line's category: the line's stored category, then its price item's (see invariants) |
 | `settled.go` | `SettledForMemberSQL` / `OwedByMemberSQL` / `IsDebtSQL` / `CreditedSQL` / `SettledForGLSQL` — the single definition of "is this invoice settled / still owed?", credit notes included (see invariants) |
@@ -16,13 +20,12 @@ Pure helpers, no DB, no HTTP. Two main responsibilities: the `Invoice` data stru
 ```go
 type Invoice struct {
     // Seller
-    ClubName        string
-    OrgNumber       string
-    ClubAddress     string
-    Website         string
-    TreasurerEmail  string
-    LogoData        []byte  // PNG or JPEG bytes, optional
-    LogoMIME        string  // "image/png" or "image/jpeg"
+    ClubName       string
+    OrgNumber      string
+    ClubAddress    string
+    Website        string
+    TreasurerEmail string
+    Logos          []Logo  // in order of preference; the first Typst can read prints
 
     // Buyer (private). Used when OrgRecipient is nil.
     MemberName    string
@@ -48,12 +51,17 @@ type Invoice struct {
     Lines []InvoiceLine
 }
 
+type Logo struct {
+    Data []byte
+    MIME string  // image/svg+xml, image/png or image/jpeg
+}
+
 type OrgRecipient struct {
     Name          string
     OrgNumber     string
     Address       string
-    ContactPerson string  // Renders as "Att: <name>"
-    TheirRef      string  // Shows in the yellow info box as "Deres ref."
+    ContactPerson string    // Prints as "Att: <name>"
+    TheirRef      string    // Prints as "Deres ref." with the dates
 }
 
 type InvoiceLine struct {
@@ -64,36 +72,68 @@ type InvoiceLine struct {
 }
 ```
 
-`GeneratePDF(inv)` returns the PDF bytes or an error. It's deterministic — same input produces the same bytes — except for an embedded timestamp that fpdf includes by default. Callers store the bytes in `invoices.pdf_data`.
+`GeneratePDF(inv)` returns the PDF bytes or an error. The same input with the same typst and fonts gives the same bytes. Callers store the bytes in `invoices.pdf_data`.
+
+## Renderer
+
+`GeneratePDF` runs the [Typst](https://typst.app) CLI (BRY-739, [ACC-19](../../../docs/adr/accounting.md)) as a subprocess:
+
+1. `buildView` formats everything in Go: amounts with `formatNOK`, dates as DD.MM.YYYY, labels in Norwegian. The template reads the result with `json("data.json")`, so text from the database is content, never Typst markup.
+2. `compileFaktura` writes `faktura.typ`, `data.json` and the logo (`logo.svg|png|jpg`) into a fresh `os.MkdirTemp` directory and runs:
+
+   ```
+   typst compile --root <tmp> --ignore-system-fonts --font-path <fonts>
+     --creation-timestamp 0 --pdf-standard a-2b
+     --package-path <tmp>/packages --package-cache-path <tmp>/packages
+     --diagnostic-format short <tmp>/faktura.typ <tmp>/out.pdf
+   ```
+
+   with a 30 s timeout, an environment of only `PATH=/nonexistent` and `HOME=<tmp>`, and stderr captured into the error. The flags are those of `typst compile --help` (typst 0.15.1). `--root` keeps the template and an uploaded SVG from reading any file outside the temp directory; the empty package paths keep Typst off the network. A "unknown font family" warning is an error.
+3. `renderFaktura` tries `inv.Logos` in order. A logo over 2 MB, of an unknown type, or one Typst cannot read falls through to the next, then to no logo. Only a failure without a logo is returned.
+
+**Where typst and the fonts come from.** `BRYGGE_TYPST` and `BRYGGE_FAKTURA_FONTS` (see [configuration.md](../../../docs/developer/configuration.md#faktura-pdf-renderer)), else the store paths `nix/package.nix` links into the deployed binary (`-X …/finance.typstBin`, `-X …/finance.fakturaFonts`; the strings make typst and the font directory runtime dependencies of the package), else `typst` on `PATH` (the fonts have no fallback). The font directory holds `Inter.ttc` and `DejaVuSansMono.ttf` only, copied out of nixpkgs' `inter` and `dejavu_fonts`. The nix dev shell exports both variables; the dev Dockerfile installs Alpine's `typst` and `font-inter` (DejaVu Sans Mono is built into typst).
+
+**Tests** render through the real CLI and read the text back with `testutil/pdftext` (pdftotext). Both come from the dev shell; CI's Go tests run inside `nix develop`. A missing binary fails the test with a message that says what to set; nothing skips. Typst subsets fonts, so the content streams hold glyph ids, not text: check extracted text, never bytes or raw streams.
+
+## Layout
+
+A4 portrait, margins 25/20/15/26 mm (left/right/top/bottom). From the top:
+
+- **Letterhead:** logo (15 mm high), club name, org number and address; the title (**Faktura** or **Kreditnota**) and **Nr. N** on the right.
+- **Window zone** (fixed 77 mm high, so it is the same on every faktura): the return address line and the buyer block in the left envelope window (DIN 5008 B), the dates and "Deres ref." on the right.
+- **Summary box** with the club's accent bar: what to pay and how ("Å betale", forfallsdato, "Til konto", KID), the KID note (`KIDFallbackTitle`/`KIDFallbackText`, BRY-689). A credit note, settled or zero faktura shows its own stats and message here instead.
+- **Lines**: description and sub-description, and the amount. "Antall" and "Pris" columns appear only when a line has a quantity other than 1. The header repeats on a new page, and the footer says "Side N av M" on a faktura of more than one page.
+- **Footer**: the closing line ("Spørsmål om fakturaen? …") and the club's details.
+
+No text mentions MVA (ACC-1, ACC-16).
 
 ## Building an invoice from DB rows
 
-The handler builds an `Invoice` literal from:
+The handler builds an `Invoice` from:
 
-1. Club seller fields — `clubs.name`, `clubs.org_number`, `clubs.address`, `clubs.website_url`, `clubs.treasurer_email`, `clubs.faktura_logo_data`, `clubs.faktura_logo_mime`
+1. Club seller fields — `loadClubInvoiceFields` (`handlers/invoices_bulk_actions.go`) reads `clubs.name`, `org_number`, `address`, `website_url`, `treasurer_email`, `faktura_logo_data`/`faktura_logo_mime` and `kid_check_method`; `sellerInvoice()` turns them into an `Invoice` with `Logos` in order
 2. Bank account — `club_bank_accounts.account_number` where `is_default_for_invoices` (falls back to legacy `clubs.bank_account` for one release)
 3. Buyer — `users.full_name` + `users.address_line + postal_code + city` for private; `invoices.recipient_*` columns for organization
 4. Invoice metadata — `invoices.invoice_number`, `invoices.issue_date`, `invoices.due_date`, `invoices.kid_number`
 5. Lines — `invoice_lines.description`, `sub_description`, `quantity`, `unit_price`
 6. Document kind — `CreditNote` from `invoices.total_amount < 0`, `CardRefund` from a `refund_documents` row of kind `credit` pointing at it (`refundCreditNoteSQL`), `Settled` from a `refund_documents` row of kind `refail_invoice` pointing at it (`refundRefailInvoiceSQL`)
-
-See `handlers/invoices_bulk_actions.go:regenerateOnePDF` for the canonical "rebuild Invoice from DB row" pattern.
+See `handlers/invoices_bulk_actions.go:loadStoredInvoicePDF` for the canonical "rebuild Invoice from DB row" pattern.
 
 ## Credit notes
 
 A credit note is an invoice with a negative total, and it shares the faktura number series (`NextInvoiceNumberTx`), so `InvoiceNumber` is its number. `GeneratePDF` renders it from `Invoice.CreditNote`:
 
-- heading **Kreditnota**; the info box has **Kreditnotanummer**, **Kreditnotadato**, "Deres ref." when set, and **Kreditbeløp** (the absolute amount); the lines table and "Totalt" keep their negative amounts;
-- no Kontonummer, KID, Forfallsdato or "Beløp å betale", and the closing line is "Ingen betaling kreves." instead of "Vennligst betal …";
-- with `CardRefund`, one more line says the amount is refunded to the card the payer used. Only a credit note a card refund issued (`refund_documents.kind = 'credit'`) sets it; a credit note made by hand says nothing about how the money moves.
+- title **Kreditnota** and **Nr. N**; the dates are **Kreditnotadato**, then "Deres ref." when set; the summary is **Kreditert beløp** (the absolute amount); the lines and "Sum kreditert" keep their negative amounts;
+- no "Til konto", KID, forfallsdato or "Å betale", and the message is "Ingen betaling kreves.";
+- with `CardRefund`, the message adds that the amount is refunded to the card the payer used. Only a credit note a card refund issued (`refund_documents.kind = 'credit'`) sets it; a credit note made by hand says nothing about how the money moves.
 
-`CreditNote` is the explicit signal, and callers set it: `HandleCreateInvoice` from the total it computes for the new faktura (`isCreditTotal`), and `loadStoredInvoicePDF` (regenerate, reissue KID, and the refund delivery's `ensureInvoicePDF`) from the stored `total_amount`. Bulk creation only makes fakturas. As a fail-safe, `GeneratePDF` also renders any negative line total as a credit note, so a caller that omits the flag never prints "Vennligst betal kr -X"; `CardRefund` is never inferred and stays with the caller.
+`CreditNote` is the explicit signal, and callers set it: `HandleCreateInvoice` from the total it computes for the new faktura (`isCreditTotal`), and `loadStoredInvoicePDF` (regenerate, reissue KID, and the refund delivery's `ensureInvoicePDF`) from the stored `total_amount`. Bulk creation only makes fakturas. As a fail-safe, `GeneratePDF` also renders any negative line total as a credit note, so a caller that omits the flag never asks for a negative payment; `CardRefund` is never inferred and stays with the caller.
 
-The faktura that nets to zero (every line exempted) is unchanged: still a Faktura, with "Beløp å betale: kr 0.00" and no payment details.
+The faktura that nets to zero (every line exempted) is still a Faktura, with "Å betale 0,00 kr", the message "Ingen betaling. Fakturaen er fullt fritatt og er kun til orientering." and no payment details.
 
 ## Settled fakturas
 
-The debit faktura a failed card refund issues is a Faktura (it is a debt on paper) but is paid in the same transaction that issues it, and its email says "Den er allerede betalt, og du skal ikke betale noe". `Invoice.Settled` makes the PDF say the same: the heading, number and date rows stay, the payment block (Kontonummer, KID, Forfallsdato, "Beløp å betale") is replaced by the info-box row **Status: Betalt**, and the closing line is "Ingen betaling kreves. Fakturaen er allerede betalt."
+The debit faktura a failed card refund issues is a Faktura (it is a debt on paper) but is paid in the same transaction that issues it, and its email says "Den er allerede betalt, og du skal ikke betale noe". `Invoice.Settled` makes the PDF say the same: the title, number and faktura date stay, the summary shows **Status: Betalt** and the amount instead of the payment details (no "Til konto", KID, forfallsdato or "Å betale"), and the message is "Ingen betaling kreves. Fakturaen er allerede betalt."
 
 `Settled` is explicit and comes from the refund document, not from the invoice having a payment: an ordinary faktura that has been paid and is printed again as a copy keeps its payment block, because that PDF is the record of what was asked of the payer. A credit note and a zero-total faktura keep their own layouts whatever `Settled` says. `loadStoredInvoicePDF` sets it for regenerate, KID reissue and the refund delivery's `ensureInvoicePDF`; `HandleCreateInvoice` and bulk creation only make ordinary fakturas. A manual resend of such a faktura (it is issued already sent, so Send answers 409) goes through `invoiceMessage`, which is handed the marker read with the faktura and sends `email.RefundDocumentBody` instead of the usual email with a KID and pay link. Reminders, overdue lists, payables and pay-link totals already skip it, because its linked payment keeps it out of `finance.OwedByMemberSQL`.
 
@@ -112,23 +152,31 @@ The last digit is always a Luhn (mod-10) check. `extractKID` in the accounting p
 
 ## Norwegian formatting helpers
 
-PDF rendering uses Norwegian conventions throughout:
+PDF rendering uses Norwegian conventions throughout (`format.go`):
 
 - Dates: `02.01.2006` (DD.MM.YYYY)
-- Amounts: `kr 1 234,50` (non-breaking space groupings, decimal comma)
-- Account numbers: `xxxx.xx.xxxxx` (11 digits with periods at positions 4 and 6)
+- Amounts: `3 000,00 kr` — no-break spaces (U+00A0) between thousands and before "kr", decimal comma, and a true minus sign (U+2212) for a negative amount: `−650,00 kr`. Rounded to whole øre first, so an amount that rounds to zero never prints a minus
+- Account numbers: as stored (`xxxx.xx.xxxxx`), in DejaVu Sans Mono with the KID
 
-These helpers are unexported (`finance/invoice.go`). When generating user-facing strings outside the PDF (e.g. faktura email body), the equivalent helpers live in `email/templates.go` — keep them in sync.
+The email templates have their own `formatNOK` in `email/templates.go`, which still writes `kr 1 234,50` with a hyphen-minus. Changing the emails is outside BRY-739; the two differ on purpose until it is decided.
 
 ## Invariants
 
 - Invoice line snapshots are denormalized — once an invoice is created, updating the underlying `price_items.amount` does NOT change historical `invoice_lines`. The PDF reflects the prices at issue time.
 - KIDs are unique per club (`idx_invoices_kid`). Sequence generation reserves the next number atomically.
 - The PDF stored in `invoices.pdf_data` is the authoritative record sent to the recipient. Regeneration archives the prior bytes before overwriting (bokføringsloven §13). See [`../../../docs/developer/reference/invariants.md`](../../../docs/developer/reference/invariants.md).
+- The PDF renders only from the pinned typst and fonts, never from host fonts; see invariants.md "The faktura PDF renders from pinned Typst and fonts, never from host fonts".
 
 ## Common changes
 
-- **New layout element on the PDF** (e.g. QR code, payment-link block) → edit `GeneratePDF` body. Test against the rendered output, not byte equality, since fpdf timestamps embedded objects
-- **New payment detail on the PDF or an invoice email** → hide it for a credit note too (`Invoice.CreditNote`, `email.CreditNoteBody`) and for a settled faktura (`Invoice.Settled`, `email.RefundDocumentBody`); neither must prompt a payment
-- **New invoice field** (e.g. payment terms text) → add to the `Invoice` struct, the DB column, the `regenerateOnePDF` reload path, and any `HandleCreateInvoice`-style construction sites. Don't forget the archive path test (it'd silently drop the new field otherwise).
+- **New layout element on the PDF** → add the value to `fakturaView` in `faktura_view.go`, formatted, and lay it out in `faktura.typ`. Never format in the template. Test it by extracted text (`testutil/pdftext`), and render the sample cases to PNG to look at it (`pdftoppm -png`)
+- **New payment detail on the PDF or an invoice email** → hide it for a credit note too (`kindCreditNote`, `email.CreditNoteBody`), for a settled faktura (`kindSettled`, `email.RefundDocumentBody`) and for a zero faktura (`kindZero`); none must prompt a payment
+- **New invoice field** (e.g. payment terms text) → add to the `Invoice` struct, the DB column, the `loadStoredInvoicePDF` reload path, and the `HandleCreateInvoice` and `createBulkInvoice` construction sites. Don't forget the archive path test (it'd silently drop the new field otherwise).
+- **New file the template reads** → write it into the temp root in `compileFaktura`; Typst reads nothing outside it
+- **Typst upgrade** (nixpkgs bump) → render the sample cases and compare; the dev Dockerfile's Alpine typst may lag a minor version
 - **New KID format** → edit `GenerateKID` and `extractKID` together; the parser must accept what the generator emits
+
+## Common misses
+
+- A test that inflates content streams to find text sees nothing on a Typst PDF: use `pdftext.Text`/`Plain`.
+- A long name wraps inside the 85 mm window field, so a text check of the whole name fails; check its parts.

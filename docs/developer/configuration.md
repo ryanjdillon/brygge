@@ -177,6 +177,17 @@ condition, and points at test mode (`/test`) for a test key.
 | `S3_ACCESS_KEY` | For uploads | —        | Access key. A secret: set it in `/etc/brygge/env`, never in the Nix config (BRY-699) |
 | `S3_SECRET_KEY` | For uploads | —        | Secret key. A secret: set it in `/etc/brygge/env`, never in the Nix config (BRY-699) |
 
+## Faktura PDF renderer
+
+The faktura PDF is rendered by the Typst CLI with its own fonts (BRY-739; [`backend/internal/finance/README.md`](../../backend/internal/finance/README.md)). The deployed binary has the store paths of `typst` and the font directory linked in at build time (`nix/package.nix`), so production sets neither variable. Both are non-secret.
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `BRYGGE_TYPST` | Outside the Nix package | the linked store path, else `typst` on `PATH` | Path to the `typst` binary. The nix dev shell and the dev Dockerfile set it |
+| `BRYGGE_FAKTURA_FONTS` | Outside the Nix package | the linked store path | Directory with `Inter.ttc` and `DejaVuSansMono.ttf`. Typst runs with `--ignore-system-fonts`, so with neither this nor the linked path every faktura fails. The nix dev shell sets it to the package's font directory; the dev Dockerfile to Alpine's `font-inter` |
+
+Go tests also need `pdftotext` (poppler-utils, in the dev shell) and fail when it is missing; `BRYGGE_PDFTOTEXT` overrides its path.
+
 ## Web Push (VAPID)
 
 | Variable            | Required | Default | Description       |

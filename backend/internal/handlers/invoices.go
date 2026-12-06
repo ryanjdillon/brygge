@@ -404,25 +404,13 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 	// row flagged is_default_for_invoices in club_bank_accounts; the
 	// clubs.bank_account column is the fallback for the deprecation
 	// window. See DIL-338/341.
-	var clubName, orgNumber, clubAddress, bankAccount, website, treasurerEmail, logoMIME string
-	var logoData []byte
-	err = h.db.QueryRow(ctx,
-		`SELECT name, COALESCE(org_number, ''), COALESCE(address, ''),
-		        COALESCE(
-		          (SELECT account_number FROM club_bank_accounts
-		            WHERE club_id = clubs.id AND is_default_for_invoices AND archived_at IS NULL
-		            LIMIT 1),
-		          bank_account, ''),
-		        COALESCE(website_url, ''), COALESCE(treasurer_email, ''),
-		        faktura_logo_data, COALESCE(faktura_logo_mime, '')
-		 FROM clubs WHERE id = $1`,
-		claims.ClubID,
-	).Scan(&clubName, &orgNumber, &clubAddress, &bankAccount, &website, &treasurerEmail, &logoData, &logoMIME)
+	club, err := loadClubInvoiceFields(ctx, h.db, claims.ClubID)
 	if err != nil {
 		h.log.Error().Err(err).Msg("failed to get club details for invoice")
 		Error(w, http.StatusInternalServerError, "internal error")
 		return
 	}
+	clubName, bankAccount := club.Name, club.BankAccount
 
 	// Resolve recipient overrides. recipient_org_name doubles as the
 	// canonical recipient name in *both* private and organisation modes
@@ -477,25 +465,17 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 	// The PDF prints the number and KID, which are only known once the
 	// faktura is numbered under the club's numbering lock.
 	renderPDF := func(number int, kid string) ([]byte, error) {
-		return finance.GeneratePDF(finance.Invoice{
-			ClubName:       clubName,
-			OrgNumber:      orgNumber,
-			ClubAddress:    clubAddress,
-			Website:        website,
-			TreasurerEmail: treasurerEmail,
-			LogoData:       logoData,
-			LogoMIME:       logoMIME,
-			MemberName:     pdfMemberName,
-			MemberAddress:  pdfMemberAddress,
-			OrgRecipient:   orgRecipient,
-			InvoiceNumber:  number,
-			IssueDate:      time.Now(),
-			DueDate:        dueDate,
-			KID:            kid,
-			BankAccount:    bankAccount,
-			CreditNote:     isCreditTotal(total),
-			Lines:          pdfLines,
-		})
+		inv := club.sellerInvoice()
+		inv.MemberName = pdfMemberName
+		inv.MemberAddress = pdfMemberAddress
+		inv.OrgRecipient = orgRecipient
+		inv.InvoiceNumber = number
+		inv.IssueDate = time.Now()
+		inv.DueDate = dueDate
+		inv.KID = kid
+		inv.CreditNote = isCreditTotal(total)
+		inv.Lines = pdfLines
+		return finance.GeneratePDF(inv)
 	}
 
 	// Store invoice. Recipient overrides (org_name, org_number, etc.)

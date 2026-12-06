@@ -473,15 +473,39 @@ type clubInvoiceFields struct {
 	Address        string
 	Website        string
 	TreasurerEmail string
-	LogoData       []byte
-	LogoMIME       string
-	BankAccount    string
+	// FakturaLogo* is the PNG or JPEG uploaded for the faktura.
+	FakturaLogoData []byte
+	FakturaLogoMIME string
+	BankAccount     string
+	KIDMethod       string
 }
 
-// loadClubInvoiceFields resolves the same seller-side fields the
-// create-invoice handler uses, including the bank account (which now
-// prefers club_bank_accounts default-for-invoices, falling back to the
-// legacy clubs.bank_account column for one release).
+// logos lists the club's logos in the order the faktura tries them.
+func (f *clubInvoiceFields) logos() []finance.Logo {
+	var out []finance.Logo
+	if len(f.FakturaLogoData) > 0 {
+		out = append(out, finance.Logo{Data: f.FakturaLogoData, MIME: f.FakturaLogoMIME})
+	}
+	return out
+}
+
+// sellerInvoice is a finance.Invoice with the club's seller fields set; the
+// caller adds the buyer, the dates and the lines.
+func (f *clubInvoiceFields) sellerInvoice() finance.Invoice {
+	return finance.Invoice{
+		ClubName:       f.Name,
+		OrgNumber:      f.OrgNumber,
+		ClubAddress:    f.Address,
+		Website:        f.Website,
+		TreasurerEmail: f.TreasurerEmail,
+		Logos:          f.logos(),
+		BankAccount:    f.BankAccount,
+	}
+}
+
+// loadClubInvoiceFields resolves the seller-side fields of every faktura
+// PDF. The bank account prefers club_bank_accounts default-for-invoices,
+// falling back to the legacy clubs.bank_account column for one release.
 func loadClubInvoiceFields(ctx context.Context, db pgxQuerier, clubID string) (*clubInvoiceFields, error) {
 	var f clubInvoiceFields
 	err := db.QueryRow(ctx,
@@ -492,10 +516,12 @@ func loadClubInvoiceFields(ctx context.Context, db pgxQuerier, clubID string) (*
 		            LIMIT 1),
 		          bank_account, ''),
 		        COALESCE(website_url, ''), COALESCE(treasurer_email, ''),
-		        faktura_logo_data, COALESCE(faktura_logo_mime, '')
+		        faktura_logo_data, COALESCE(faktura_logo_mime, ''),
+		        COALESCE(kid_check_method, 'mod11')
 		   FROM clubs WHERE id = $1`,
 		clubID,
-	).Scan(&f.Name, &f.OrgNumber, &f.Address, &f.BankAccount, &f.Website, &f.TreasurerEmail, &f.LogoData, &f.LogoMIME)
+	).Scan(&f.Name, &f.OrgNumber, &f.Address, &f.BankAccount, &f.Website, &f.TreasurerEmail,
+		&f.FakturaLogoData, &f.FakturaLogoMIME, &f.KIDMethod)
 	if err != nil {
 		return nil, err
 	}
@@ -568,22 +594,17 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 
 	// Build the buyer/recipient block exactly as it was on issue: an
 	// orgName non-empty implies org-recipient; otherwise the linked
-	// user's name + address (or the previously-stored override on the
-	// invoice row — which we don't currently keep, so the user link is
-	// the source of truth here).
-	pdfMemberName := memberName
-	pdfMemberAddress := memberAddress
-	var orgRecipient *finance.OrgRecipient
+	// user's name + address.
+	inv := club.sellerInvoice()
+	inv.MemberName = memberName
+	inv.MemberAddress = memberAddress
 	if recipientKind == "organization" && orgName != "" {
-		orgRecipient = &finance.OrgRecipient{
+		inv.OrgRecipient = &finance.OrgRecipient{
 			Name:          orgName,
 			OrgNumber:     orgNumber,
 			Address:       orgAddress,
 			ContactPerson: orgContact,
 			TheirRef:      orgTheirRef,
-		}
-		if orgRecipient.Address != "" {
-			pdfMemberAddress = orgRecipient.Address
 		}
 	}
 
@@ -591,27 +612,14 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 	if err != nil {
 		return nil, err
 	}
-	st.inv = finance.Invoice{
-		ClubName:       club.Name,
-		OrgNumber:      club.OrgNumber,
-		ClubAddress:    club.Address,
-		Website:        club.Website,
-		TreasurerEmail: club.TreasurerEmail,
-		LogoData:       club.LogoData,
-		LogoMIME:       club.LogoMIME,
-		MemberName:     pdfMemberName,
-		MemberAddress:  pdfMemberAddress,
-		OrgRecipient:   orgRecipient,
-		InvoiceNumber:  invoiceNumber,
-		IssueDate:      issueDate,
-		DueDate:        dueDate,
-		KID:            kid,
-		BankAccount:    club.BankAccount,
-		CreditNote:     creditNote,
-		CardRefund:     creditNote && cardRefund,
-		Settled:        !creditNote && settled,
-		Lines:          lines,
-	}
+	inv.InvoiceNumber = invoiceNumber
+	inv.IssueDate, inv.DueDate = issueDate, dueDate
+	inv.KID = kid
+	inv.CreditNote = creditNote
+	inv.CardRefund = creditNote && cardRefund
+	inv.Settled = !creditNote && settled
+	inv.Lines = lines
+	st.inv = inv
 	return &st, nil
 }
 
