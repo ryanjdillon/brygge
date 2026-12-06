@@ -651,6 +651,26 @@ A club has at most one `draft` (partial unique index). `issued` is final: the is
 
 `/admin/power/outlets` and `/admin/power/usage` answer a refused write as `{error, code}`. 400: `invalid_label` (1 to 40 characters, no control characters), `invalid_note` (over 500 characters), `invalid_kwh` (not above 0, or above 100000), `invalid_date` (not YYYY-MM-DD, a reading date after tomorrow, or a release before the assignment). 404: `not_found`, `member_not_found` (not a person in the caller's club). 409: `label_taken` (case-blind, per club), `outlet_assigned` (the outlet has an active assignment: to assign it again, to make it inactive, or to enter a reading for another member), `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous` (the member has more than one active outlet and the entry named none), `duplicate_reading` (the outlet has a reading on that date), `usage_billed` (a faktura billed the row), `reading_before_assignment` (the reading date is before the outlet's active assignment began). Billing (BRY-722), behind the money gate: 400 `invalid_settings` (markup 0 to 1000 %, minimum 0 or more, supplier text at most 100 characters), `invalid_period` (the first round without a start, or an end before the start), `invalid_amount` (a manual cost below 0), `bank_row_not_candidate` (not an outgoing row matching the supplier text in the cost window); 404 `not_found`; 409 `round_exists` (a draft round exists), `round_issued`, `bank_row_taken` (the row counts in another round), `no_cost`, `no_purchased_kwh`, `preview_changed` (the preview the treasurer saw no longer holds), `nothing_to_bill` (no member reaches the minimum). Bank rows: `POST /accounting/bank-rows/{id}/dismiss` answers 409 `power_round_bank_row` for a row a power round counts (`accounting.ErrBankRowInPowerRound`; worded in Tildel from `power.errors.power_round_bank_row`). The constants are `power.Code*`; the SPA words each under `power.errors.<code>` (`POWER_ERROR_CODES` in `composables/usePower.ts`).
 
+### `supplier_invoices.parse_source` (migration 000149, BRY-730)
+
+```
+parsed   manual
+```
+
+CHECK `supplier_invoices_parse_source_check`. `parsed`: a parser read the fields from the PDF's text. `manual`: no parser recognised the PDF, or a person entered or corrected the fields (every manual edit sets it). The constants are `supplierinvoice.SourceParsed` and `SourceManual`; the OpenAPI enum of `SupplierInvoice.parse_source` lists the same two. `suppliers.parser_key` and `supplier_invoices.parser_key` hold a parser's `Key()` (`fjordkraft`) or `''`.
+
+### Supplier invoice status (derived, no column, BRY-730)
+
+```
+incomplete   unmatched   reference   booked
+```
+
+Computed on every read (`supplierinvoice.statusSQL`), in this order: `booked` when the linked bilag (`journal_entry_id`) is posted; `incomplete` when the supplier, invoice number, invoice date, due date or amount is missing (`missing` names them: `supplier`, `invoice_number`, `invoice_date`, `due_date`, `amount`); `reference` when the invoice date is in a reference year; else `unmatched`. `GET /accounting/supplier-invoices?status=` filters on it.
+
+### Supplier invoice refusal codes (no column, BRY-730)
+
+`/accounting/supplier-invoices` and `/accounting/suppliers` answer a refused write as `{error, code}`. 400: `invalid_name` (1 to 100 characters, no control characters), `invalid_account` (not an active expense account of the club), `invalid_number` (over 40 characters), `invalid_date` (not YYYY-MM-DD), `invalid_amount` (not above 0, or above 10 000 000), `invalid_kid` (not digits, or over 25), `invalid_kwh`, `invalid_period` (one end only, or the end before the start). 404: `not_found`, `supplier_not_found`. 409: `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `supplier_has_invoices`. An upload answers per file in `results[]`: `status` `created`|`duplicate`|`refused` with `code` `duplicate_pdf`, `duplicate_number`, `file_too_large`, `not_pdf`, `unreadable`, `upload_failed` or `internal`; the whole request is refused with 400 `no_files`, `too_many_files` (over 20) or `upload_too_large` (over 60 MB). The constants are `supplierinvoice.Code*`.
+
 ### `broadcasts.status` (migration 000069)
 
 ```

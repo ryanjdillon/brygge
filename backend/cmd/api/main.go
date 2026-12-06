@@ -390,6 +390,7 @@ func main() {
 	}
 	accountingHandler := handlers.NewAccountingHandler(accountingSvc, auditService, s3LegalClient, claudeClient, vippsClient, log)
 	bankRowsHandler := handlers.NewBankRowsHandler(accountingSvc, auditService, log)
+	supplierInvoiceHandler := handlers.NewSupplierInvoiceHandler(db, s3LegalClient, auditService, log)
 	devQueryHandler := handlers.NewDevQueryHandler(devQueryDB, auditService, log)
 	devTokenService := devtoken.NewService(db)
 	devTokenHandler := handlers.NewDevTokenHandler(devTokenService, auditService, cfg.DevQueryTokensEnabled, log)
@@ -498,6 +499,7 @@ func main() {
 		passkeyHandler:          passkeyHandler,
 		paymentFilterHandler:    paymentFilterHandler,
 		powerHandler:            powerHandler,
+		supplierInvoiceHandler:  supplierInvoiceHandler,
 		priceItemsHandler:       priceItemsHandler,
 		productsHandler:         productsHandler,
 		projectsHandler:         projectsHandler,

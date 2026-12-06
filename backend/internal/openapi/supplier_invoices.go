@@ -1,0 +1,170 @@
+package openapi
+
+import (
+	"net/http"
+
+	"github.com/danielgtaylor/huma/v2"
+)
+
+// Supplier invoices (BRY-730). Behind the accounting feature: reads for
+// every accounting reader, writes for treasurer or admin with a fresh TOTP.
+
+type Supplier struct {
+	ID           string `json:"id" format:"uuid"`
+	Name         string `json:"name"`
+	ParserKey    string `json:"parser_key" doc:"The PDF parser that recognises the supplier's invoices; empty for none."`
+	AccountCode  string `json:"account_code" doc:"The expense account its invoices book to; empty until set."`
+	AccountName  string `json:"account_name"`
+	InvoiceCount int    `json:"invoice_count"`
+}
+
+type SuppliersResponse struct {
+	Items []Supplier `json:"items" nullable:"false"`
+}
+
+type SupplierRequest struct {
+	Name        string `json:"name" minLength:"1" maxLength:"100"`
+	AccountCode string `json:"account_code" doc:"An active expense account, or empty."`
+}
+
+type SupplierInvoice struct {
+	ID             string   `json:"id" format:"uuid"`
+	SupplierID     *string  `json:"supplier_id" format:"uuid"`
+	SupplierName   string   `json:"supplier_name"`
+	InvoiceNumber  string   `json:"invoice_number"`
+	InvoiceDate    *string  `json:"invoice_date" format:"date"`
+	DueDate        *string  `json:"due_date" format:"date"`
+	PeriodFrom     *string  `json:"period_from" format:"date" doc:"First day of the usage period the invoice bills."`
+	PeriodTo       *string  `json:"period_to" format:"date" doc:"Last day of the usage period (inclusive)."`
+	Amount         *float64 `json:"amount" doc:"The amount to pay, kr."`
+	KID            string   `json:"kid"`
+	KWh            *float64 `json:"kwh"`
+	PDFFilename    string   `json:"pdf_filename"`
+	PDFSize        int64    `json:"pdf_size"`
+	ParseSource    string   `json:"parse_source" enum:"parsed,manual"`
+	ParserKey      string   `json:"parser_key"`
+	Status         string   `json:"status" enum:"incomplete,unmatched,reference,booked" doc:"incomplete: a field the booking needs is missing. reference: dated in a reference year, never booked."`
+	Missing        []string `json:"missing" nullable:"false" enum:"supplier,invoice_number,invoice_date,due_date,amount"`
+	JournalEntryID *string  `json:"journal_entry_id" format:"uuid" doc:"The posted bilag that books the invoice."`
+	EntryNumber    *int     `json:"entry_number"`
+	BankRowID      *string  `json:"bank_row_id" format:"uuid" doc:"The bank row that paid it."`
+	BankRowDate    *string  `json:"bank_row_date" format:"date"`
+	CreatedAt      string   `json:"created_at" format:"date-time"`
+}
+
+type SupplierInvoicesResponse struct {
+	Items []SupplierInvoice `json:"items" nullable:"false"`
+}
+
+type SupplierInvoiceInput struct {
+	SupplierID    string   `json:"supplier_id" doc:"Empty clears it."`
+	InvoiceNumber string   `json:"invoice_number" maxLength:"40"`
+	InvoiceDate   string   `json:"invoice_date" doc:"YYYY-MM-DD, or empty."`
+	DueDate       string   `json:"due_date" doc:"YYYY-MM-DD, or empty."`
+	PeriodFrom    string   `json:"period_from" doc:"YYYY-MM-DD, or empty. Set both ends or neither."`
+	PeriodTo      string   `json:"period_to" doc:"YYYY-MM-DD, or empty."`
+	Amount        *float64 `json:"amount" doc:"Above 0, or null."`
+	KID           string   `json:"kid" doc:"Digits; spaces are dropped."`
+	KWh           *float64 `json:"kwh" doc:"Above 0, or null."`
+}
+
+type SupplierInvoiceUploadResult struct {
+	Filename   string           `json:"filename"`
+	Status     string           `json:"status" enum:"created,duplicate,refused"`
+	Code       string           `json:"code,omitempty" doc:"duplicate_pdf, duplicate_number, file_too_large, not_pdf, unreadable, upload_failed, internal."`
+	Error      string           `json:"error,omitempty"`
+	ExistingID string           `json:"existing_id,omitempty" format:"uuid" doc:"The stored invoice a duplicate points at."`
+	Invoice    *SupplierInvoice `json:"invoice,omitempty"`
+}
+
+type SupplierInvoiceUploadResponse struct {
+	Results []SupplierInvoiceUploadResult `json:"results" nullable:"false"`
+}
+
+type SignedURLResponse struct {
+	URL string `json:"url" doc:"A link valid for one hour."`
+}
+
+type supplierInvoicePath struct {
+	InvoiceID string `path:"invoiceID"`
+}
+
+type supplierPath struct {
+	SupplierID string `path:"supplierID"`
+}
+
+func registerSupplierInvoiceOps(api huma.API) {
+	const errors = " Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `supplier_has_invoices`."
+	tags := []string{"Admin", "Accounting", "Supplier invoices"}
+	const writers = " (treasurer, admin; fresh TOTP)"
+	const base = "/api/v1/admin/accounting"
+
+	huma.Register(api, huma.Operation{
+		OperationID: "admin-list-supplier-invoices", Method: http.MethodGet, Path: base + "/supplier-invoices",
+		Tags: tags, Summary: "The club's supplier invoices, newest first (undated first)", Security: BearerSecurity,
+	}, stub[struct {
+		Status     string `query:"status" enum:"incomplete,unmatched,reference,booked"`
+		SupplierID string `query:"supplier_id"`
+		Year       int    `query:"year" doc:"Year of the invoice date."`
+	}, struct{ Body SupplierInvoicesResponse }]())
+
+	huma.Register(api, huma.Operation{
+		OperationID: "admin-upload-supplier-invoices", Method: http.MethodPost, Path: base + "/supplier-invoices/upload",
+		Tags: tags, Summary: "Upload a batch of supplier invoice PDFs" + writers,
+		Description: "multipart/form-data, field `files` (repeated): PDFs of at most 10 MB, at most 20 files and 60 MB per request. " +
+			"Each file has its own result; a duplicate (the same file, or the same supplier's invoice number) is reported and not stored twice. " +
+			"400 `no_files`, `too_many_files`, `upload_too_large`; 503 without object storage.",
+		Security: BearerSecurity,
+	}, stub[struct{}, struct{ Body SupplierInvoiceUploadResponse }]())
+
+	huma.Register(api, huma.Operation{
+		OperationID: "admin-get-supplier-invoice", Method: http.MethodGet, Path: base + "/supplier-invoices/{invoiceID}",
+		Tags: tags, Summary: "One supplier invoice", Security: BearerSecurity,
+	}, stub[supplierInvoicePath, struct{ Body SupplierInvoice }]())
+
+	huma.Register(api, huma.Operation{
+		OperationID: "admin-get-supplier-invoice-pdf", Method: http.MethodGet, Path: base + "/supplier-invoices/{invoiceID}/pdf",
+		Tags: tags, Summary: "A short-lived link to the invoice's PDF", Security: BearerSecurity,
+	}, stub[supplierInvoicePath, struct{ Body SignedURLResponse }]())
+
+	huma.Register(api, huma.Operation{
+		OperationID: "admin-update-supplier-invoice", Method: http.MethodPut, Path: base + "/supplier-invoices/{invoiceID}",
+		Tags: tags, Summary: "Enter or correct an unbooked invoice's fields" + writers,
+		Description: "Replaces every field; the parse source becomes manual." + errors, Security: BearerSecurity,
+	}, stub[struct {
+		InvoiceID string `path:"invoiceID"`
+		Body      SupplierInvoiceInput
+	}, struct{ Body SupplierInvoice }]())
+
+	huma.Register(api, huma.Operation{
+		OperationID: "admin-delete-supplier-invoice", Method: http.MethodDelete, Path: base + "/supplier-invoices/{invoiceID}",
+		Tags: tags, DefaultStatus: http.StatusNoContent, Summary: "Delete an unbooked invoice and its PDF" + writers,
+		Description: errors, Security: BearerSecurity,
+	}, stub[supplierInvoicePath, struct{}]())
+
+	huma.Register(api, huma.Operation{
+		OperationID: "admin-list-suppliers", Method: http.MethodGet, Path: base + "/suppliers",
+		Tags: tags, Summary: "The club's suppliers", Security: BearerSecurity,
+	}, stub[struct{}, struct{ Body SuppliersResponse }]())
+
+	huma.Register(api, huma.Operation{
+		OperationID: "admin-create-supplier", Method: http.MethodPost, Path: base + "/suppliers",
+		Tags: tags, DefaultStatus: http.StatusCreated, Summary: "Add a supplier" + writers, Description: errors,
+		Security: BearerSecurity,
+	}, stub[struct{ Body SupplierRequest }, struct{ Body Supplier }]())
+
+	huma.Register(api, huma.Operation{
+		OperationID: "admin-update-supplier", Method: http.MethodPut, Path: base + "/suppliers/{supplierID}",
+		Tags: tags, Summary: "Rename a supplier or set its expense account" + writers, Description: errors,
+		Security: BearerSecurity,
+	}, stub[struct {
+		SupplierID string `path:"supplierID"`
+		Body       SupplierRequest
+	}, struct{ Body Supplier }]())
+
+	huma.Register(api, huma.Operation{
+		OperationID: "admin-delete-supplier", Method: http.MethodDelete, Path: base + "/suppliers/{supplierID}",
+		Tags: tags, DefaultStatus: http.StatusNoContent, Summary: "Delete a supplier with no invoices" + writers,
+		Description: errors, Security: BearerSecurity,
+	}, stub[supplierPath, struct{}]())
+}

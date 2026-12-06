@@ -178,6 +178,16 @@ const (
 	ActionPowerRoundUpdated     = "power_round.updated"
 	ActionPowerSettingsUpdated  = "power_settings.updated"
 
+	// Supplier invoices (BRY-730): the treasurer uploads the PDFs of the
+	// invoices the club pays, enters missing fields and keeps the club's
+	// suppliers with their expense accounts.
+	ActionSupplierCreated         = "supplier.created"
+	ActionSupplierDeleted         = "supplier.deleted"
+	ActionSupplierUpdated         = "supplier.updated"
+	ActionSupplierInvoiceDeleted  = "supplier_invoice.deleted"
+	ActionSupplierInvoiceUpdated  = "supplier_invoice.updated"
+	ActionSupplierInvoiceUploaded = "supplier_invoice.uploaded"
+
 	// Payer aliases taught from bank Tildel or the Vipps queue (BRY-383)
 	ActionPayerAliasTaught  = "payer_alias.taught"
 	ActionPayerAliasRemoved = "payer_alias.removed"

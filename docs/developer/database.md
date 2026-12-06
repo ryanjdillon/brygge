@@ -529,6 +529,25 @@ in `backend/migrations/` for the source of truth. The high-level shape:
   (a deleted draft faktura). The new tables are
   not readable by `brygge_dev_ro`; the three `clubs` columns pass through
   its view. See [invariants.md](reference/invariants.md#a-power-reading-is-billed-once-and-a-bank-row-counts-in-one-power-round).
+- **Supplier invoices.** 000149 (BRY-730) adds `suppliers` (per club:
+  `name`, unique case-blind in `idx_suppliers_club_name`; `parser_key`, unique
+  per club when set; `account_code`, the expense account its invoices book
+  to, `''` until set; no supplier is seeded) and `supplier_invoices` (per
+  club: `supplier_id` (NULL until known; `ON DELETE NO ACTION`, so a supplier
+  with invoices stays while a club delete still cascades), `invoice_number`,
+  `invoice_date`, `due_date`, `period_from`/`period_to` (the usage period,
+  inclusive), `amount` NUMERIC(12,2) > 0, `kid` (digits), `kwh`
+  NUMERIC(12,3) > 0, the PDF as `pdf_key` (object store key under
+  `clubs/<club>/supplier-invoices/`), `pdf_filename`, `pdf_size`,
+  `pdf_sha256`, `parse_source` `parsed`|`manual`, `parser_key`, and the
+  booking links `journal_entry_id` and `bank_import_row_id` (both `ON DELETE
+  SET NULL`; the bank row unique in `idx_supplier_invoices_bank_row`),
+  `booked_at`, `booked_by`, `created_by`). An invoice number is unique per
+  supplier (`idx_supplier_invoices_number`, case-blind) and a file per club
+  (`idx_supplier_invoices_pdf`). Code:
+  [`backend/internal/supplierinvoice`](../../backend/internal/supplierinvoice/README.md).
+  Vocabulary: [enums.md](reference/enums.md#supplier_invoicesparse_source-migration-000149-bry-730).
+  Neither table is readable by `brygge_dev_ro`.
 - **Audit identity scrub.** 000124 (BRY-536) is a data-only migration, no
   schema change: it removes the identity keys (`audit.MemberPIIKeys`) from
   `audit_log.details` of rows about members who are already erased (an

@@ -83,6 +83,7 @@ type routeDeps struct {
 	passkeyHandler          *handlers.PasskeyHandler
 	paymentFilterHandler    *handlers.PaymentFilterHandler
 	powerHandler            *handlers.PowerHandler
+	supplierInvoiceHandler  *handlers.SupplierInvoiceHandler
 	priceItemsHandler       *handlers.PriceItemsHandler
 	productsHandler         *handlers.ProductsHandler
 	projectsHandler         *handlers.ProjectsHandler
@@ -153,6 +154,7 @@ func newRouter(d routeDeps) *chi.Mux {
 	passkeyHandler := d.passkeyHandler
 	paymentFilterHandler := d.paymentFilterHandler
 	powerHandler := d.powerHandler
+	supplierInvoiceHandler := d.supplierInvoiceHandler
 	priceItemsHandler := d.priceItemsHandler
 	productsHandler := d.productsHandler
 	projectsHandler := d.projectsHandler
@@ -1213,6 +1215,11 @@ func newRouter(d routeDeps) *chi.Mux {
 						})
 
 						accountingHandler.MountLedgerRoutes(r, moneyGate...)
+
+						// Supplier invoices (BRY-730): every accounting
+						// reader lists them; uploads, edits and suppliers
+						// take the money gate.
+						supplierInvoiceHandler.MountRoutes(r, moneyGate...)
 
 						// Per-charge Vipps reconciliation (BRY-227): one item
 						// per payer in the Tildel queue instead of a single
