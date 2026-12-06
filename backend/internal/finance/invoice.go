@@ -21,8 +21,10 @@ type Invoice struct {
 
 	// Buyer (private). When OrgRecipient is non-nil the PDF prints the
 	// organisation block in place of the member's name and address.
-	MemberName    string
-	MemberAddress string
+	MemberName string
+	// MemberAddress is the postal address as lines ("Sjøveien 4",
+	// "5003 Bergen"). Empty lines are dropped; see AddressLines.
+	MemberAddress []string
 
 	// OrgRecipient, when set, addresses the faktura to an external
 	// organisation (frivillig org or bedrift). The contact person prints as
@@ -43,6 +45,9 @@ type Invoice struct {
 	// Callers set it for a document with a negative total; GeneratePDF also
 	// treats any negative total as a credit note.
 	CreditNote bool
+	// CreditsInvoiceNumber, for a CreditNote, is the number of the faktura it
+	// credits; it prints as "Krediterer faktura N". 0 = not linked.
+	CreditsInvoiceNumber int
 	// CardRefund, for a CreditNote, says the amount is refunded to the card
 	// the payer paid with. Set only for a credit note a card refund issued.
 	CardRefund bool
@@ -67,9 +72,11 @@ type Logo struct {
 }
 
 type OrgRecipient struct {
-	Name          string
-	OrgNumber     string
-	Address       string
+	Name      string
+	OrgNumber string
+	// Address is the organisation's postal address as lines; see
+	// SplitAddress for the free-text recipient address.
+	Address       []string
 	ContactPerson string
 	TheirRef      string
 }

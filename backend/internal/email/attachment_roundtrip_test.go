@@ -25,7 +25,7 @@ func TestFakturaAttachmentRoundTrip(t *testing.T) {
 		OrgNumber:     "999 999 999",
 		ClubAddress:   "Bryggeveien 1, 0001 Eksempelby",
 		MemberName:    "Kari Testesen",
-		MemberAddress: "Testgata 2, 0002 Eksempelby",
+		MemberAddress: []string{"Testgata 2", "0002 Eksempelby"},
 		InvoiceNumber: 4242,
 		IssueDate:     time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC),
 		DueDate:       time.Date(2026, 3, 31, 0, 0, 0, 0, time.UTC),

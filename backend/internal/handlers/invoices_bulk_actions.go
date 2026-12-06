@@ -550,7 +550,9 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 		invoiceNumber int
 		userID        *string
 		memberName    string
-		memberAddress string
+		street        string
+		postalCode    string
+		city          string
 		recipientKind string
 		orgName       string
 		orgNumber     string
@@ -561,14 +563,18 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 		dueDate       time.Time
 		kid           string
 		creditNote    bool
+		creditsNumber int
 		cardRefund    bool
 		settled       bool
 		st            storedInvoicePDF
 	)
+	// The faktura a credit note credits: the manual full credit link
+	// (credits_invoice_id, BRY-342), else the faktura a card refund's credit
+	// note was issued for (refund_documents, kind credit).
 	err := h.db.QueryRow(ctx,
 		`SELECT i.invoice_number, i.user_id,
 		        COALESCE(NULLIF(i.member_name, ''), u.full_name, ''),
-		        COALESCE(u.address_line || ', ' || u.postal_code || ' ' || u.city, ''),
+		        COALESCE(u.address_line, ''), COALESCE(u.postal_code, ''), COALESCE(u.city, ''),
 		        i.recipient_kind,
 		        COALESCE(i.recipient_org_name, ''),
 		        COALESCE(i.recipient_org_number, ''),
@@ -577,14 +583,21 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 		        COALESCE(i.recipient_their_ref, ''),
 		        i.issue_date, i.due_date, COALESCE(i.kid_number, ''),
 		        i.pdf_data, i.import_source IS NOT NULL,
-		        i.total_amount < 0, `+refundCreditNoteSQL("i")+`, `+refundRefailInvoiceSQL("i")+`
+		        i.total_amount < 0,
+		        COALESCE(
+		          (SELECT o.invoice_number FROM invoices o WHERE o.id = i.credits_invoice_id),
+		          (SELECT o.invoice_number FROM refund_documents rd JOIN invoices o ON o.id = rd.invoice_id
+		            WHERE rd.credit_invoice_id = i.id AND rd.kind = 'credit'
+		            ORDER BY rd.created_at LIMIT 1),
+		          0),
+		        `+refundCreditNoteSQL("i")+`, `+refundRefailInvoiceSQL("i")+`
 		   FROM invoices i
 		   LEFT JOIN users u ON u.id = i.user_id
 		  WHERE i.id = $1 AND i.club_id = $2`,
 		invoiceID, clubID,
-	).Scan(&invoiceNumber, &userID, &memberName, &memberAddress,
+	).Scan(&invoiceNumber, &userID, &memberName, &street, &postalCode, &city,
 		&recipientKind, &orgName, &orgNumber, &orgAddress, &orgContact, &orgTheirRef,
-		&issueDate, &dueDate, &kid, &st.existingPDF, &st.imported, &creditNote, &cardRefund, &settled)
+		&issueDate, &dueDate, &kid, &st.existingPDF, &st.imported, &creditNote, &creditsNumber, &cardRefund, &settled)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, errors.New("not found")
@@ -592,17 +605,21 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 		return nil, err
 	}
 
-	// Build the buyer/recipient block exactly as it was on issue: an
-	// orgName non-empty implies org-recipient; otherwise the linked
-	// user's name + address.
+	// Build the buyer block as it was on issue: an organisation recipient
+	// prints its own block; a private faktura prints the stored address
+	// override when the form had one (recipient_org_address doubles as it),
+	// else the linked member's address.
 	inv := club.sellerInvoice()
 	inv.MemberName = memberName
-	inv.MemberAddress = memberAddress
+	inv.MemberAddress = finance.AddressLines(street, postalCode, city)
+	if override := finance.SplitAddress(orgAddress); len(override) > 0 {
+		inv.MemberAddress = override
+	}
 	if recipientKind == "organization" && orgName != "" {
 		inv.OrgRecipient = &finance.OrgRecipient{
 			Name:          orgName,
 			OrgNumber:     orgNumber,
-			Address:       orgAddress,
+			Address:       finance.SplitAddress(orgAddress),
 			ContactPerson: orgContact,
 			TheirRef:      orgTheirRef,
 		}
@@ -616,6 +633,7 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 	inv.IssueDate, inv.DueDate = issueDate, dueDate
 	inv.KID = kid
 	inv.CreditNote = creditNote
+	inv.CreditsInvoiceNumber = creditsNumber
 	inv.CardRefund = creditNote && cardRefund
 	inv.Settled = !creditNote && settled
 	inv.Lines = lines

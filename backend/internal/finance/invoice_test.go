@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -26,7 +27,7 @@ func baseInvoice() Invoice {
 		Website:        "eksempelbatlag.example",
 		TreasurerEmail: "kasserer@eksempelbatlag.example",
 		MemberName:     "Kari Nordmann",
-		MemberAddress:  "Sjøveien 4, 5003 Bergen",
+		MemberAddress:  AddressLines("Sjøveien 4", "5003", "Bergen"),
 		InvoiceNumber:  1042,
 		IssueDate:      time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC),
 		DueDate:        time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC),
@@ -92,18 +93,38 @@ func TestFormatNOK(t *testing.T) {
 	}
 }
 
+func TestAddressLines(t *testing.T) {
+	for _, tt := range []struct {
+		street, postal, city string
+		want                 []string
+	}{
+		{"Sjøveien 4", "5003", "Bergen", []string{"Sjøveien 4", "5003 Bergen"}},
+		{"", "", "", nil},
+		{"Sjøveien 4", "", "", []string{"Sjøveien 4"}},
+		{"", "5003", "Bergen", []string{"5003 Bergen"}},
+		{" ", "", "Bergen", []string{"Bergen"}},
+	} {
+		if got := AddressLines(tt.street, tt.postal, tt.city); !slices.Equal(got, tt.want) {
+			t.Errorf("AddressLines(%q, %q, %q) = %q, want %q", tt.street, tt.postal, tt.city, got, tt.want)
+		}
+	}
+	if got := SplitAddress("Storgata 1\r\n\n  0150 Oslo  \n"); !slices.Equal(got, []string{"Storgata 1", "0150 Oslo"}) {
+		t.Errorf("SplitAddress = %q", got)
+	}
+}
+
 // One line: the buyer, the payment block and the KID note, with Norwegian
 // amounts.
 func TestGeneratePDFOneLine(t *testing.T) {
 	text := render(t, baseInvoice())
 	wantText(t, text,
 		"Eksempel Båtlag", "Org.nr. 999 888 777", "Faktura", "Nr. 1042",
-		"Kari Nordmann", "Sjøveien 4, 5003 Bergen",
+		"Kari Nordmann", "Sjøveien 4", "5003 Bergen",
 		"Fakturadato", "01.09.2026", "Forfallsdato", "21.09.2026",
 		"Å BETALE", "3 000,00 kr", "1234.56.78903", "000010420019",
 		"Vintersesong 2026/2027, opplag på land",
 		"kasserer@eksempelbatlag.example")
-	unwantedText(t, text, "Kreditnota", "Ingen betaling", "kr 3000", "ANTALL")
+	unwantedText(t, text, "Kreditnota", "Ingen betaling", "kr 3000", ", \n", "ANTALL")
 	noMVA(t, text)
 }
 
@@ -146,14 +167,15 @@ func TestGeneratePDFPowerLines(t *testing.T) {
 	noMVA(t, text)
 }
 
-// A credit note asks for nothing and keeps its negative line amounts.
+// A credit note asks for nothing, names the faktura it credits, and keeps its
+// negative line amounts.
 func TestGeneratePDFCreditNote(t *testing.T) {
 	inv := baseInvoice()
-	inv.InvoiceNumber, inv.CreditNote = 1051, true
+	inv.InvoiceNumber, inv.CreditNote, inv.CreditsInvoiceNumber = 1051, true, 1042
 	inv.IssueDate = time.Date(2026, 9, 14, 0, 0, 0, 0, time.UTC)
 	inv.Lines = []InvoiceLine{{Description: "Vintersesong 2026/2027, opplag på land", SubDescription: "Kreditert: dobbel fakturering", Quantity: 1, UnitPrice: -3000}}
 	text := render(t, inv)
-	wantText(t, text, "Kreditnota", "Nr. 1051", "Kreditnotadato", "14.09.2026",
+	wantText(t, text, "Kreditnota", "Nr. 1051", "Kreditnotadato", "14.09.2026", "Krediterer faktura", "1042",
 		"KREDITERT BELØP", "3 000,00 kr", "-3 000,00 kr", "Sum kreditert", "Ingen betaling kreves.", "kreditnotaen")
 	unwantedText(t, text, "Fakturadato", "Forfallsdato", "TIL KONTO", "KID", inv.KID, inv.BankAccount,
 		"Å BETALE", "refunderes")
@@ -161,6 +183,9 @@ func TestGeneratePDFCreditNote(t *testing.T) {
 
 	inv.CardRefund = true
 	wantText(t, render(t, inv), "refunderes til kortet som ble brukt ved betalingen")
+
+	inv.CreditsInvoiceNumber = 0
+	unwantedText(t, render(t, inv), "Krediterer")
 }
 
 // A caller that forgets CreditNote still gets a credit note for a negative
@@ -209,20 +234,36 @@ func TestGeneratePDFSettled(t *testing.T) {
 	}
 }
 
+// A long name and a three-line address all print, each line on its own.
+func TestGeneratePDFLongAddress(t *testing.T) {
+	inv := baseInvoice()
+	inv.MemberName = "Anne-Marie Christophersen-Østensjø Haugland"
+	inv.MemberAddress = []string{"c/o Fjordbris Eiendomsforvaltning AS", "Kong Christian Frederiks plass 117, leilighet H0304", "5006 Bergen"}
+	text := render(t, inv)
+	// The name wraps inside the 85 mm window field.
+	wantText(t, text, "Anne-Marie Christophersen-Østensjø", "Haugland", "c/o Fjordbris Eiendomsforvaltning AS",
+		"Kong Christian Frederiks plass 117, leilighet H0304", "5006 Bergen")
+
+	// No address at all prints the name and nothing else (never ", ").
+	inv.MemberAddress = AddressLines("", "", "")
+	text = render(t, inv)
+	unwantedText(t, text, ", \n", "\n,")
+}
+
 // An organisation recipient prints its name, "Att:", its org number and its
-// address, and "Deres ref." with the facts.
+// address lines, and "Deres ref." with the facts.
 func TestGeneratePDFOrgRecipient(t *testing.T) {
 	inv := baseInvoice()
 	inv.OrgRecipient = &OrgRecipient{
 		Name:          "Fjordbris Seilforening",
 		OrgNumber:     "911 222 333",
-		Address:       "Kaiveien 2, 5004 Bergen",
+		Address:       SplitAddress("Kaiveien 2\n5004 Bergen"),
 		ContactPerson: "Ola Nordmann",
 		TheirRef:      "PO-4411",
 	}
 	text := render(t, inv)
 	wantText(t, text, "Fjordbris Seilforening", "Att: Ola Nordmann", "Org.nr. 911 222 333",
-		"Kaiveien 2, 5004 Bergen", "Deres ref.", "PO-4411")
+		"Kaiveien 2", "5004 Bergen", "Deres ref.", "PO-4411")
 	unwantedText(t, text, "Kari Nordmann", "Sjøveien 4")
 }
 
