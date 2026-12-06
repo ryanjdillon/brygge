@@ -21,6 +21,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/accounting/supplier-invoices/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Book the confirmed matches (treasurer, admin; fresh TOTP)
+         * @description Each match in its own transaction. An unbooked row is booked as Tildel's Lag bilag does (debit the supplier's expense account, credit the bank, bank date, posted); a row booked before is linked to its bilag. The PDF becomes the bilag's voucher when it has none. 1 to 100 items, else 400 `invalid_items`. Per-item refusals: `not_found`, `invoice_booked`, `invoice_incomplete`, `reference_period`, `supplier_account_missing`, `invalid_account`, `bank_row_not_candidate`, `bank_row_taken`, `booking_refused` (the Tildel booking's own refusal, e.g. a closed year), `voucher_unavailable`, `internal`.
+         */
+        post: operations["admin-confirm-supplier-invoices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounting/supplier-invoices/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Propose a bank row for each unmatched invoice
+         * @description An outgoing row of exactly the amount, dated from 7 days before to 30 days after the due date, not dismissed, not in a reference year and paying no other invoice. Ranked by KID in the row, then the invoice number in its text, then an unbooked row, then the date nearest the due date; each row goes to one invoice. Nothing is stored.
+         */
+        get: operations["admin-supplier-invoice-matches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/accounting/supplier-invoices/upload": {
         parameters: {
             query?: never;
@@ -7046,6 +7086,83 @@ export interface components {
             supplier_id: string | null;
             supplier_name: string;
         };
+        SupplierInvoiceBankCandidate: {
+            /**
+             * Format: double
+             * @description The payment, a positive number.
+             */
+            amount: number;
+            /**
+             * Format: uuid
+             * @description The bilag that already books the row; a confirm links to it.
+             */
+            booked_entry_id: string | null;
+            /** Format: int64 */
+            booked_entry_number: number | null;
+            counterpart: string;
+            /** Format: int64 */
+            days_from_due: number;
+            description: string;
+            /** Format: uuid */
+            id: string;
+            kid: string;
+            /** @description The row carries the invoice's KID. */
+            kid_hit: boolean;
+            /** @description The row's text holds the invoice number. */
+            number_hit: boolean;
+            /** Format: date */
+            row_date: string;
+        };
+        SupplierInvoiceConfirmItem: {
+            /** Format: uuid */
+            bank_row_id: string;
+            /** Format: uuid */
+            invoice_id: string;
+        };
+        SupplierInvoiceConfirmOutcome: {
+            code?: string;
+            error?: string;
+            invoice_id: string;
+            result?: components["schemas"]["SupplierInvoiceConfirmResult"];
+            /** @enum {string} */
+            status: "booked" | "linked" | "refused";
+            /**
+             * @description attached: the PDF is now the bilag's voucher; kept: the bilag had one; none: no voucher allowed (reference year).
+             * @enum {string}
+             */
+            voucher?: "attached" | "kept" | "none";
+        };
+        SupplierInvoiceConfirmRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SupplierInvoiceConfirmRequest.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["SupplierInvoiceConfirmItem"][] | null;
+        };
+        SupplierInvoiceConfirmResponse: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SupplierInvoiceConfirmResponse.json
+             */
+            readonly $schema?: string;
+            results: components["schemas"]["SupplierInvoiceConfirmOutcome"][];
+        };
+        SupplierInvoiceConfirmResult: {
+            account_code: string;
+            /** Format: uuid */
+            bank_row_id: string;
+            /** Format: int64 */
+            entry_number: number;
+            /** Format: uuid */
+            invoice_id: string;
+            /** Format: uuid */
+            journal_entry_id: string;
+            /** @description The row was booked before; the invoice is linked to that bilag. */
+            linked: boolean;
+        };
         SupplierInvoiceInput: {
             /**
              * Format: uri
@@ -7076,6 +7193,27 @@ export interface components {
             period_to: string;
             /** @description Empty clears it. */
             supplier_id: string;
+        };
+        SupplierInvoiceMatchesResponse: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SupplierInvoiceMatchesResponse.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["SupplierInvoiceProposal"][];
+        };
+        SupplierInvoiceProposal: {
+            /** @description Another free row ranks the same; check the pick. */
+            ambiguous: boolean;
+            invoice: components["schemas"]["SupplierInvoice"];
+            /**
+             * Format: int64
+             * @description How many other rows fit.
+             */
+            others: number;
+            /** @description null when no row fits. */
+            row: components["schemas"]["SupplierInvoiceBankCandidate"];
         };
         SupplierInvoiceUploadResponse: {
             /**
@@ -7594,6 +7732,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierInvoicesResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-confirm-supplier-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierInvoiceConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierInvoiceConfirmResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-supplier-invoice-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierInvoiceMatchesResponse"];
                 };
             };
             /** @description Error */

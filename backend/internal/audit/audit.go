@@ -184,6 +184,7 @@ const (
 	ActionSupplierCreated         = "supplier.created"
 	ActionSupplierDeleted         = "supplier.deleted"
 	ActionSupplierUpdated         = "supplier.updated"
+	ActionSupplierInvoiceBooked   = "supplier_invoice.booked"
 	ActionSupplierInvoiceDeleted  = "supplier_invoice.deleted"
 	ActionSupplierInvoiceUpdated  = "supplier_invoice.updated"
 	ActionSupplierInvoiceUploaded = "supplier_invoice.uploaded"

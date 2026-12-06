@@ -54,6 +54,8 @@ func supplierInvoiceRouter(h *SupplierInvoiceHandler) *chi.Mux {
 var supplierInvoiceCalls = []powerRouteCall{
 	{http.MethodGet, "/admin/accounting/supplier-invoices", nil, false},
 	{http.MethodPost, "/admin/accounting/supplier-invoices/upload", moneyRoles, true},
+	{http.MethodGet, "/admin/accounting/supplier-invoices/matches", nil, false},
+	{http.MethodPost, "/admin/accounting/supplier-invoices/confirm", moneyRoles, true},
 	{http.MethodGet, "/admin/accounting/supplier-invoices/i-1", nil, false},
 	{http.MethodGet, "/admin/accounting/supplier-invoices/i-1/pdf", nil, false},
 	{http.MethodPut, "/admin/accounting/supplier-invoices/i-1", moneyRoles, true},

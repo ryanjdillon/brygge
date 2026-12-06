@@ -566,7 +566,7 @@ func openPeriodIn(ctx context.Context, q dbtx, clubID string, date time.Time, ov
 //     (e.g. donation, misc income). DR bank, CR account.
 //
 // Returns the new journal entry ID.
-func (s *Service) AssignBankRowToAccount( //nolint:cyclop // validate, lock and post one bank row in a single transaction; split tracked in BRY-424
+func (s *Service) AssignBankRowToAccount(
 	ctx context.Context, clubID, actorID, bankRowID, accountCode, kind, description string,
 ) (string, error) {
 	if kind != "expense" && kind != "revenue" {
@@ -577,6 +577,28 @@ func (s *Service) AssignBankRowToAccount( //nolint:cyclop // validate, lock and 
 		return "", fmt.Errorf("begin tx: %w", err)
 	}
 	defer tx.Rollback(ctx)
+	entryID, err := AssignBankRowToAccountTx(ctx, tx, clubID, actorID, bankRowID, accountCode, kind, description)
+	if err != nil {
+		return "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", fmt.Errorf("commit account assign: %w", err)
+	}
+	return entryID, nil
+}
+
+// AssignBankRowToAccountTx is AssignBankRowToAccount on the caller's
+// transaction, which the caller commits. A supplier invoice confirm
+// (BRY-731) books through it, so a supplier invoice and a Tildel "Lag
+// bilag" make the same bilag; the caller links its own rows and the
+// voucher in the same transaction. The caller must not hold locks that a
+// booking takes later in its order (see lockBookableBankRowsTx).
+func AssignBankRowToAccountTx( //nolint:cyclop // validate, lock and post one bank row in a single transaction; split tracked in BRY-424
+	ctx context.Context, tx pgx.Tx, clubID, actorID, bankRowID, accountCode, kind, description string,
+) (string, error) {
+	if kind != "expense" && kind != "revenue" {
+		return "", errors.New("kind must be 'expense' or 'revenue'")
+	}
 
 	var (
 		rowDate     time.Time
@@ -681,9 +703,6 @@ func (s *Service) AssignBankRowToAccount( //nolint:cyclop // validate, lock and 
 	// it all back, so there is no draft to discard.
 	if err := linkAndPostBankRowsTx(ctx, tx, clubID, actorID, entry.ID, []string{bankRowID}, nil, false); err != nil {
 		return "", err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return "", fmt.Errorf("commit account assign: %w", err)
 	}
 	return entry.ID, nil
 }

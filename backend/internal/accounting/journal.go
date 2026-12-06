@@ -265,6 +265,24 @@ func createJournalEntryTx(ctx context.Context, tx pgx.Tx, input CreateJournalEnt
 	return &entry, nil
 }
 
+// LinkFirstVoucherTx sets a posted bilag's voucher to key when it has none,
+// on the caller's transaction, and reports whether it did. It is ACC-15's
+// rule for a first voucher: never on a bilag in a reference year (its
+// period is one, or its date lies in one), never replacing one. The
+// supplier invoice confirm (BRY-731) attaches the invoice PDF through it.
+// The key must lie under the entry's own folder, which the caller builds.
+func LinkFirstVoucherTx(ctx context.Context, tx pgx.Tx, clubID, entryID, key string) (bool, error) {
+	tag, err := tx.Exec(ctx,
+		`UPDATE journal_entries je SET attachment_url = $3, updated_at = now()
+		  WHERE je.id = $1 AND je.club_id = $2 AND je.status = 'posted'
+		    AND COALESCE(je.attachment_url, '') = '' AND `+notReferenceEntrySQL("je"),
+		entryID, clubID, key)
+	if err != nil {
+		return false, fmt.Errorf("linking voucher: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
 // PostJournalEntry validates balance and finalizes the entry. The entry must
 // belong to clubID; another club's id is reported as ErrEntryNotFound.
 func (s *Service) PostJournalEntry(ctx context.Context, clubID, entryID, postedBy string) error {

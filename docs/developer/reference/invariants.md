@@ -515,6 +515,12 @@ Price items carry no account. The category map (`revenueAccountMap`, read throug
 
 **Failure mode:** the same invoice uploaded twice is matched to two bank rows, or booked twice, and the cost counts double in the books and in the momskompensasjon.
 
+### A supplier invoice books only on confirm, through the Tildel path, once
+
+**Rule (BRY-731):** nothing books a supplier invoice but `POST /accounting/supplier-invoices/confirm`, with the pairs the treasurer ticked; the proposals (`supplierinvoice.Proposals`) are computed on each read and never stored. `supplierinvoice.Confirm` runs in one transaction per pair: it locks the invoice row, refuses a booked, incomplete or reference-year invoice and a supplier without an active expense account, re-checks under the lock that the pair is still a candidate (`candidateSQL`: an outgoing row of exactly the amount, dated from 7 days before to 30 days after the due date, not dismissed, not in a reference year, paying no other invoice whose bilag is posted), and books an unbooked row through `accounting.AssignBankRowToAccountTx` (the same code as Tildel's Lag bilag: debit the supplier's account, credit the bank, posted, `bank_import_rows.journal_entry_id` set under the row lock). A row Tildel booked before is linked to its posted bilag instead of booked again. The PDF is copied into the bilag's own folder (`clubs/<club>/receipts/<entry>/`) and linked through `accounting.LinkFirstVoucherTx` (ACC-15: a posted bilag with no voucher, outside a reference year; it lives in `journal.go`, where `TestJournalWritesOnlyThroughTheGuard` wants every journal write), in the same transaction; the object upload runs inside the transaction (it holds the bilag number until it ends), and a failed transaction deletes the copied object. `supplier_invoices.bank_import_row_id` is unique, and a link whose bilag is no longer posted (voided) does not hold the row: the next confirm clears it.
+
+**Failure mode:** an invoice is booked twice (two bilag for one payment), a bilag books a payment the treasurer did not confirm, or a booked bilag has no voucher, or one the journal attachment route will not serve.
+
 
 **Rule:** Bokføringsloven §13 requires invoice documents to be retained for 5 years in the form the recipient was shown. `regenerateOnePDF` archives `invoices.pdf_data` into `invoice_pdf_archive` *before* overwriting, inside the same transaction. If the archive INSERT fails, the transaction rolls back and the original PDF stays in place.
 

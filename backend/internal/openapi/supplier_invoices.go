@@ -167,4 +167,81 @@ func registerSupplierInvoiceOps(api huma.API) {
 		Tags: tags, DefaultStatus: http.StatusNoContent, Summary: "Delete a supplier with no invoices" + writers,
 		Description: errors, Security: BearerSecurity,
 	}, stub[supplierPath, struct{}]())
+
+	huma.Register(api, huma.Operation{
+		OperationID: "admin-supplier-invoice-matches", Method: http.MethodGet, Path: base + "/supplier-invoices/matches",
+		Tags: tags, Summary: "Propose a bank row for each unmatched invoice",
+		Description: "An outgoing row of exactly the amount, dated from 7 days before to 30 days after the due date, not dismissed, not in a reference year and paying no other invoice. " +
+			"Ranked by KID in the row, then the invoice number in its text, then an unbooked row, then the date nearest the due date; each row goes to one invoice. Nothing is stored.",
+		Security: BearerSecurity,
+	}, stub[struct{}, struct {
+		Body SupplierInvoiceMatchesResponse
+	}]())
+
+	huma.Register(api, huma.Operation{
+		OperationID: "admin-confirm-supplier-invoices", Method: http.MethodPost, Path: base + "/supplier-invoices/confirm",
+		Tags: tags, Summary: "Book the confirmed matches" + writers,
+		Description: "Each match in its own transaction. An unbooked row is booked as Tildel's Lag bilag does (debit the supplier's expense account, credit the bank, bank date, posted); " +
+			"a row booked before is linked to its bilag. The PDF becomes the bilag's voucher when it has none. 1 to 100 items, else 400 `invalid_items`. " +
+			"Per-item refusals: `not_found`, `invoice_booked`, `invoice_incomplete`, `reference_period`, `supplier_account_missing`, `invalid_account`, `bank_row_not_candidate`, `bank_row_taken`, `booking_refused` (the Tildel booking's own refusal, e.g. a closed year), `voucher_unavailable`, `internal`.",
+		Security: BearerSecurity,
+	}, stub[struct{ Body SupplierInvoiceConfirmRequest }, struct {
+		Body SupplierInvoiceConfirmResponse
+	}]())
+}
+
+type SupplierInvoiceBankCandidate struct {
+	ID            string  `json:"id" format:"uuid"`
+	RowDate       string  `json:"row_date" format:"date"`
+	Amount        float64 `json:"amount" doc:"The payment, a positive number."`
+	Counterpart   string  `json:"counterpart"`
+	Description   string  `json:"description"`
+	KID           string  `json:"kid"`
+	KIDHit        bool    `json:"kid_hit" doc:"The row carries the invoice's KID."`
+	NumberHit     bool    `json:"number_hit" doc:"The row's text holds the invoice number."`
+	DaysFromDue   int     `json:"days_from_due"`
+	BookedEntryID *string `json:"booked_entry_id" format:"uuid" doc:"The bilag that already books the row; a confirm links to it."`
+	BookedEntryNo *int    `json:"booked_entry_number"`
+}
+
+type SupplierInvoiceProposal struct {
+	Invoice   SupplierInvoice               `json:"invoice"`
+	Row       *SupplierInvoiceBankCandidate `json:"row" doc:"null when no row fits."`
+	Ambiguous bool                          `json:"ambiguous" doc:"Another free row ranks the same; check the pick."`
+	Others    int                           `json:"others" doc:"How many other rows fit."`
+}
+
+type SupplierInvoiceMatchesResponse struct {
+	Items []SupplierInvoiceProposal `json:"items" nullable:"false"`
+}
+
+type SupplierInvoiceConfirmItem struct {
+	InvoiceID string `json:"invoice_id" format:"uuid"`
+	BankRowID string `json:"bank_row_id" format:"uuid"`
+}
+
+type SupplierInvoiceConfirmRequest struct {
+	Items []SupplierInvoiceConfirmItem `json:"items" minItems:"1" maxItems:"100"`
+}
+
+type SupplierInvoiceConfirmResult struct {
+	InvoiceID      string `json:"invoice_id" format:"uuid"`
+	BankRowID      string `json:"bank_row_id" format:"uuid"`
+	JournalEntryID string `json:"journal_entry_id" format:"uuid"`
+	EntryNumber    int    `json:"entry_number"`
+	AccountCode    string `json:"account_code"`
+	Linked         bool   `json:"linked" doc:"The row was booked before; the invoice is linked to that bilag."`
+}
+
+type SupplierInvoiceConfirmOutcome struct {
+	InvoiceID string                        `json:"invoice_id"`
+	Status    string                        `json:"status" enum:"booked,linked,refused"`
+	Code      string                        `json:"code,omitempty"`
+	Error     string                        `json:"error,omitempty"`
+	Result    *SupplierInvoiceConfirmResult `json:"result,omitempty"`
+	Voucher   string                        `json:"voucher,omitempty" enum:"attached,kept,none" doc:"attached: the PDF is now the bilag's voucher; kept: the bilag had one; none: no voucher allowed (reference year)."`
+}
+
+type SupplierInvoiceConfirmResponse struct {
+	Results []SupplierInvoiceConfirmOutcome `json:"results" nullable:"false"`
 }

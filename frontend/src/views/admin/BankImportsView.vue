@@ -27,6 +27,7 @@ import AccountSelect from '@/components/ui/AccountSelect.vue'
 import Tabs from '@/components/ui/Tabs.vue'
 import BankReconcileTab from '@/components/admin/BankReconcileTab.vue'
 import BankRefundTab from '@/components/admin/BankRefundTab.vue'
+import SupplierInvoicesTab from '@/components/admin/supplier/SupplierInvoicesTab.vue'
 import { useBankUnmatchedCount, usePendingRefundCount } from '@/composables/useBankReconcile'
 import BankRowsTable from '@/components/admin/BankRowsTable.vue'
 import VippsRowsTable from '@/components/admin/VippsRowsTable.vue'
@@ -225,13 +226,17 @@ const { can } = useCan()
 const canAct = can('money')
 // ?tab= opens a tab directly (the journal's void refusal links to Tildel);
 // a money tab is honoured only for a role that sees it.
-type BankTab = 'imports' | 'accounts' | 'reconcile' | 'refunds'
+type BankTab = 'imports' | 'accounts' | 'reconcile' | 'refunds' | 'supplier-invoices'
 const route = useRoute()
 const activeTab = ref<BankTab>(canAct ? 'imports' : 'accounts')
 watch(
   () => route.query.tab,
   (q) => {
-    if (q === 'accounts' || (canAct && (q === 'imports' || q === 'reconcile' || q === 'refunds'))) {
+    if (
+      q === 'accounts' ||
+      q === 'supplier-invoices' ||
+      (canAct && (q === 'imports' || q === 'reconcile' || q === 'refunds'))
+    ) {
       activeTab.value = q as BankTab
     }
   },
@@ -249,6 +254,9 @@ const tabs = computed(() => [
         { value: 'refunds', label: t('admin.bankImports.tabRefunds'), badge: pendingRefundCount.value ?? 0 },
       ]
     : []),
+  // Every accounting reader sees the invoices; the writes are hidden
+  // inside the tab for those without can('money').
+  { value: 'supplier-invoices', label: t('admin.bankImports.tabSupplierInvoices') },
 ])
 
 // ── Sync action ─────────────────────────────────────────────
@@ -664,6 +672,11 @@ const filterMonthValue = computed<number>({
     <!-- Refunds tab -->
     <div v-if="canAct && activeTab === 'refunds'" class="mt-6">
       <BankRefundTab />
+    </div>
+
+    <!-- Supplier invoices tab (BRY-731) -->
+    <div v-if="activeTab === 'supplier-invoices'" class="mt-6">
+      <SupplierInvoicesTab />
     </div>
 
     <div v-if="activeTab === 'accounts'" class="mt-6 space-y-4">
