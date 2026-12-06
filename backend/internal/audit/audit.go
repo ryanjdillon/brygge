@@ -158,6 +158,16 @@ const (
 	ActionPaymentFilterGroupsReordered   = "payment_filter_group.reordered"
 	ActionPaymentFilterGroupDeleted      = "payment_filter_group.deleted"
 
+	// Power outlets and usage (BRY-721): the harbor master registers
+	// outlets, assigns them to members and enters the kWh they used.
+	ActionPowerOutletAssigned = "power_outlet.assigned"
+	ActionPowerOutletCreated  = "power_outlet.created"
+	ActionPowerOutletReleased = "power_outlet.released"
+	ActionPowerOutletUpdated  = "power_outlet.updated"
+	ActionPowerUsageCreated   = "power_usage.created"
+	ActionPowerUsageDeleted   = "power_usage.deleted"
+	ActionPowerUsageUpdated   = "power_usage.updated"
+
 	// Payer aliases taught from bank Tildel or the Vipps queue (BRY-383)
 	ActionPayerAliasTaught  = "payer_alias.taught"
 	ActionPayerAliasRemoved = "payer_alias.removed"

@@ -36,6 +36,15 @@ describe('adminAccess (BRY-372)', () => {
     }
   })
 
+  it('lets the harbor master and admin enter power outlets and usage', () => {
+    for (const r of ['harbor_master', 'admin']) {
+      expect(canWrite('power', [r])).toBe(true)
+    }
+    for (const r of ['board', 'treasurer', 'chair', 'secretary', 'deputy', 'member']) {
+      expect(canWrite('power', [r])).toBe(false)
+    }
+  })
+
   it('opens adminOnly routes to admin alone', () => {
     const meta = { requiresAdmin: true, adminOnly: true }
     expect(canOpenAdminRoute(meta, ['admin'])).toBe(true)

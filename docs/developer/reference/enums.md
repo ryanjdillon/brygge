@@ -631,6 +631,18 @@ The public checkout answers 409 `order_locked` to `POST /checkout/{token}/lines`
 |---|---|---|
 | `invalid_vipps_portal_url` | 400 | `vipps_portal_url` is not an `https` address on exactly `portal.vippsmobilepay.com` (or has userinfo, a port, a fragment, whitespace, or is over 200 characters). Nothing is changed. The SPA shows `admin.economySettings.vippsPortalUrlInvalid`. |
 
+### `power_usage.source` (migration 000147, BRY-721)
+
+```
+manual   import   meter
+```
+
+CHECK `power_usage_source_check`. `manual` is the harbor master's quick entry, the only source today. `import` (a file of readings) and `meter` (smart meters) are reserved; nothing writes them yet. The constants are `power.SourceManual`, `power.SourceImport` and `power.SourceMeter`; the OpenAPI enum of `PowerUsage.source` lists the same three.
+
+### Power refusal codes (no column, BRY-721)
+
+`/admin/power/outlets` and `/admin/power/usage` answer a refused write as `{error, code}`. 400: `invalid_label` (1 to 40 characters, no control characters), `invalid_note` (over 500 characters), `invalid_kwh` (not above 0, or above 100000), `invalid_date` (not YYYY-MM-DD, a reading date after tomorrow, or a release before the assignment). 404: `not_found`, `member_not_found` (not a person in the caller's club). 409: `label_taken` (case-blind, per club), `outlet_assigned` (the outlet has an active assignment: to assign it again, to make it inactive, or to enter a reading for another member), `outlet_not_assigned`, `outlet_inactive`, `outlet_ambiguous` (the member has more than one active outlet and the entry named none), `duplicate_reading` (the outlet has a reading on that date), `usage_billed` (a faktura billed the row). The constants are `power.Code*`; the SPA words each under `power.errors.<code>` (`POWER_ERROR_CODES` in `composables/usePower.ts`).
+
 ### `broadcasts.status` (migration 000069)
 
 ```

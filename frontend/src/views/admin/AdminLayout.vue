@@ -42,6 +42,7 @@ import {
   KeyRound,
   BarChart2,
   ListFilter,
+  Zap,
 } from 'lucide-vue-next'
 
 const { t } = useI18n()
@@ -86,6 +87,7 @@ const navGroups = computed<NavGroup[]>(() => {
         { to: '/admin/slips', icon: Anchor, label: t('admin.sidebar.slips') },
         { to: '/admin/harbor-map', icon: Map, label: t('admin.sidebar.harborMap') },
         { to: '/admin/boats', icon: Ship, label: t('admin.sidebar.boats') },
+        { to: '/admin/power', icon: Zap, label: t('admin.sidebar.power') },
         { to: '/admin/bookings', icon: CalendarCheck, label: t('admin.sidebar.bookings'), feature: 'bookings' },
         { to: '/admin/projects', icon: FolderKanban, label: t('admin.sidebar.projects'), feature: 'projects' },
         { to: '/admin/volunteer', icon: BrushCleaning, label: t('volunteer.title'), feature: 'projects' },

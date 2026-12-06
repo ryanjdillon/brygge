@@ -89,6 +89,7 @@ func inertRouterWithRedis(t *testing.T, sessions *auth.SessionService, wrapOptio
 		orderRefundHandler:      &handlers.OrderRefundHandler{},
 		passkeyHandler:          &handlers.PasskeyHandler{},
 		paymentFilterHandler:    &handlers.PaymentFilterHandler{},
+		powerHandler:            &handlers.PowerHandler{},
 		priceItemsHandler:       &handlers.PriceItemsHandler{},
 		productsHandler:         &handlers.ProductsHandler{},
 		projectsHandler:         &handlers.ProjectsHandler{},

@@ -160,6 +160,20 @@ These don't have constants in `audit.go` — they're inlined as strings because 
 | `accounting.bank_account_reimported` | `bank_import` | `HandleReimportAccountBankStatement` (`importBankStatement`, `overwrite=true`): a full-account reconcile that clears the account's unbooked rows, then imports | The `accounting.bank_imported` keys; `deleted` (unbooked rows cleared) and `skipped_booked` (parsed rows a booked row already represents) are meaningful here |
 | `accounting.bank_reimported` | `bank_import` | `HandleReimportBankStatement`: a corrected upload replaces one import's unbooked rows | `filename`, `format`, `deleted`, `reimported`, `matched`, `skipped_dup`, `skipped_booked`, `auto_assigned`, `transfers`, `closed_periods`, `missing_periods`, `row_errors` (count), `kid_skipped_settled`, `period_override` (BRY-669) |
 
+## Power
+
+Outlets, assignments and readings (BRY-721). The actor is the harbor master or admin; the row is written after the commit.
+
+| Constant | String | Resource | When | `extra` |
+|---|---|---|---|---|
+| `ActionPowerOutletCreated` | `power_outlet.created` | power_outlet | `POST /admin/power/outlets`, and a quick entry that made a placeholder outlet for a member with none | `label`, `is_placeholder`; `via: usage_entry` from the quick entry |
+| `ActionPowerOutletUpdated` | `power_outlet.updated` | power_outlet | `PATCH /admin/power/outlets/{id}` (label, note, active) | `old`, `new`: `label`, `is_placeholder`, `active` |
+| `ActionPowerOutletAssigned` | `power_outlet.assigned` | power_outlet | `POST …/outlets/{id}/assign`, and a quick entry that assigned a placeholder or free outlet | `assignment_id`, `user_id`, `assigned_on`; `via: usage_entry` from the quick entry |
+| `ActionPowerOutletReleased` | `power_outlet.released` | power_outlet | `POST …/outlets/{id}/release` | `assignment_id`, `user_id`, `released_on` |
+| `ActionPowerUsageCreated` | `power_usage.created` | power_usage | `POST /admin/power/usage` | `outlet_id`, `user_id`, `reading_date`, `kwh` |
+| `ActionPowerUsageUpdated` | `power_usage.updated` | power_usage | `PATCH /admin/power/usage/{id}` (unbilled rows only) | `old`, `new`: `reading_date`, `kwh` |
+| `ActionPowerUsageDeleted` | `power_usage.deleted` | power_usage | `DELETE /admin/power/usage/{id}` (unbilled rows only) | `outlet_id`, `user_id`, `reading_date`, `kwh` |
+
 ## Booking
 
 | Constant | String | Resource | When | `extra` |
