@@ -3071,7 +3071,9 @@
         "failed": "Reading this PDF was stopped (the file is broken or too large to read). Fill in the fields by hand."
       },
       "voucherFailed": "booked as bilag {number}, but the PDF could not be attached. Attach it on the Bilag page.",
-      "suggestedAccount": "Suggested: {code}. Save to confirm it; nothing books until you do."
+      "suggestedAccount": "Suggested: {code}. Save to confirm it; nothing books until you do.",
+      "newSupplierInline": "+ New supplier",
+      "missingAccountBeforeBooking": "Choose a cost account for {names} under Suppliers below and save it before you book."
     }
   },
   "projects": {

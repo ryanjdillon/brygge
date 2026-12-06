@@ -2,6 +2,8 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Modal from '@/components/ui/Modal.vue'
+import AccountSelect from '@/components/ui/AccountSelect.vue'
+import type { Account } from '@/composables/useAccounting'
 import { parseAmount, parseKWh } from '@/composables/usePower'
 import {
   useSupplierInvoices,
@@ -17,12 +19,38 @@ import {
 const props = defineProps<{
   invoice: SupplierInvoice
   suppliers: Supplier[]
+  accounts: Account[]
 }>()
-const emit = defineEmits<{ (e: 'close'): void; (e: 'saved'): void }>()
+const emit = defineEmits<{ (e: 'close'): void; (e: 'saved'): void; (e: 'supplierCreated'): void }>()
 const { t } = useI18n()
 const api = useSupplierInvoices()
 
 const inv = props.invoice
+
+// A supplier that is not in the list yet is added here, with its expense
+// account, and chosen for this invoice (the list reloads behind).
+const supplierList = ref<Supplier[]>([...props.suppliers])
+const adding = ref(false)
+const newName = ref('')
+const newAccount = ref('')
+const addError = ref('')
+
+async function addSupplier() {
+  const name = newName.value.trim()
+  if (!name) return
+  addError.value = ''
+  try {
+    const s = await api.createSupplier({ name, account_code: newAccount.value })
+    supplierList.value = [...supplierList.value, s]
+    supplierId.value = s.id
+    adding.value = false
+    newName.value = ''
+    newAccount.value = ''
+    emit('supplierCreated')
+  } catch (e) {
+    addError.value = t(supplierInvoiceErrorKey(e))
+  }
+}
 const supplierId = ref(inv.supplier_id ?? '')
 const number = ref(inv.invoice_number)
 const invoiceDate = ref(inv.invoice_date ?? '')
@@ -102,11 +130,58 @@ const input = 'mt-1 block min-h-11 w-full rounded-md border border-gray-300 px-3
             <option value="">
               {{ t('admin.supplierInvoices.noSupplier') }}
             </option>
-            <option v-for="s in suppliers" :key="s.id" :value="s.id">
+            <option v-for="s in supplierList" :key="s.id" :value="s.id">
               {{ s.name }}
             </option>
           </select>
         </label>
+        <div class="md:col-span-2">
+          <button
+            v-if="!adding"
+            type="button"
+            class="min-h-11 text-sm text-brand-700 underline"
+            data-testid="add-supplier-inline"
+            @click="adding = true"
+          >
+            {{ t('admin.supplierInvoices.newSupplierInline') }}
+          </button>
+          <div v-else class="space-y-2 rounded-md border border-gray-200 p-3" data-testid="new-supplier-inline">
+            <label class="block text-sm font-medium text-gray-700">
+              {{ t('admin.supplierInvoices.newSupplier') }}
+              <input
+                v-model="newName"
+                type="text"
+                maxlength="100"
+                :class="input"
+                data-testid="new-supplier-inline-name"
+              />
+            </label>
+            <AccountSelect
+              v-model="newAccount"
+              :options="accounts"
+              :placeholder="t('admin.supplierInvoices.pickAccount')"
+            />
+            <p v-if="addError" role="alert" class="text-sm text-red-700">{{ addError }}</p>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                class="min-h-11 rounded-md bg-brand-600 px-4 text-sm font-medium text-white disabled:opacity-50"
+                :disabled="!newName.trim()"
+                data-testid="new-supplier-inline-add"
+                @click="addSupplier"
+              >
+                {{ t('admin.supplierInvoices.addSupplier') }}
+              </button>
+              <button
+                type="button"
+                class="min-h-11 rounded-md border border-gray-300 px-4 text-sm"
+                @click="adding = false"
+              >
+                {{ t('common.cancel') }}
+              </button>
+            </div>
+          </div>
+        </div>
         <label class="block text-sm font-medium text-gray-700">
           {{ t('admin.supplierInvoices.field.invoice_number') }}
           <input v-model="number" type="text" maxlength="40" :class="input" data-testid="field-number" />
