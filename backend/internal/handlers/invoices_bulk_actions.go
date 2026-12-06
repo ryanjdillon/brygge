@@ -287,7 +287,7 @@ func (h *InvoiceHandler) sendOneReminder(
 	// PDFs live in S3 once regenerated/reissued (pdf_data is nulled on upload),
 	// so pull the bytes S3-first with a DB fallback — reading pdf_data alone
 	// would drop every reissued invoice as "no stored PDF". See BRY-230.
-	pdfData, err = h.fetchInvoicePDFBytes(ctx, s3Key, pdfData)
+	pdfData, err = h.invoicePDF(ctx, clubID, invoiceID, s3Key, pdfData)
 	if err != nil || pdfData == nil {
 		return errors.New("invoice has no stored PDF")
 	}
@@ -579,6 +579,7 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 		creditsNumber int
 		cardRefund    bool
 		settled       bool
+		voided        bool
 		st            storedInvoicePDF
 	)
 	// The faktura a credit note credits: the manual full credit link
@@ -595,7 +596,7 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 		        COALESCE(i.recipient_contact_person, ''),
 		        COALESCE(i.recipient_their_ref, ''),
 		        i.issue_date, i.due_date, COALESCE(i.kid_number, ''),
-		        i.pdf_data, i.import_source IS NOT NULL,
+		        i.pdf_data, i.import_source IS NOT NULL, i.status = 'voided',
 		        i.total_amount, i.total_amount < 0,
 		        COALESCE(
 		          (SELECT o.invoice_number FROM invoices o WHERE o.id = i.credits_invoice_id),
@@ -610,7 +611,7 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 		invoiceID, clubID,
 	).Scan(&invoiceNumber, &userID, &memberName, &street, &postalCode, &city,
 		&recipientKind, &orgName, &orgNumber, &orgAddress, &orgContact, &orgTheirRef,
-		&issueDate, &dueDate, &kid, &st.existingPDF, &st.imported, &total, &creditNote, &creditsNumber, &cardRefund, &settled)
+		&issueDate, &dueDate, &kid, &st.existingPDF, &st.imported, &voided, &total, &creditNote, &creditsNumber, &cardRefund, &settled)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, errors.New("not found")
@@ -620,10 +621,13 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 
 	// Build the buyer block as it was on issue: an organisation recipient
 	// prints its own block; a private faktura prints the stored address
-	// override when the form had one (recipient_org_address doubles as it),
-	// else the linked member's address.
+	// and name override when the form had them (recipient_org_address and
+	// recipient_org_name double as them), else the linked member's.
 	inv := club.sellerInvoice()
 	inv.MemberName = memberName
+	if orgName != "" {
+		inv.MemberName = orgName
+	}
 	inv.MemberAddress = finance.AddressLines(street, postalCode, city)
 	if override := finance.SplitAddress(orgAddress); len(override) > 0 {
 		inv.MemberAddress = override
@@ -652,8 +656,9 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 	inv.Lines = lines
 	// The QR code links to the same Betal nå page as the faktura email, so
 	// it follows the same rules: within the club's online_max_amount, a
-	// provider configured. Nothing that asks for no payment gets one.
-	if !inv.CreditNote && !inv.Settled && !st.imported && toOre(total) > 0 {
+	// provider configured. Nothing that asks for no payment gets one, and
+	// neither does a voided faktura (no order is made for it).
+	if !inv.CreditNote && !inv.Settled && !st.imported && !voided && toOre(total) > 0 {
 		inv.PayURL = h.orderPayURL(h.ensureFakturaOrderToken(ctx, clubID, invoiceID, true))
 	}
 	st.inv = inv
@@ -687,7 +692,7 @@ func (h *InvoiceHandler) regenerateOnePDF( //nolint:gocognit,cyclop // archives 
 	if newKID != "" {
 		inv.KID = newKID
 	}
-	pdfData, err := finance.GeneratePDF(inv)
+	pdfData, err := finance.GeneratePDF(ctx, inv)
 	if err != nil {
 		return err
 	}

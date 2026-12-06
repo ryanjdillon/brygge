@@ -39,7 +39,7 @@ func baseInvoice() Invoice {
 
 func render(t *testing.T, inv Invoice) string {
 	t.Helper()
-	pdf, err := GeneratePDF(inv)
+	pdf, err := GeneratePDF(t.Context(), inv)
 	if err != nil {
 		t.Fatalf("GeneratePDF: %v", err)
 	}
@@ -289,7 +289,7 @@ func TestGeneratePDFOrgRecipient(t *testing.T) {
 
 // The QR code and its caption show only on a faktura that asks for payment,
 // and only when the caller passed a pay link (the caller applies the online
-// payment cap; see newFakturaPayToken and loadStoredInvoicePDF in handlers).
+// payment cap; see ensureFakturaOrderToken and loadStoredInvoicePDF in handlers).
 func TestGeneratePDFQRCode(t *testing.T) {
 	inv := baseInvoice()
 	unwantedText(t, render(t, inv), "Betal nå")
@@ -351,11 +351,11 @@ func TestGeneratePDFDeterministic(t *testing.T) {
 	inv := baseInvoice()
 	inv.Logos = []Logo{{Data: pngLogo(t), MIME: "image/png"}}
 	inv.PayURL = "https://eksempelbatlag.example/betal/abc"
-	a, err := GeneratePDF(inv)
+	a, err := GeneratePDF(t.Context(), inv)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := GeneratePDF(inv)
+	b, err := GeneratePDF(t.Context(), inv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,13 +368,89 @@ func TestGeneratePDFDeterministic(t *testing.T) {
 // says what to set, instead of a PDF in fallback fonts.
 func TestGeneratePDFMissingRenderer(t *testing.T) {
 	t.Setenv("BRYGGE_TYPST", "/nonexistent/typst")
-	if _, err := GeneratePDF(baseInvoice()); err == nil || !strings.Contains(err.Error(), "typst") {
+	if _, err := GeneratePDF(t.Context(), baseInvoice()); err == nil || !strings.Contains(err.Error(), "typst") {
 		t.Errorf("missing typst: err = %v", err)
 	}
 	t.Setenv("BRYGGE_TYPST", "")
 	empty := t.TempDir()
 	t.Setenv("BRYGGE_FAKTURA_FONTS", empty)
-	if _, err := GeneratePDF(baseInvoice()); err == nil || !strings.Contains(err.Error(), "fonts missing") {
+	if _, err := GeneratePDF(t.Context(), baseInvoice()); err == nil || !strings.Contains(err.Error(), "fonts missing") {
 		t.Errorf("missing fonts: err = %v", err)
+	}
+}
+
+// CheckRenderer reports typst's version when typst and Inter are there, and
+// an error naming the gap when not, so the API can refuse to start.
+func TestCheckRenderer(t *testing.T) {
+	v, err := CheckRenderer(t.Context())
+	if err != nil || !strings.HasPrefix(v, "typst ") {
+		t.Fatalf("CheckRenderer = %q, %v", v, err)
+	}
+	t.Setenv("BRYGGE_FAKTURA_FONTS", t.TempDir())
+	if _, err := CheckRenderer(t.Context()); err == nil || !strings.Contains(err.Error(), "Inter") {
+		t.Errorf("no fonts: err = %v", err)
+	}
+	t.Setenv("BRYGGE_FAKTURA_FONTS", "")
+	t.Setenv("BRYGGE_TYPST", "/nonexistent/typst")
+	if _, err := CheckRenderer(t.Context()); err == nil {
+		t.Error("missing typst: no error")
+	}
+}
+
+// The summary amount uses tabular figures like the lines table, so the "1"
+// of "1 000,64 kr" is as wide as any digit and the thousands gap shows. The
+// check compares the width of that "1" (relative to its line height) in the
+// summary and in the total row (pdftotext -bbox).
+func TestGeneratePDFSummaryThousandsGap(t *testing.T) {
+	inv := baseInvoice()
+	inv.Lines = []InvoiceLine{
+		{Description: "Strøm, avlesning 24.04.2026", Quantity: 1, UnitPrice: 593.28},
+		{Description: "Strøm, avlesning 30.06.2026", Quantity: 1, UnitPrice: 407.36},
+	}
+	pdf, err := GeneratePDF(t.Context(), inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ones []pdftext.Word
+	words := pdftext.Words(t, pdf)
+	for i, w := range words {
+		if w.Text == "1" && i+1 < len(words) && words[i+1].Text == "000,64" {
+			ones = append(ones, w)
+		}
+	}
+	if len(ones) != 2 {
+		t.Fatalf("found %d \"1 000,64\" amounts, want the summary and the total", len(ones))
+	}
+	ratio := func(w pdftext.Word) float64 { return (w.XMax - w.XMin) / (w.YMax - w.YMin) }
+	summary, total := ones[0], ones[1]
+	if summary.YMax-summary.YMin < total.YMax-total.YMin {
+		summary, total = total, summary
+	}
+	if r, want := ratio(summary), ratio(total); r < 0.95*want {
+		t.Errorf("summary \"1\" width/height %.3f, total row %.3f: not tabular figures", r, want)
+	}
+}
+
+// The PDF's creation date is the issue date, not the render time.
+func TestCreationTimestamp(t *testing.T) {
+	inv := baseInvoice()
+	if got := creationTimestamp(inv); got != "1788220800" { // 2026-09-01T00:00:00Z
+		t.Errorf("creationTimestamp = %s", got)
+	}
+	inv.IssueDate = time.Time{}
+	if got := creationTimestamp(inv); got != "0" {
+		t.Errorf("zero issue date: %s", got)
+	}
+}
+
+// BenchmarkGeneratePDF times one render (the typst subprocess included).
+func BenchmarkGeneratePDF(b *testing.B) {
+	inv := baseInvoice()
+	inv.Logos = []Logo{{Data: []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect width="4" height="4"/></svg>`), MIME: "image/svg+xml"}}
+	inv.PayURL = "https://eksempelbatlag.example/betal/abc"
+	for b.Loop() {
+		if _, err := GeneratePDF(b.Context(), inv); err != nil {
+			b.Fatal(err)
+		}
 	}
 }

@@ -32,6 +32,7 @@ import (
 	"github.com/brygge-klubb/brygge/internal/config"
 	"github.com/brygge-klubb/brygge/internal/devtoken"
 	"github.com/brygge-klubb/brygge/internal/email"
+	"github.com/brygge-klubb/brygge/internal/finance"
 	"github.com/brygge-klubb/brygge/internal/handlers"
 	"github.com/brygge-klubb/brygge/internal/keyring"
 	"github.com/brygge-klubb/brygge/internal/logredact"
@@ -89,6 +90,16 @@ func main() {
 	if err != nil {
 		log.Fatal().Err(err).Msg("failed to parse TRUSTED_PROXY_CIDRS")
 	}
+
+	// Every faktura PDF needs typst and its fonts (BRY-739). Without them the
+	// API would start and fail at the first faktura, so it does not start:
+	// on a deploy, deploy-rs then rolls back. There is no dev mode that skips
+	// this; the dev shell and the dev Dockerfile provide both.
+	typstVersion, err := finance.CheckRenderer(ctx)
+	if err != nil {
+		log.Fatal().Err(err).Msg("faktura PDF renderer unavailable (set BRYGGE_TYPST and BRYGGE_FAKTURA_FONTS)")
+	}
+	log.Info().Str("typst", typstVersion).Msg("faktura PDF renderer ready")
 
 	poolCfg, err := pgxpool.ParseConfig(cfg.DatabaseURL)
 	if err != nil {

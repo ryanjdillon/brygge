@@ -90,10 +90,12 @@
 })
 
 // ---- Summary: what to pay, by when, where (or that nothing is owed).
+// Tabular figures, as in the lines table: with proportional ones a narrow
+// "1" makes "1 000,64 kr" read as "1000,64 kr".
 #let stat(label, value, big: false) = {
   eyebrow(label)
   v(1.2mm)
-  if big { text(size: 15pt, weight: 700, fill: ink, value) } else { text(size: 10.5pt, weight: 600, fill: ink, value) }
+  if big { text(size: 15pt, weight: 700, fill: ink, tab(value)) } else { text(size: 10.5pt, weight: 600, fill: ink, tab(value)) }
 }
 
 #let summary-body = {

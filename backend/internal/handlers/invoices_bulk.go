@@ -643,12 +643,12 @@ func (h *InvoiceHandler) createBulkInvoice(
 	club *clubInvoiceFields,
 	exemptionAccountID string,
 ) (string, int, float64, error) {
-	var memberName, memberEmail, street, postalCode, city string
+	var memberName, memberEmail string
 	if err := h.db.QueryRow(ctx,
-		`SELECT full_name, email, COALESCE(address_line, ''), COALESCE(postal_code, ''), COALESCE(city, '')
+		`SELECT full_name, email
 		   FROM users WHERE id = $1 AND club_id = $2 AND kind = 'person'`,
 		userID, clubID,
-	).Scan(&memberName, &memberEmail, &street, &postalCode, &city); err != nil {
+	).Scan(&memberName, &memberEmail); err != nil {
 		return "", 0, 0, err
 	}
 
@@ -664,7 +664,6 @@ func (h *InvoiceHandler) createBulkInvoice(
 		exemptionRole *string
 	}
 	stored := make([]storedLine, 0, len(lines))
-	pdfLines := make([]finance.InvoiceLine, 0, len(lines))
 	var total float64
 	for _, l := range lines {
 		desc := fmt.Sprintf("%s %d", l.tier.desc, fiscalYear)
@@ -707,10 +706,6 @@ func (h *InvoiceHandler) createBulkInvoice(
 			total -= l.tier.amount
 		}
 	}
-	for _, sl := range stored {
-		pdfLines = append(pdfLines, sl.pdf)
-	}
-
 	// invoices.category stays NULL when an invoice covers multiple
 	// categories so the (user, category, period) unique partial index
 	// only constrains single-category invoices. The per-line idempotency
@@ -725,11 +720,6 @@ func (h *InvoiceHandler) createBulkInvoice(
 		invoicePriceItem = &id
 	}
 
-	// The Betal nå QR code's checkout order is stored with the faktura, so
-	// the PDF and the email link to the same page (BRY-741). Decided before
-	// the transaction takes the numbering lock.
-	payToken := h.newFakturaPayToken(ctx, clubID, &userID, total)
-
 	// The faktura and its lines are written in one transaction, so a line
 	// the database refuses fails this member's faktura and nothing of it is
 	// kept.
@@ -740,7 +730,7 @@ func (h *InvoiceHandler) createBulkInvoice(
 	defer tx.Rollback(ctx)
 
 	// Numbered under the club's numbering lock, which the transaction holds
-	// until the faktura is committed; the KID and PDF print the number.
+	// until the faktura is committed; the KID prints the number.
 	invoiceSeq, err := accounting.NextInvoiceNumberTx(ctx, tx, clubID)
 	if err != nil {
 		return "", 0, 0, err
@@ -749,28 +739,14 @@ func (h *InvoiceHandler) createBulkInvoice(
 	if err != nil {
 		return "", 0, 0, err
 	}
-	inv := club.sellerInvoice()
-	inv.MemberName = memberName
-	inv.MemberAddress = finance.AddressLines(street, postalCode, city)
-	inv.InvoiceNumber = invoiceSeq
-	inv.IssueDate = time.Now()
-	inv.DueDate = dueDate
-	inv.KID = kid
-	inv.PayURL = h.orderPayURL(payToken)
-	inv.Lines = pdfLines
-	pdfData, err := finance.GeneratePDF(inv)
-	if err != nil {
-		return "", 0, 0, err
-	}
-
 	var invoiceID string
 	if err := tx.QueryRow(ctx,
 		`INSERT INTO invoices (club_id, user_id, invoice_number, kid_number, due_date,
-		                       total_amount, pdf_data, price_item_id, fiscal_period_id,
+		                       total_amount, price_item_id, fiscal_period_id,
 		                       category, status, member_name, member_email)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'open', $11, $12)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open', $10, $11)
 		 RETURNING id`,
-		clubID, userID, invoiceSeq, kid, dueDate, total, pdfData, invoicePriceItem, fiscalPeriodID, invoiceCategory,
+		clubID, userID, invoiceSeq, kid, dueDate, total, invoicePriceItem, fiscalPeriodID, invoiceCategory,
 		memberName, memberEmail,
 	).Scan(&invoiceID); err != nil {
 		return "", 0, 0, err
@@ -788,16 +764,14 @@ func (h *InvoiceHandler) createBulkInvoice(
 			return "", 0, 0, fmt.Errorf("storing line %q: %w", sl.pdf.Description, err)
 		}
 	}
-	if err := insertFakturaOrderTx(ctx, tx, clubID, userID, invoiceID, total, payToken); err != nil {
-		return "", 0, 0, err
-	}
 	if err := tx.Commit(ctx); err != nil {
 		return "", 0, 0, err
 	}
 
-	// Upload PDF to S3 and wipe pdf_data from DB (non-fatal), after the
-	// commit so the wipe on its own connection sees the faktura.
-	h.uploadInvoicePDFToS3(ctx, invoiceID, clubID, pdfData)
+	// No PDF yet: a bulk run makes hundreds of drafts in one request, and
+	// typst at tens of milliseconds each would push it past the server's
+	// write timeout. The PDF is rendered on first preview or send
+	// (ensureInvoicePDF), never under the numbering lock (invariants.md).
 	_ = actorID
 	return invoiceID, invoiceSeq, total, nil
 }

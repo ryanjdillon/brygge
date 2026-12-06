@@ -222,15 +222,13 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 	// fakturas are valid (e.g. invoicing an external org with no
 	// internal contact) — in that case the recipient name and address
 	// have to come from the recipient_* override fields.
-	var memberName, memberEmail, street, postalCode, city string
-	var memberAddress []string
+	var memberName, memberEmail string
 	if req.UserID != "" {
 		err = h.db.QueryRow(ctx,
-			`SELECT full_name, email, COALESCE(address_line, ''), COALESCE(postal_code, ''), COALESCE(city, '')
+			`SELECT full_name, email
 			 FROM users WHERE id = $1 AND club_id = $2 AND kind = 'person'`,
 			req.UserID, claims.ClubID,
-		).Scan(&memberName, &memberEmail, &street, &postalCode, &city)
-		memberAddress = finance.AddressLines(street, postalCode, city)
+		).Scan(&memberName, &memberEmail)
 		if err == pgx.ErrNoRows {
 			Error(w, http.StatusNotFound, "user not found")
 			return
@@ -251,7 +249,6 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 	// bulk flow's PDF output.
 	resolvedLines := make([]invoiceLineInput, len(req.Lines))
 	var total float64
-	pdfLines := make([]finance.InvoiceLine, len(req.Lines))
 	for i, line := range req.Lines {
 		if line.Quantity < 1 {
 			Error(w, http.StatusBadRequest, "quantity must be at least 1")
@@ -331,12 +328,6 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 		}
 
 		resolvedLines[i] = resolved
-		pdfLines[i] = finance.InvoiceLine{
-			Description:    resolved.Description,
-			SubDescription: resolved.SubDescription,
-			Quantity:       resolved.Quantity,
-			UnitPrice:      resolved.UnitPrice,
-		}
 		total += float64(resolved.Quantity) * resolved.UnitPrice
 	}
 
@@ -364,10 +355,8 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 				return
 			}
 			withExemptions := make([]invoiceLineInput, 0, len(resolvedLines))
-			withPDF := make([]finance.InvoiceLine, 0, len(pdfLines))
-			for i, line := range resolvedLines {
+			for _, line := range resolvedLines {
 				withExemptions = append(withExemptions, line)
-				withPDF = append(withPDF, pdfLines[i])
 				if line.PriceItemID == nil {
 					continue
 				}
@@ -391,14 +380,10 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 					category:       line.category,
 				}
 				withExemptions = append(withExemptions, offset)
-				withPDF = append(withPDF, finance.InvoiceLine{
-					Description: offset.Description, SubDescription: offset.SubDescription,
-					Quantity: 1, UnitPrice: -amount,
-				})
 				total -= amount
 				appliedExemptions = append(appliedExemptions, role)
 			}
-			resolvedLines, pdfLines = withExemptions, withPDF
+			resolvedLines = withExemptions
 		}
 	}
 
@@ -429,18 +414,11 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 	overrideName := deref(req.RecipientOrgName)
 	overrideAddress := deref(req.RecipientOrgAddress)
 
-	// Pick the buyer name + address used by the PDF for the private
-	// path. Override > member name. Without either we can't issue an
-	// invoice — the PDF needs *some* "Til:" line.
-	pdfMemberName := overrideName
-	if pdfMemberName == "" {
-		pdfMemberName = memberName
-	}
-	pdfMemberAddress := finance.SplitAddress(overrideAddress)
-	if len(pdfMemberAddress) == 0 {
-		pdfMemberAddress = memberAddress
-	}
-	if pdfMemberName == "" && req.RecipientKind != "organization" {
+	// The buyer name on the PDF for the private path: override, else the
+	// member's name (loadStoredInvoicePDF reads both back from the stored
+	// faktura). Without either we can't issue an invoice — the PDF needs
+	// *some* "Til:" line.
+	if overrideName == "" && memberName == "" && req.RecipientKind != "organization" {
 		Error(w, http.StatusBadRequest, "recipient name is required (select a member or fill the recipient field)")
 		return
 	}
@@ -464,34 +442,6 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
-	// The Betal nå QR code's checkout order is stored with the faktura below,
-	// so the PDF and the email link to the same page (BRY-741).
-	var payUserID *string
-	if req.UserID != "" {
-		payUserID = &req.UserID
-	}
-	payToken := ""
-	if !isCreditTotal(total) {
-		payToken = h.newFakturaPayToken(ctx, claims.ClubID, payUserID, total)
-	}
-
-	// The PDF prints the number and KID, which are only known once the
-	// faktura is numbered under the club's numbering lock.
-	renderPDF := func(number int, kid string) ([]byte, error) {
-		inv := club.sellerInvoice()
-		inv.MemberName = pdfMemberName
-		inv.MemberAddress = pdfMemberAddress
-		inv.OrgRecipient = orgRecipient
-		inv.InvoiceNumber = number
-		inv.IssueDate = time.Now()
-		inv.DueDate = dueDate
-		inv.KID = kid
-		inv.CreditNote = isCreditTotal(total)
-		inv.PayURL = h.orderPayURL(payToken)
-		inv.Lines = pdfLines
-		return finance.GeneratePDF(inv)
-	}
-
 	// Store invoice. Recipient overrides (org_name, org_number, etc.)
 	// are persisted alongside the linked user_id so the contact still
 	// sees the invoice in their portal but reissues / PDF regenerations
@@ -508,12 +458,11 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 		RecipientOrgName:       req.RecipientOrgName,
 		RecipientOrgNumber:     req.RecipientOrgNumber,
 		RecipientOrgAddress:    req.RecipientOrgAddress,
-		RecipientContactPerson: req.RecipientContactPerson,
+		RecipientContactPerson: recipientContact(req.RecipientContactPerson, orgRecipient),
 		RecipientTheirRef:      req.RecipientTheirRef,
 		RecipientEmail:         req.RecipientEmail,
 		MemberName:             memberName,
 		MemberEmail:            memberEmail,
-		RenderPDF:              renderPDF,
 	}
 	// user_id is nullable: NULL when not supplied so the FK stays satisfied
 	// for member-less invoices.
@@ -555,24 +504,23 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 		Error(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	if payToken != "" {
-		if err := insertFakturaOrderTx(ctx, tx, claims.ClubID, *payUserID, created.ID, created.Total, payToken); err != nil {
-			h.log.Error().Err(err).Msg("failed to store invoice checkout order")
-			Error(w, http.StatusInternalServerError, "internal error")
-			return
-		}
-	}
 	if err := tx.Commit(ctx); err != nil {
 		h.log.Error().Err(err).Msg("failed to commit invoice")
 		Error(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	invoiceID, invoiceSeq, kid, pdfData, createdAt := created.ID, created.Number, created.KID, created.PDF, created.CreatedAt
+	invoiceID, invoiceSeq, kid, createdAt := created.ID, created.Number, created.KID, created.CreatedAt
 
-	// Upload PDF to S3 and wipe pdf_data from DB to save storage. After the
-	// commit, because the wipe runs on its own connection and must see the
-	// faktura. Non-fatal: if S3 upload fails the PDF stays in the DB.
-	h.uploadInvoicePDFToS3(ctx, invoiceID, claims.ClubID, pdfData)
+	// The PDF is rendered after the commit, from the stored faktura, so typst
+	// never runs under the club's numbering lock (invariants.md). It stores
+	// the PDF (S3 when configured) and the Betal nå checkout order the QR code
+	// and the email share. A faktura whose PDF failed stays a draft without
+	// one; preview and send render it again (ensureInvoicePDF).
+	pdfData, _, _, pdfErr := h.ensureInvoicePDF(ctx, claims.ClubID, invoiceID, club)
+	if pdfErr != nil {
+		h.log.Error().Err(pdfErr).Str("invoice_id", invoiceID).Msg("render invoice PDF")
+		warnings = append(warnings, "the PDF could not be made; the faktura is saved as a draft and was not sent")
+	}
 
 	// Send email if requested. Org fakturas commonly have a shared
 	// invoicing inbox (e.g. faktura@org.no); when the admin supplied
@@ -588,7 +536,7 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 		deliverName = orgRecipient.Name
 	}
 	var gl *glBooking
-	if req.SendEmail {
+	if req.SendEmail && pdfErr == nil {
 		// Invoice locale follows the requesting admin's UI language for now.
 		// DIL-185 (users.preferred_locale) will swap this for per-member.
 		sentAt, gl = h.emailNewInvoice(ctx, newInvoiceMail{
@@ -690,7 +638,8 @@ func (h *InvoiceHandler) invoiceMessage(ctx context.Context, locale, clubID, inv
 	// Offer online payment as a secondary option; the email frames bank
 	// transfer with KID as preferred. Non-fatal: an empty URL (whenever
 	// ensureFakturaOrderToken offers no link) just renders the KID-only
-	// email. The durable link is created on first send and reused on resends.
+	// email. The durable link is usually made when the PDF is rendered (its
+	// QR code); the email reuses it, and so do resends and reminders.
 	payURL := h.orderPayURL(h.ensureFakturaOrderToken(ctx, clubID, invoiceID, true))
 	return email.InvoiceSubject(locale, clubName, number),
 		email.InvoiceBody(locale, memberName, clubName, number, dueDate, total, kid, bankAccount, payURL, h.emailPayMethods(payURL, total),
@@ -719,6 +668,17 @@ func (h *InvoiceHandler) invoiceEmailLines(ctx context.Context, invoiceID string
 		}
 	}
 	return out
+}
+
+// recipientContact is the "Att:" contact stored with an organisation
+// faktura: the form's contact, or the member it defaults to, so the PDF
+// rendered from the stored faktura prints the same line.
+func recipientContact(req *string, org *finance.OrgRecipient) *string {
+	if org == nil || org.ContactPerson == "" {
+		return req
+	}
+	c := org.ContactPerson
+	return &c
 }
 
 // isCreditTotal is true for the total of a credit note.
@@ -917,7 +877,7 @@ func (h *InvoiceHandler) HandleGetInvoicePDF(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	pdfBytes, fetchErr := h.fetchInvoicePDFBytes(ctx, s3Key, pdfData)
+	pdfBytes, fetchErr := h.invoicePDF(ctx, claims.ClubID, invoiceID, s3Key, pdfData)
 	if fetchErr != nil || pdfBytes == nil {
 		Error(w, http.StatusNotFound, "PDF not available for this invoice")
 		return
@@ -1455,7 +1415,7 @@ func (h *InvoiceHandler) HandleSendInvoice(w http.ResponseWriter, r *http.Reques
 		Error(w, http.StatusBadRequest, "no recipient email on this invoice (set recipient_email or link to a user with an email)")
 		return
 	}
-	pdfBytes, _ := h.fetchInvoicePDFBytes(ctx, s3Key, pdfData)
+	pdfBytes, _ := h.invoicePDF(ctx, claims.ClubID, invoiceID, s3Key, pdfData)
 	if pdfBytes == nil {
 		Error(w, http.StatusInternalServerError, "invoice has no stored PDF")
 		return
@@ -1630,7 +1590,7 @@ func (h *InvoiceHandler) HandleResendInvoice(w http.ResponseWriter, r *http.Requ
 		Error(w, http.StatusBadRequest, "no recipient email on this invoice")
 		return
 	}
-	pdfBytesResend, _ := h.fetchInvoicePDFBytes(ctx, s3KeyResend, pdfData)
+	pdfBytesResend, _ := h.invoicePDF(ctx, claims.ClubID, invoiceID, s3KeyResend, pdfData)
 	if pdfBytesResend == nil {
 		Error(w, http.StatusInternalServerError, "invoice has no stored PDF")
 		return
@@ -1735,18 +1695,13 @@ func (h *InvoiceHandler) HandleDeleteInvoice(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	tag, err := h.db.Exec(ctx,
-		`DELETE FROM invoices
-		  WHERE id = $1 AND club_id = $2 AND import_source IS NULL
-		    AND (sent_at IS NULL OR status = 'voided')`,
-		invoiceID, claims.ClubID,
-	)
+	deleted, err := h.deleteInvoiceTx(ctx, claims.ClubID, invoiceID)
 	if err != nil {
 		h.log.Error().Err(err).Msg("delete invoice")
 		Error(w, http.StatusInternalServerError, "internal error")
 		return
 	}
-	if tag.RowsAffected() == 0 {
+	if !deleted {
 		Error(w, http.StatusConflict, "invoice cannot be deleted — void it first")
 		return
 	}
@@ -1756,6 +1711,55 @@ func (h *InvoiceHandler) HandleDeleteInvoice(w http.ResponseWriter, r *http.Requ
 			map[string]any{"deleted": true})
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// deleteInvoiceTx deletes a draft (or voided) faktura and, in the same
+// transaction, the checkout order made for its Betal nå link when nothing
+// else uses it: the faktura's order_sources link goes with the faktura, and
+// an order still pending, with no payment attempt, no add-on lines and no
+// other source would otherwise be left with nothing to pay (ACC-20). An order
+// a payer has started to pay stays, as accounting history. It reports false
+// when the faktura may not be deleted.
+func (h *InvoiceHandler) deleteInvoiceTx(ctx context.Context, clubID, invoiceID string) (bool, error) {
+	tx, err := h.db.Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback(ctx)
+	rows, err := tx.Query(ctx,
+		`SELECT o.id FROM orders o
+		   JOIN order_sources os ON os.order_id = o.id
+		  WHERE os.invoice_id = $1 AND o.club_id = $2 AND o.status = 'pending'
+		    AND NOT EXISTS (SELECT 1 FROM payment_attempts pa WHERE pa.order_id = o.id)
+		    AND NOT EXISTS (SELECT 1 FROM order_lines ol WHERE ol.order_id = o.id)
+		    AND NOT EXISTS (SELECT 1 FROM order_sources os2 WHERE os2.order_id = o.id AND os2.invoice_id <> $1)`,
+		invoiceID, clubID)
+	if err != nil {
+		return false, err
+	}
+	orderIDs, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return false, err
+	}
+	tag, err := tx.Exec(ctx,
+		`DELETE FROM invoices
+		  WHERE id = $1 AND club_id = $2 AND import_source IS NULL
+		    AND (sent_at IS NULL OR status = 'voided')`,
+		invoiceID, clubID,
+	)
+	if err != nil {
+		return false, err
+	}
+	if tag.RowsAffected() == 0 {
+		return false, nil
+	}
+	if len(orderIDs) > 0 {
+		if _, err := tx.Exec(ctx,
+			`DELETE FROM orders WHERE id = ANY($1::uuid[]) AND club_id = $2`, orderIDs, clubID); err != nil {
+			return false, fmt.Errorf("delete the faktura's checkout order: %w", err)
+		}
+	}
+	return true, tx.Commit(ctx)
 }
 
 // HandleVoidInvoice flips an invoice's status to 'voided'. Voided

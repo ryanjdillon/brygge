@@ -1457,7 +1457,9 @@
       "accentColorLabel": "Akzentfarbe der Faktura",
       "accentColorHint": "Der Balken neben der Zahlungsübersicht im Faktura-PDF. Wählen Sie eine dunkle Farbe, die auf weißem Papier sichtbar ist.",
       "accentColorReset": "Zurücksetzen",
-      "accentColorInvalid": "Geben Sie die Farbe als #rrggbb ein, zum Beispiel #0e7c7b."
+      "accentColorInvalid": "Geben Sie die Farbe als #rrggbb ein, zum Beispiel #0e7c7b.",
+      "fakturaLogoLabel": "Faktura-Logo",
+      "fakturaLogoHint": "PNG oder JPEG, max. 2 MB. Das Faktura-PDF verwendet das Website-Logo (SVG), wenn der Verein eines hat, sonst dieses Logo."
     },
     "faktura": {
       "draft": {

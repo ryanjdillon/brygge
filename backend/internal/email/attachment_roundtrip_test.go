@@ -20,7 +20,7 @@ import (
 // RFC 5322, which relays may fold or truncate; this test uses a real PDF so
 // the attachment is large enough to show it.
 func TestFakturaAttachmentRoundTrip(t *testing.T) {
-	pdf, err := finance.GeneratePDF(finance.Invoice{
+	pdf, err := finance.GeneratePDF(t.Context(), finance.Invoice{
 		ClubName:      "Eksempel Båtlag",
 		OrgNumber:     "999 999 999",
 		ClubAddress:   "Bryggeveien 1, 0001 Eksempelby",
