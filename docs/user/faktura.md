@@ -4,6 +4,35 @@
 
 The faktura system lives at **Admin → Faktura** (`/admin/accounting/faktura`). Pricing setup is at **Admin → Pricing** (`/admin/pricing`).
 
+## Sending fakturas to members: the short path
+
+1. Make the fakturas on the **Opprett** tab. Pick **Enkeltfaktura** for one recipient or **Gruppefaktura** for many. Brygge asks for your authenticator code first. New fakturas are drafts (**Kladder**).
+2. Check each draft. Click **Forhåndsvis PDF** to see what the member gets.
+3. Send the drafts with **Send** or **Send valgte**. Brygge emails the PDF and books the faktura.
+4. Follow up on the **Sendt** tab. Use the **Forfalt** chip and **Send purring** for late payers.
+5. Let Brygge match the payments. A bank payment with the KID, or a Vipps or card payment, is matched by itself. Assign the rest in **Tildel** (see [Reconciliation tips](#reconciliation-tips)).
+
+Only a board member with the money role sees the **Opprett** tab.
+
+### How the faktura reaches the member
+
+Brygge sends every faktura and every reminder by email, with the PDF attached. The email has a **Betal nå** button when online payment is on for that faktura.
+
+Brygge does not send eFaktura, EHF or paper post. For a member without email, use one of these:
+
+- Click **Forhåndsvis PDF**, then print the PDF and post it yourself.
+- Click **Kopier betalingslenke** (the link icon on the **Sendt** tab) and send the link by SMS or chat.
+
+The PDF always shows the club's account number and the KID, so the member can also pay in the online bank.
+
+### Reminders
+
+Reminders are manual. Brygge does not send them on a schedule. Select fakturas on the **Sendt** tab and click **Send purring**; the text changes from "ubetalt" to "forfalt" after the due date. Brygge skips fakturas that are paid. The column **Sist purring** shows when the last reminder went out. Brygge adds no reminder fee.
+
+### Credit notes
+
+Brygge makes a credit note by itself when you refund a card payment and choose **Krediter** (see [Krediter or Krev inn på nytt](#krediter-or-krev-inn-på-nytt)). A self-service join faktura that stays unpaid for 60 days is also credited by itself. The **Enkeltfaktura** form takes only positive prices, so you cannot make any other credit note in the app. To cancel an unpaid faktura in an open year, use **Annuller** instead. To cancel a faktura in a closed year, ask the developer. How credit notes look and how to link them to a faktura is in [Credit notes (kreditnotaer)](#credit-notes-kreditnotaer).
+
 ## Before you send anything
 
 A faktura run depends on three pieces of data being in good shape. Verify them once a year, ideally before the spring billing cycle.
@@ -69,7 +98,7 @@ Most clubs send one round of fakturas per year covering membership + plassleie. 
 
 ### Step 1. Filter the member list
 
-Open `Admin → Members`. Apply filters so the rows in the table are exactly who you want to bill. Common slices:
+Open **Faktura → Opprett → Gruppefaktura**, or `Admin → Members` (**Medlemmer**). Both show the same filters. Apply filters so the rows in the table are exactly who you want to bill. Common slices:
 
 - **Just permanent slip holders, no notes** → Spot=Permanent, Notes=without
 - **A specific dock** → Dock=A
@@ -78,17 +107,17 @@ Open `Admin → Members`. Apply filters so the rows in the table are exactly who
 
 Tick the checkbox on each row you want to bill, or the header checkbox to select the whole page. The selection counter at the top right shows how many are picked.
 
-### Step 3. Open "Generate fakturas"
+### Step 3. Open the faktura dialog
 
-Click the **Generate fakturas** button (top right of the toolbar). A modal opens with:
+Click **Opprett fakturaer** (on **Gruppefaktura**) or **Generer fakturaer** (on the Members page). The dialog **Generer fakturaer for N medlemmer** opens with:
 
-- **Fiscal period** — defaults to the current year's open period.
-- **Flat items** (left pane) — tick each `flat`-kind price item you want on every selected member's faktura. Common: dues / membership fee.
-- **Beam categories** (right pane) — tick each tiered category. The system picks the right tier per member from their boat's beam. Common: slip_fee.
-- **Due date** — defaults to ~30 days out.
-- **Advanced → Allow re-billing of already-invoiced lines** — leave OFF for normal use. ON only when you intentionally need to re-bill a line that was already invoiced this period (e.g. correcting an amount mid-year).
+- **Regnskapsår** (fiscal period) — defaults to the current year's open period.
+- **Fast beløp** (left pane) — tick each `flat`-kind price item you want on every selected member's faktura. Common: dues / membership fee.
+- **Plassleie** (right pane) — tick each tiered category. The system picks the right tier per member from their boat's beam. Common: slip_fee.
+- **Forfallsdato** (due date) — defaults to ~30 days out.
+- **Avansert → Tillat dobbeltfakturering av allerede fakturerte linjer** — leave OFF for normal use. ON only when you intentionally need to re-bill a line that was already invoiced this period (e.g. correcting an amount mid-year).
 
-Click **Generate**.
+Click **Opprett kladder**.
 
 ### Step 4. Read the result panel
 
@@ -411,13 +440,13 @@ Same thing — `slip_fee` is the recognised category. Edit the tiered price item
 
 ## Single faktura — for ad-hoc bills
 
-For one-off bills (a returned cheque, a guest-slip fee, a non-member service), use **Admin → Faktura → New** instead of bulk:
+For one-off bills (a guest-slip fee, a non-member service), use **Faktura → Opprett → Enkeltfaktura** instead of bulk. The dialog **Opprett faktura** has:
 
-- **Recipient** — pick a member, OR enter an organisation's name + email + org-number for non-member fakturas (used for invoices to companies hosting events at the club).
-- **Lines** — pick price items, override amounts if needed, or add free-text lines.
-- **Due date** — defaults to 30 days; adjust as needed.
+- **Mottaker** — choose **Privat** or **Organisasjon**. For a person, search for a member, or type a name and **Adresse** for someone who is not a member. For an organisation, type the **Organisasjonsnavn**; Brygge searches Brønnøysund and fills in **Organisasjonsnummer** and **Organisasjonsadresse**. It warns you when the organisation is bankrupt, deleted or winding down. Add **Kontaktperson (Att:)**, **Deres ref.** and **Faktura-epost (valgfri)** as needed.
+- **Regnskapsår** and **Forfallsdato**.
+- **Linjer** — add lines **Fra prisliste**, or a **Tilpasset linje** with your own text. Each line needs a description, **Antall** of 1 or more, a positive **Enhetspris** and an account. Tiered lines (slip rent by beam) need a member and a boat.
 
-Single fakturas go through the same draft → send → paid flow.
+Click **Opprett faktura**. Single fakturas go through the same draft → send → paid flow.
 
 ## Reconciliation tips
 
