@@ -98,7 +98,8 @@ SELECT
     NULL::text AS board_notification_email, -- may be a board member's own address
     power_markup_percent,                -- number
     power_min_invoice_amount,            -- amount
-    power_supplier_match                 -- the power supplier's name, not a person
+    power_supplier_match,                -- the power supplier's name, not a person
+    faktura_accent_color                 -- "#rrggbb"
 FROM public.clubs;
 
 -- Unconfirmed join requests: the applicant's identity is NULL and so is the

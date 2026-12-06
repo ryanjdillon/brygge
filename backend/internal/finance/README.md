@@ -10,7 +10,8 @@ Pure helpers, no DB, no HTTP. Two main responsibilities: the `Invoice` data stru
 | `faktura_view.go` | `buildView`: maps an `Invoice` to `data.json` for the template, with every amount, date and label formatted; decides the document kind (faktura, credit note, zero, settled) |
 | `faktura.typ` | The Typst template (embedded). Lays out `data.json`; formats nothing |
 | `render.go` | Runs `typst compile` in a temp root: finds the binary and fonts, writes the files, tries the logos in order |
-| `format.go` | `formatNOK`, `formatDate`, `AddressLines`, `SplitAddress`, `DefaultAccentColor` |
+| `qr.go` | `qrSVG`: the Betal nå QR code as SVG (`github.com/boombuler/barcode`) |
+| `format.go` | `formatNOK`, `formatDate`, `AddressLines`, `SplitAddress`, `NormalizeAccentColor`, `DefaultAccentColor` |
 | `kid.go` | `GenerateKID(prefix, sequenceNumber, padding) string` + Luhn (mod-10) check digit |
 | `line_category.go` | `LineCategorySQL` — the one expression for an issued invoice line's category: the line's stored category, then its price item's (see invariants) |
 | `settled.go` | `SettledForMemberSQL` / `OwedByMemberSQL` / `IsDebtSQL` / `CreditedSQL` / `SettledForGLSQL` — the single definition of "is this invoice settled / still owed?", credit notes included (see invariants) |
@@ -25,7 +26,8 @@ type Invoice struct {
     ClubAddress    string
     Website        string
     TreasurerEmail string
-    Logos          []Logo  // in order of preference; the first Typst can read prints
+    Logos          []Logo  // in order of preference: site SVG, then faktura PNG/JPEG
+    AccentColor    string  // "#rrggbb"; empty or invalid = DefaultAccentColor
 
     // Buyer (private). Used when OrgRecipient is nil.
     MemberName    string
@@ -40,6 +42,7 @@ type Invoice struct {
     DueDate       time.Time
     KID           string
     BankAccount   string
+    PayURL        string  // the /betal/{token} page; prints the QR code
 
     // A credit note asks for nothing: see "Credit notes" below.
     CreditNote           bool
@@ -80,7 +83,7 @@ type InvoiceLine struct {
 `GeneratePDF` runs the [Typst](https://typst.app) CLI (BRY-739, [ACC-19](../../../docs/adr/accounting.md)) as a subprocess:
 
 1. `buildView` formats everything in Go: amounts with `formatNOK`, dates as DD.MM.YYYY, labels in Norwegian. The template reads the result with `json("data.json")`, so text from the database is content, never Typst markup.
-2. `compileFaktura` writes `faktura.typ`, `data.json` and the logo (`logo.svg|png|jpg`) into a fresh `os.MkdirTemp` directory and runs:
+2. `compileFaktura` writes `faktura.typ`, `data.json`, the logo (`logo.svg|png|jpg`) and `qr.svg` into a fresh `os.MkdirTemp` directory and runs:
 
    ```
    typst compile --root <tmp> --ignore-system-fonts --font-path <fonts>
@@ -102,7 +105,7 @@ A4 portrait, margins 25/20/15/26 mm (left/right/top/bottom). From the top:
 
 - **Letterhead:** logo (15 mm high), club name, org number and address; the title (**Faktura** or **Kreditnota**) and **Nr. N** on the right.
 - **Window zone** (fixed 77 mm high, so it is the same on every faktura): the return address line and the buyer block in the left envelope window (DIN 5008 B), the dates and "Deres ref." on the right.
-- **Summary box** with the club's accent bar: what to pay and how ("Å betale", forfallsdato, "Til konto", KID), the KID note (`KIDFallbackTitle`/`KIDFallbackText`, BRY-689). A credit note, settled or zero faktura shows its own stats and message here instead.
+- **Summary box** with the club's accent bar: what to pay and how ("Å betale", forfallsdato, "Til konto", KID), the KID note (`KIDFallbackTitle`/`KIDFallbackText`, BRY-689), and the Betal nå QR code on the right when `PayURL` is set. A credit note, settled or zero faktura shows its own stats and message here instead.
 - **Lines**: description and sub-description, and the amount. "Antall" and "Pris" columns appear only when a line has a quantity other than 1. The header repeats on a new page, and the footer says "Side N av M" on a faktura of more than one page.
 - **Footer**: the closing line ("Spørsmål om fakturaen? …") and the club's details.
 
@@ -112,20 +115,26 @@ No text mentions MVA (ACC-1, ACC-16).
 
 The handler builds an `Invoice` from:
 
-1. Club seller fields — `loadClubInvoiceFields` (`handlers/invoices_bulk_actions.go`) reads `clubs.name`, `org_number`, `address`, `website_url`, `treasurer_email`, `faktura_logo_data`/`faktura_logo_mime` and `kid_check_method`; `sellerInvoice()` turns them into an `Invoice` with `Logos` in order
+1. Club seller fields — `loadClubInvoiceFields` (`handlers/invoices_bulk_actions.go`) reads `clubs.name`, `org_number`, `address`, `website_url`, `treasurer_email`, `site_logo_data`/`site_logo_mime`, `faktura_logo_data`/`faktura_logo_mime`, `faktura_accent_color` and `kid_check_method`; `sellerInvoice()` turns them into an `Invoice` with `Logos` in order
 2. Bank account — `club_bank_accounts.account_number` where `is_default_for_invoices` (falls back to legacy `clubs.bank_account` for one release)
 3. Buyer — `users.full_name` and `AddressLines(address_line, postal_code, city)` for private; `invoices.recipient_*` columns for organization, with `SplitAddress(recipient_org_address)`. A private faktura made with an address override prints that override (the form stores it in `recipient_org_address`)
 4. Invoice metadata — `invoices.invoice_number`, `invoices.issue_date`, `invoices.due_date`, `invoices.kid_number`
 5. Lines — `invoice_lines.description`, `sub_description`, `quantity`, `unit_price`
 6. Document kind — `CreditNote` from `invoices.total_amount < 0`, `CreditsInvoiceNumber` from `credits_invoice_id` or else the faktura of the credit note's `refund_documents` row of kind `credit`, `CardRefund` from such a row (`refundCreditNoteSQL`), `Settled` from a `refund_documents` row of kind `refail_invoice` pointing at it (`refundRefailInvoiceSQL`)
+7. Pay link — `PayURL` from `ensureFakturaOrderToken` for a stored faktura; `newFakturaPayToken` + `insertFakturaOrderTx` on the create paths (see "QR code" below)
+
 See `handlers/invoices_bulk_actions.go:loadStoredInvoicePDF` for the canonical "rebuild Invoice from DB row" pattern.
+
+## QR code
+
+`PayURL` prints a QR code to the faktura's Betal nå page, `/betal/{token}`: the durable checkout order the faktura email links to. The payment is minted on that page, so the code never holds a provider link that expires. `GeneratePDF` prints it only on a faktura that asks for payment (not a credit note, not settled, total above 0). The caller decides the rest (BRY-741, ACC-20), with the email's rules: a member to bill, a provider configured, the total within `clubs.online_max_amount`, and a provider that charges that amount. See [invariants.md](../../../docs/developer/reference/invariants.md) "The faktura PDF's QR code is the email's pay link, under the same rules".
 
 ## Credit notes
 
 A credit note is an invoice with a negative total, and it shares the faktura number series (`NextInvoiceNumberTx`), so `InvoiceNumber` is its number. `GeneratePDF` renders it from `Invoice.CreditNote`:
 
 - title **Kreditnota** and **Nr. N**; the dates are **Kreditnotadato**, then **Krediterer faktura N** when `CreditsInvoiceNumber` is set, then "Deres ref." when set; the summary is **Kreditert beløp** (the absolute amount); the lines and "Sum kreditert" keep their negative amounts;
-- no "Til konto", KID, forfallsdato or "Å betale", and the message is "Ingen betaling kreves.";
+- no "Til konto", KID, forfallsdato, "Å betale" or QR code, and the message is "Ingen betaling kreves.";
 - with `CardRefund`, the message adds that the amount is refunded to the card the payer used. Only a credit note a card refund issued (`refund_documents.kind = 'credit'`) sets it; a credit note made by hand says nothing about how the money moves.
 
 `CreditNote` is the explicit signal, and callers set it: `HandleCreateInvoice` from the total it computes for the new faktura (`isCreditTotal`), and `loadStoredInvoicePDF` (regenerate, reissue KID, and the refund delivery's `ensureInvoicePDF`) from the stored `total_amount`. Bulk creation only makes fakturas. As a fail-safe, `GeneratePDF` also renders any negative line total as a credit note, so a caller that omits the flag never asks for a negative payment; `CardRefund` is never inferred and stays with the caller.
@@ -136,7 +145,7 @@ The faktura that nets to zero (every line exempted) is still a Faktura, with "Å
 
 ## Settled fakturas
 
-The debit faktura a failed card refund issues is a Faktura (it is a debt on paper) but is paid in the same transaction that issues it, and its email says "Den er allerede betalt, og du skal ikke betale noe". `Invoice.Settled` makes the PDF say the same: the title, number and faktura date stay, the summary shows **Status: Betalt** and the amount instead of the payment details (no "Til konto", KID, forfallsdato or "Å betale"), and the message is "Ingen betaling kreves. Fakturaen er allerede betalt."
+The debit faktura a failed card refund issues is a Faktura (it is a debt on paper) but is paid in the same transaction that issues it, and its email says "Den er allerede betalt, og du skal ikke betale noe". `Invoice.Settled` makes the PDF say the same: the title, number and faktura date stay, the summary shows **Status: Betalt** and the amount instead of the payment details (no "Til konto", KID, forfallsdato, "Å betale" or QR code), and the message is "Ingen betaling kreves. Fakturaen er allerede betalt."
 
 `Settled` is explicit and comes from the refund document, not from the invoice having a payment: an ordinary faktura that has been paid and is printed again as a copy keeps its payment block, because that PDF is the record of what was asked of the payer. A credit note and a zero-total faktura keep their own layouts whatever `Settled` says. `loadStoredInvoicePDF` sets it for regenerate, KID reissue and the refund delivery's `ensureInvoicePDF`; `HandleCreateInvoice` and bulk creation only make ordinary fakturas. A manual resend of such a faktura (it is issued already sent, so Send answers 409) goes through `invoiceMessage`, which is handed the marker read with the faktura and sends `email.RefundDocumentBody` instead of the usual email with a KID and pay link. Reminders, overdue lists, payables and pay-link totals already skip it, because its linked payment keeps it out of `finance.OwedByMemberSQL`.
 

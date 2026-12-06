@@ -2271,7 +2271,7 @@
       "fakturaTab": "Faktura",
       "bankAccountsTab": "Bankkontoer",
       "fakturaLogoLabel": "Faktura-logo",
-      "fakturaLogoHint": "PNG eller JPEG, maks 2 MB. Brukes på faktura-PDF (skaleres som rasterbilde).",
+      "fakturaLogoHint": "PNG eller JPEG, maks 2 MB. Faktura-PDF-en bruker nettsidelogoen (SVG) når laget har en, ellers denne logoen.",
       "kidMethodLabel": "KID-kontrollmetode",
       "kidMethodHint": "Må stemme med klubbens OCR-/Nets-avtale. Modulo 11 er standard for norske OCR-giro. Endringen gjelder kun nye KID-numre — bruk «Ny KID» på Sendt-fanen for å gi eksisterende ubetalte fakturaer nytt nummer.",
       "kidMethodMod11": "Modulo 11 (standard)",
@@ -2329,7 +2329,11 @@
       "joinLocalUnset": "Lokal tilhørighet kan ikke avgjøres før kommuner er satt",
       "automaticBookingLabel": "Automatisk bokføring",
       "automaticBooking": "Bokfør og avstem automatisk",
-      "automaticBookingHint": "Av som standard. Når bryteren er på, bokfører Brygge selv, som «Automatisk bokføring», betalinger som kan kobles sikkert: Vipps-betalinger med en ordre og Vipps-utbetalinger (med oppgjør per betaling), og betalinger med KID eller med fakturanummer og riktig beløp. Betalinger som bare kan gjettes ut fra navnet, bokføres aldri; de entydige reglene for Vipps og bank på denne siden bokfører bare når bryterne for dem er på. Overføringer mellom klubbens kontoer blir kladdbilag som du bokfører selv. Det kjøres ved hver oppstart og hver natt, og en endring gjelder fra neste kjøring. Det du angrer, bokføres aldri automatisk igjen, og regnskapsåret må være opprettet først."
+      "automaticBookingHint": "Av som standard. Når bryteren er på, bokfører Brygge selv, som «Automatisk bokføring», betalinger som kan kobles sikkert: Vipps-betalinger med en ordre og Vipps-utbetalinger (med oppgjør per betaling), og betalinger med KID eller med fakturanummer og riktig beløp. Betalinger som bare kan gjettes ut fra navnet, bokføres aldri; de entydige reglene for Vipps og bank på denne siden bokfører bare når bryterne for dem er på. Overføringer mellom klubbens kontoer blir kladdbilag som du bokfører selv. Det kjøres ved hver oppstart og hver natt, og en endring gjelder fra neste kjøring. Det du angrer, bokføres aldri automatisk igjen, og regnskapsåret må være opprettet først.",
+      "accentColorLabel": "Aksentfarge på faktura",
+      "accentColorHint": "Streken ved siden av betalingsboksen på faktura-PDF-en. Velg en mørk farge som synes på hvitt papir.",
+      "accentColorReset": "Tilbakestill",
+      "accentColorInvalid": "Skriv fargen som #rrggbb, for eksempel #0e7c7b."
     },
     "bankAccounts": {
       "title": "Bankkontoer",

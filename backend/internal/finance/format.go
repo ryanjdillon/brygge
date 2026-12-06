@@ -2,6 +2,7 @@ package finance
 
 import (
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -18,6 +19,18 @@ const (
 // DefaultAccentColor is Brygge harbour teal (teal-600), the faktura accent of
 // a club that has not chosen one.
 const DefaultAccentColor = "#0e7c7b"
+
+var accentColorRE = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+
+// NormalizeAccentColor returns c as lower-case "#rrggbb" and true, or "" and
+// false when c is not a six-digit hex colour. Surrounding space is trimmed.
+func NormalizeAccentColor(c string) (string, bool) {
+	c = strings.ToLower(strings.TrimSpace(c))
+	if !accentColorRE.MatchString(c) {
+		return "", false
+	}
+	return c, true
+}
 
 // formatNOK renders an amount the Norwegian way for the faktura PDF:
 // 3000 → "3 000,00 kr" with no-break spaces, and a negative amount with a

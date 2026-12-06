@@ -14,10 +14,14 @@ type Invoice struct {
 	ClubAddress    string
 	Website        string
 	TreasurerEmail string
-	// Logos are the club's logos in order of preference. GeneratePDF prints
-	// the first one Typst can read, and no logo when none can be read, so a
-	// bad upload never blocks a faktura. Empty = no logo.
+	// Logos are the club's logos in order of preference: the website SVG
+	// first, then the faktura PNG or JPEG. GeneratePDF prints the first one
+	// Typst can read, and no logo when none can be read, so a bad upload
+	// never blocks a faktura. Empty = no logo.
 	Logos []Logo
+	// AccentColor is the club's faktura accent as "#rrggbb". Empty or
+	// invalid = DefaultAccentColor.
+	AccentColor string
 
 	// Buyer (private). When OrgRecipient is non-nil the PDF prints the
 	// organisation block in place of the member's name and address.
@@ -37,6 +41,13 @@ type Invoice struct {
 	DueDate       time.Time
 	KID           string
 	BankAccount   string
+
+	// PayURL, when set, prints a QR code to the faktura's Betal nå page
+	// (/betal/{token}). The caller sets it only when the faktura may be paid
+	// online (within the club's online_max_amount, a provider configured).
+	// A credit note, a settled faktura and one that nets to zero never print
+	// it, whatever the caller passes.
+	PayURL string
 
 	// CreditNote renders the document as a Kreditnota: it asks nothing of the
 	// recipient, so there is no account number, KID, due date or "amount to

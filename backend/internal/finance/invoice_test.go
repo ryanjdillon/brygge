@@ -113,6 +113,23 @@ func TestAddressLines(t *testing.T) {
 	}
 }
 
+func TestNormalizeAccentColor(t *testing.T) {
+	for in, want := range map[string]string{"#0E7C7B": "#0e7c7b", " #123abc ": "#123abc"} {
+		if got, ok := NormalizeAccentColor(in); !ok || got != want {
+			t.Errorf("NormalizeAccentColor(%q) = %q, %v", in, got, ok)
+		}
+	}
+	for _, in := range []string{"", "0e7c7b", "#0e7c7", "#0e7c7bff", "red", "#gggggg", `#000000"); evil`} {
+		if _, ok := NormalizeAccentColor(in); ok {
+			t.Errorf("NormalizeAccentColor(%q) accepted", in)
+		}
+	}
+	v := buildView(Invoice{AccentColor: "not a colour"}, "", "")
+	if v.Accent != DefaultAccentColor {
+		t.Errorf("invalid accent rendered as %q", v.Accent)
+	}
+}
+
 // One line: the buyer, the payment block and the KID note, with Norwegian
 // amounts.
 func TestGeneratePDFOneLine(t *testing.T) {
@@ -172,13 +189,14 @@ func TestGeneratePDFPowerLines(t *testing.T) {
 func TestGeneratePDFCreditNote(t *testing.T) {
 	inv := baseInvoice()
 	inv.InvoiceNumber, inv.CreditNote, inv.CreditsInvoiceNumber = 1051, true, 1042
+	inv.PayURL = "https://eksempelbatlag.example/betal/abc"
 	inv.IssueDate = time.Date(2026, 9, 14, 0, 0, 0, 0, time.UTC)
 	inv.Lines = []InvoiceLine{{Description: "Vintersesong 2026/2027, opplag på land", SubDescription: "Kreditert: dobbel fakturering", Quantity: 1, UnitPrice: -3000}}
 	text := render(t, inv)
 	wantText(t, text, "Kreditnota", "Nr. 1051", "Kreditnotadato", "14.09.2026", "Krediterer faktura", "1042",
 		"KREDITERT BELØP", "3 000,00 kr", "-3 000,00 kr", "Sum kreditert", "Ingen betaling kreves.", "kreditnotaen")
 	unwantedText(t, text, "Fakturadato", "Forfallsdato", "TIL KONTO", "KID", inv.KID, inv.BankAccount,
-		"Å BETALE", "refunderes")
+		"Å BETALE", "refunderes", "Betal nå")
 	noMVA(t, text)
 
 	inv.CardRefund = true
@@ -201,13 +219,14 @@ func TestGeneratePDFNegativeTotalFailsClosed(t *testing.T) {
 // A faktura that nets to zero stays a faktura with no payment details.
 func TestGeneratePDFZeroTotal(t *testing.T) {
 	inv := baseInvoice()
+	inv.PayURL = "https://eksempelbatlag.example/betal/abc"
 	inv.Lines = []InvoiceLine{
 		{Description: "Plassleie", Quantity: 1, UnitPrice: 2600},
 		{Description: "Fritak", Quantity: 1, UnitPrice: -2600},
 	}
 	text := render(t, inv)
 	wantText(t, text, "Faktura", "0,00 kr", "Ingen betaling", "orientering")
-	unwantedText(t, text, "Kreditnota", "TIL KONTO", inv.KID, inv.BankAccount, "Forfallsdato", KIDFallbackTitle)
+	unwantedText(t, text, "Kreditnota", "TIL KONTO", inv.KID, inv.BankAccount, "Forfallsdato", KIDFallbackTitle, "Betal nå")
 }
 
 // The faktura a failed refund issues is already paid: no way to pay, and it
@@ -215,9 +234,10 @@ func TestGeneratePDFZeroTotal(t *testing.T) {
 func TestGeneratePDFSettled(t *testing.T) {
 	inv := baseInvoice()
 	inv.Settled = true
+	inv.PayURL = "https://eksempelbatlag.example/betal/abc"
 	text := render(t, inv)
 	wantText(t, text, "Faktura", "Nr. 1042", "Fakturadato", "Betalt", "3 000,00 kr", "Ingen betaling kreves. Fakturaen er allerede betalt.")
-	unwantedText(t, text, "Kreditnota", "TIL KONTO", inv.KID, inv.BankAccount, "Forfallsdato", "Å BETALE", KIDFallbackTitle)
+	unwantedText(t, text, "Kreditnota", "TIL KONTO", inv.KID, inv.BankAccount, "Forfallsdato", "Å BETALE", KIDFallbackTitle, "Betal nå")
 
 	credit := baseInvoice()
 	credit.Lines[0].UnitPrice = -5
@@ -267,6 +287,25 @@ func TestGeneratePDFOrgRecipient(t *testing.T) {
 	unwantedText(t, text, "Kari Nordmann", "Sjøveien 4")
 }
 
+// The QR code and its caption show only on a faktura that asks for payment,
+// and only when the caller passed a pay link (the caller applies the online
+// payment cap; see newFakturaPayToken and loadStoredInvoicePDF in handlers).
+func TestGeneratePDFQRCode(t *testing.T) {
+	inv := baseInvoice()
+	unwantedText(t, render(t, inv), "Betal nå")
+
+	inv.PayURL = "https://eksempelbatlag.example/betal/0123456789abcdef"
+	wantText(t, render(t, inv), "Betal nå", "Skann for å betale på nett")
+
+	svg, err := qrSVG(inv.PayURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(svg, []byte("<svg")) || !bytes.Contains(svg, []byte(`fill="#000"`)) {
+		t.Errorf("QR SVG = %.80s", svg)
+	}
+}
+
 func pngLogo(t *testing.T) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
@@ -311,6 +350,7 @@ func TestGeneratePDFLogoFallback(t *testing.T) {
 func TestGeneratePDFDeterministic(t *testing.T) {
 	inv := baseInvoice()
 	inv.Logos = []Logo{{Data: pngLogo(t), MIME: "image/png"}}
+	inv.PayURL = "https://eksempelbatlag.example/betal/abc"
 	a, err := GeneratePDF(inv)
 	if err != nil {
 		t.Fatal(err)

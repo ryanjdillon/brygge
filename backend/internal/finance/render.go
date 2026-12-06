@@ -79,24 +79,31 @@ func logoExt(mime string) string {
 // that compiles. A logo Typst cannot read (a broken upload) falls through to
 // the next one, then to no logo; an error with no logo is a real failure.
 func renderFaktura(ctx context.Context, inv Invoice) ([]byte, error) {
+	var qr []byte
+	if showsQR(inv) {
+		var err error
+		if qr, err = qrSVG(inv.PayURL); err != nil {
+			return nil, err
+		}
+	}
 	for _, l := range inv.Logos {
 		ext := logoExt(l.MIME)
 		if ext == "" || len(l.Data) == 0 || len(l.Data) > maxLogoBytes {
 			continue
 		}
-		if pdf, err := compileFaktura(ctx, inv, "logo"+ext, l.Data); err == nil {
+		if pdf, err := compileFaktura(ctx, inv, "logo"+ext, l.Data, qr); err == nil {
 			return pdf, nil
 		} else if ctx.Err() != nil {
 			return nil, err
 		}
 	}
-	return compileFaktura(ctx, inv, "", nil)
+	return compileFaktura(ctx, inv, "", nil, qr)
 }
 
-// compileFaktura writes the template, data.json and the logo into a fresh
-// temp directory and compiles it. That directory is Typst's
+// compileFaktura writes the template, data.json, the logo and the QR code
+// into a fresh temp directory and compiles it. That directory is Typst's
 // --root, so the template and an uploaded SVG can read nothing else on disk.
-func compileFaktura(ctx context.Context, inv Invoice, logoFile string, logo []byte) ([]byte, error) {
+func compileFaktura(ctx context.Context, inv Invoice, logoFile string, logo, qr []byte) ([]byte, error) {
 	typst, err := typstPath()
 	if err != nil {
 		return nil, err
@@ -111,13 +118,20 @@ func compileFaktura(ctx context.Context, inv Invoice, logoFile string, logo []by
 	}
 	defer os.RemoveAll(root)
 
-	data, err := json.Marshal(buildView(inv, logoFile))
+	qrFile := ""
+	if qr != nil {
+		qrFile = "qr.svg"
+	}
+	data, err := json.Marshal(buildView(inv, logoFile, qrFile))
 	if err != nil {
 		return nil, fmt.Errorf("faktura PDF: view: %w", err)
 	}
 	files := map[string][]byte{"faktura.typ": fakturaTemplate, "data.json": data}
 	if logoFile != "" {
 		files[logoFile] = logo
+	}
+	if qrFile != "" {
+		files[qrFile] = qr
 	}
 	for name, b := range files {
 		if err := os.WriteFile(filepath.Join(root, name), b, 0o600); err != nil {

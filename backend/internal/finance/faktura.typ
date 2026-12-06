@@ -1,5 +1,5 @@
 // Faktura and kreditnota layout (BRY-738, BRY-739). GeneratePDF writes this
-// file, data.json and the optional logo.* into a private temp root
+// file, data.json and the optional logo.* and qr.svg into a private temp root
 // and runs `typst compile`. Every amount, date and label arrives formatted
 // from Go (faktura_view.go), so this file only lays out text. Values are
 // read with json(): they are strings, never evaluated as markup.
@@ -121,7 +121,20 @@
   stroke: (left: 2.5pt + accent, rest: 0.5pt + hair),
   radius: (right: 1.5mm),
   inset: (left: 6mm, right: 5mm, y: 4.5mm),
-  summary-body,
+  if d.at("qr", default: none) != none {
+    grid(
+      columns: (1fr, auto),
+      column-gutter: 6mm,
+      summary-body,
+      align(center, {
+        image(d.qr.file, width: 24mm)
+        v(-0.5mm)
+        text(size: 7.5pt, weight: 600, fill: ink, d.qr.label)
+        linebreak()
+        text(size: 7pt, fill: muted, d.qr.hint)
+      }),
+    )
+  } else { summary-body },
 )
 
 #v(8mm)

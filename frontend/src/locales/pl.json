@@ -1427,7 +1427,11 @@
       "joinLocalUnset": "Nie można ustalić przynależności lokalnej, dopóki nie ustawiono gmin",
       "automaticBookingLabel": "Automatyczne księgowanie",
       "automaticBooking": "Księguj i uzgadniaj automatycznie",
-      "automaticBookingHint": "Domyślnie wyłączone. Gdy przełącznik jest włączony, Brygge samo księguje, jako „Automatisk bokføring”, płatności, które może pewnie dopasować: płatności Vipps z zamówieniem i wypłaty Vipps (z rozliczeniem za każdą płatność) oraz płatności z KID lub z numerem faktury i właściwą kwotą. Płatności, które można by tylko odgadnąć po nazwisku, nigdy nie są księgowane; jednoznaczne reguły Vipps i bankowe na tej stronie księgują tylko wtedy, gdy ich własne przełączniki są włączone. Przelewy między kontami klubu stają się szkicami dokumentów do zaksięgowania przez Ciebie. Działa przy każdym uruchomieniu i co noc; zmiana obowiązuje od następnego przebiegu. To, co cofniesz, nigdy nie zostanie ponownie zaksięgowane automatycznie, a rok obrachunkowy musi najpierw istnieć."
+      "automaticBookingHint": "Domyślnie wyłączone. Gdy przełącznik jest włączony, Brygge samo księguje, jako „Automatisk bokføring”, płatności, które może pewnie dopasować: płatności Vipps z zamówieniem i wypłaty Vipps (z rozliczeniem za każdą płatność) oraz płatności z KID lub z numerem faktury i właściwą kwotą. Płatności, które można by tylko odgadnąć po nazwisku, nigdy nie są księgowane; jednoznaczne reguły Vipps i bankowe na tej stronie księgują tylko wtedy, gdy ich własne przełączniki są włączone. Przelewy między kontami klubu stają się szkicami dokumentów do zaksięgowania przez Ciebie. Działa przy każdym uruchomieniu i co noc; zmiana obowiązuje od następnego przebiegu. To, co cofniesz, nigdy nie zostanie ponownie zaksięgowane automatycznie, a rok obrachunkowy musi najpierw istnieć.",
+      "accentColorLabel": "Kolor akcentu faktury",
+      "accentColorHint": "Pasek obok podsumowania płatności w PDF faktury. Wybierz ciemny kolor widoczny na białym papierze.",
+      "accentColorReset": "Przywróć",
+      "accentColorInvalid": "Wpisz kolor jako #rrggbb, na przykład #0e7c7b."
     },
     "faktura": {
       "draft": {

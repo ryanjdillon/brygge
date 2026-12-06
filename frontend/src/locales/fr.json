@@ -1452,7 +1452,11 @@
       "joinLocalUnset": "L’appartenance locale ne peut pas être déterminée tant que les communes ne sont pas définies",
       "automaticBookingLabel": "Comptabilisation automatique",
       "automaticBooking": "Comptabiliser et rapprocher automatiquement",
-      "automaticBookingHint": "Désactivé par défaut. Lorsque l'interrupteur est activé, Brygge comptabilise lui-même, en tant que « Automatisk bokføring », les paiements qu'il peut rapprocher avec certitude : paiements Vipps liés à une commande et versements Vipps (avec règlement par paiement), ainsi que les paiements avec KID ou avec le numéro de facture et le bon montant. Les paiements qu'on ne pourrait deviner que d'après le nom ne sont jamais comptabilisés ; les règles Vipps et bancaires sans ambiguïté de cette page ne comptabilisent que si leurs propres interrupteurs sont activés. Les virements entre les comptes du club deviennent des brouillons de pièces que vous validez vous-même. Cela s'exécute à chaque démarrage et chaque nuit ; un changement prend effet à la prochaine exécution. Ce que vous annulez n'est plus jamais comptabilisé automatiquement, et l'exercice doit d'abord exister."
+      "automaticBookingHint": "Désactivé par défaut. Lorsque l'interrupteur est activé, Brygge comptabilise lui-même, en tant que « Automatisk bokføring », les paiements qu'il peut rapprocher avec certitude : paiements Vipps liés à une commande et versements Vipps (avec règlement par paiement), ainsi que les paiements avec KID ou avec le numéro de facture et le bon montant. Les paiements qu'on ne pourrait deviner que d'après le nom ne sont jamais comptabilisés ; les règles Vipps et bancaires sans ambiguïté de cette page ne comptabilisent que si leurs propres interrupteurs sont activés. Les virements entre les comptes du club deviennent des brouillons de pièces que vous validez vous-même. Cela s'exécute à chaque démarrage et chaque nuit ; un changement prend effet à la prochaine exécution. Ce que vous annulez n'est plus jamais comptabilisé automatiquement, et l'exercice doit d'abord exister.",
+      "accentColorLabel": "Couleur d’accent de la faktura",
+      "accentColorHint": "La barre à côté du résumé de paiement dans le PDF de la faktura. Choisissez une couleur foncée, visible sur papier blanc.",
+      "accentColorReset": "Réinitialiser",
+      "accentColorInvalid": "Saisissez la couleur sous la forme #rrggbb, par exemple #0e7c7b."
     },
     "faktura": {
       "draft": {
