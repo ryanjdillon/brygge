@@ -101,7 +101,7 @@ function delayHide() {
           v-model="query"
           type="search"
           :placeholder="props.placeholder ?? t('admin.memberSearch.placeholder')"
-          class="block w-full rounded-md border border-gray-300 py-2 pl-9 pr-3 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+          class="block min-h-11 w-full rounded-md border border-gray-300 py-2 pl-9 pr-3 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
           @focus="showResults = results.length > 0"
           @blur="delayHide"
         />
