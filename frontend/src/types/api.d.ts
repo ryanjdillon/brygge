@@ -4,6 +4,130 @@
  */
 
 export interface paths {
+    "/api/v1/admin/accounting/supplier-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The club's supplier invoices, newest first (undated first) */
+        get: operations["admin-list-supplier-invoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounting/supplier-invoices/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a batch of supplier invoice PDFs (treasurer, admin; fresh TOTP)
+         * @description multipart/form-data, field `files` (repeated): PDFs of at most 10 MB, at most 20 files and 60 MB per request. Each file has its own result; a duplicate (the same file, or the same supplier's invoice number) is reported and not stored twice. 400 `no_files`, `too_many_files`, `upload_too_large`; 503 without object storage.
+         */
+        post: operations["admin-upload-supplier-invoices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounting/supplier-invoices/{invoiceID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One supplier invoice */
+        get: operations["admin-get-supplier-invoice"];
+        /**
+         * Enter or correct an unbooked invoice's fields (treasurer, admin; fresh TOTP)
+         * @description Replaces every field; the parse source becomes manual. Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `supplier_has_invoices`.
+         */
+        put: operations["admin-update-supplier-invoice"];
+        post?: never;
+        /**
+         * Delete an unbooked invoice and its PDF (treasurer, admin; fresh TOTP)
+         * @description Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `supplier_has_invoices`.
+         */
+        delete: operations["admin-delete-supplier-invoice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounting/supplier-invoices/{invoiceID}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A short-lived link to the invoice's PDF */
+        get: operations["admin-get-supplier-invoice-pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounting/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The club's suppliers */
+        get: operations["admin-list-suppliers"];
+        put?: never;
+        /**
+         * Add a supplier (treasurer, admin; fresh TOTP)
+         * @description Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `supplier_has_invoices`.
+         */
+        post: operations["admin-create-supplier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounting/suppliers/{supplierID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename a supplier or set its expense account (treasurer, admin; fresh TOTP)
+         * @description Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `supplier_has_invoices`.
+         */
+        put: operations["admin-update-supplier"];
+        post?: never;
+        /**
+         * Delete a supplier with no invoices (treasurer, admin; fresh TOTP)
+         * @description Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `supplier_has_invoices`.
+         */
+        delete: operations["admin-delete-supplier"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/audit": {
         parameters: {
             query?: never;
@@ -6651,6 +6775,16 @@ export interface components {
             /** @description The complete set; [] clears it. */
             bank_row_ids: string[] | null;
         };
+        SignedURLResponse: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SignedURLResponse.json
+             */
+            readonly $schema?: string;
+            /** @description A link valid for one hour. */
+            url: string;
+        };
         Slip: {
             /**
              * Format: uri
@@ -6829,6 +6963,171 @@ export interface components {
              * @example received
              */
             status: string;
+        };
+        Supplier: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Supplier.json
+             */
+            readonly $schema?: string;
+            /** @description The expense account its invoices book to; empty until set. */
+            account_code: string;
+            account_name: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            invoice_count: number;
+            name: string;
+            /** @description The PDF parser that recognises the supplier's invoices; empty for none. */
+            parser_key: string;
+        };
+        SupplierInvoice: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SupplierInvoice.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: double
+             * @description The amount to pay, kr.
+             */
+            amount: number | null;
+            /** Format: date */
+            bank_row_date: string | null;
+            /**
+             * Format: uuid
+             * @description The bank row that paid it.
+             */
+            bank_row_id: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date */
+            due_date: string | null;
+            /** Format: int64 */
+            entry_number: number | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            invoice_date: string | null;
+            invoice_number: string;
+            /**
+             * Format: uuid
+             * @description The posted bilag that books the invoice.
+             */
+            journal_entry_id: string | null;
+            kid: string;
+            /** Format: double */
+            kwh: number | null;
+            missing: ("supplier" | "invoice_number" | "invoice_date" | "due_date" | "amount")[];
+            /** @enum {string} */
+            parse_source: "parsed" | "manual";
+            parser_key: string;
+            pdf_filename: string;
+            /** Format: int64 */
+            pdf_size: number;
+            /**
+             * Format: date
+             * @description First day of the usage period the invoice bills.
+             */
+            period_from: string | null;
+            /**
+             * Format: date
+             * @description Last day of the usage period (inclusive).
+             */
+            period_to: string | null;
+            /**
+             * @description incomplete: a field the booking needs is missing. reference: dated in a reference year, never booked.
+             * @enum {string}
+             */
+            status: "incomplete" | "unmatched" | "reference" | "booked";
+            /** Format: uuid */
+            supplier_id: string | null;
+            supplier_name: string;
+        };
+        SupplierInvoiceInput: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SupplierInvoiceInput.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: double
+             * @description Above 0, or null.
+             */
+            amount: number | null;
+            /** @description YYYY-MM-DD, or empty. */
+            due_date: string;
+            /** @description YYYY-MM-DD, or empty. */
+            invoice_date: string;
+            invoice_number: string;
+            /** @description Digits; spaces are dropped. */
+            kid: string;
+            /**
+             * Format: double
+             * @description Above 0, or null.
+             */
+            kwh: number | null;
+            /** @description YYYY-MM-DD, or empty. Set both ends or neither. */
+            period_from: string;
+            /** @description YYYY-MM-DD, or empty. */
+            period_to: string;
+            /** @description Empty clears it. */
+            supplier_id: string;
+        };
+        SupplierInvoiceUploadResponse: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SupplierInvoiceUploadResponse.json
+             */
+            readonly $schema?: string;
+            results: components["schemas"]["SupplierInvoiceUploadResult"][];
+        };
+        SupplierInvoiceUploadResult: {
+            /** @description duplicate_pdf, duplicate_number, file_too_large, not_pdf, unreadable, upload_failed, internal. */
+            code?: string;
+            error?: string;
+            /**
+             * Format: uuid
+             * @description The stored invoice a duplicate points at.
+             */
+            existing_id?: string;
+            filename: string;
+            invoice?: components["schemas"]["SupplierInvoice"];
+            /** @enum {string} */
+            status: "created" | "duplicate" | "refused";
+        };
+        SupplierInvoicesResponse: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SupplierInvoicesResponse.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["SupplierInvoice"][];
+        };
+        SupplierRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SupplierRequest.json
+             */
+            readonly $schema?: string;
+            /** @description An active expense account, or empty. */
+            account_code: string;
+            name: string;
+        };
+        SuppliersResponse: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SuppliersResponse.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Supplier"][];
         };
         Task: {
             /**
@@ -7274,6 +7573,321 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "admin-list-supplier-invoices": {
+        parameters: {
+            query?: {
+                status?: "incomplete" | "unmatched" | "reference" | "booked";
+                supplier_id?: string;
+                /** @description Year of the invoice date. */
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierInvoicesResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-upload-supplier-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierInvoiceUploadResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-get-supplier-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierInvoice"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-update-supplier-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierInvoiceInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierInvoice"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-delete-supplier-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-get-supplier-invoice-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedURLResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-list-suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuppliersResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-create-supplier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Supplier"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-update-supplier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Supplier"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-delete-supplier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-audit-log": {
         parameters: {
             query?: {

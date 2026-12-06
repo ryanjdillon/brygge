@@ -497,3 +497,8 @@ func referenceExpenseDrafts(ctx context.Context, q dbtx, clubID, periodID string
 	}
 	return false, nil
 }
+
+// ReferenceDateSQL is referenceDateSQL for other packages' queries: true
+// when dateExpr falls in one of the club's reference periods. Both
+// expressions must be qualified with their table.
+func ReferenceDateSQL(clubExpr, dateExpr string) string { return referenceDateSQL(clubExpr, dateExpr) }

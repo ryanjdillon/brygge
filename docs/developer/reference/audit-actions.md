@@ -185,6 +185,19 @@ Billing rounds (BRY-722), by the treasurer or admin with a fresh TOTP:
 | `ActionPowerRoundDeleted` | `power_round.deleted` | power_billing_round | `DELETE /admin/power/rounds/{id}` (draft only) | `period_start`, `period_end` |
 | `ActionPowerRoundIssued` | `power_round.issued` | power_billing_round | `POST /admin/power/rounds/{id}/issue`, once; a repeated call that returns `already_issued` writes nothing | `invoice_ids`, `invoice_count`, `unit_price`, `base_rate`, `markup_percent`, `cost_total`, `purchased_kwh`, `billed_kwh`, `due_date` |
 
+## Supplier invoices
+
+Supplier invoices and suppliers (BRY-730), by the treasurer or admin with a fresh TOTP. The row is written after the commit.
+
+| Constant | String | Resource | When | `extra` |
+|---|---|---|---|---|
+| `ActionSupplierInvoiceUploaded` | `supplier_invoice.uploaded` | supplier_invoice | `POST /admin/accounting/supplier-invoices/upload`, once per stored file (a duplicate or refused file writes nothing) | `filename`, `size`, `parse_source`, `parser_key`, `supplier_id`, `invoice_number`, `amount` |
+| `ActionSupplierInvoiceUpdated` | `supplier_invoice.updated` | supplier_invoice | `PUT /admin/accounting/supplier-invoices/{id}` (unbooked only) | `old`, `new`: `supplier_id`, `invoice_number`, `invoice_date`, `due_date`, `period_from`, `period_to`, `amount`, `kid`, `kwh` |
+| `ActionSupplierInvoiceDeleted` | `supplier_invoice.deleted` | supplier_invoice | `DELETE /admin/accounting/supplier-invoices/{id}` (unbooked only) | the same fields, and `filename` |
+| `ActionSupplierCreated` | `supplier.created` | supplier | `POST /admin/accounting/suppliers` (a supplier an upload makes for a parser writes no row of its own; the upload's row names it) | `name`, `account_code` |
+| `ActionSupplierUpdated` | `supplier.updated` | supplier | `PUT /admin/accounting/suppliers/{id}` | `old`, `new`: `name`, `account_code` |
+| `ActionSupplierDeleted` | `supplier.deleted` | supplier | `DELETE /admin/accounting/suppliers/{id}` (no invoices) | `name`, `account_code` |
+
 ## Booking
 
 | Constant | String | Resource | When | `extra` |

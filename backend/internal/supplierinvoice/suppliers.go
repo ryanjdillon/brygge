@@ -1,0 +1,198 @@
+package supplierinvoice
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// Supplier is a company the club pays. AccountCode is the expense account
+// its invoices book to ("" until set); ParserKey the PDF parser that
+// recognises its invoices ("" for none).
+type Supplier struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	ParserKey    string `json:"parser_key"`
+	AccountCode  string `json:"account_code"`
+	AccountName  string `json:"account_name"`
+	InvoiceCount int    `json:"invoice_count"`
+}
+
+const supplierSelect = `
+	SELECT s.id, s.name, s.parser_key, s.account_code, COALESCE(a.name, ''),
+	       (SELECT COUNT(*) FROM supplier_invoices i WHERE i.supplier_id = s.id)::int
+	  FROM suppliers s
+	  LEFT JOIN accounts a ON a.club_id = s.club_id AND a.code = s.account_code`
+
+func scanSupplier(row pgx.Row) (Supplier, error) {
+	var s Supplier
+	err := row.Scan(&s.ID, &s.Name, &s.ParserKey, &s.AccountCode, &s.AccountName, &s.InvoiceCount)
+	return s, err
+}
+
+// ListSuppliers returns the club's suppliers by name.
+func ListSuppliers(ctx context.Context, q Querier, clubID string) ([]Supplier, error) {
+	rows, err := q.Query(ctx, supplierSelect+` WHERE s.club_id = $1 ORDER BY lower(s.name)`, clubID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Supplier{}
+	for rows.Next() {
+		s, err := scanSupplier(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// GetSupplier returns one supplier of the club, or supplier_not_found.
+func GetSupplier(ctx context.Context, q Querier, clubID, id string) (Supplier, error) {
+	s, err := scanSupplier(q.QueryRow(ctx, supplierSelect+` WHERE s.club_id = $1 AND s.id::text = lower($2)`, clubID, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Supplier{}, refuse(CodeSupplierNotFound, "supplier not found")
+	}
+	return s, err
+}
+
+// SupplierInput creates or changes a supplier.
+type SupplierInput struct {
+	Name        string `json:"name"`
+	AccountCode string `json:"account_code"`
+}
+
+func normalizeSupplier(in SupplierInput) (SupplierInput, error) {
+	name, err := cleanText(in.Name, nameMax, CodeInvalidName, "the name must be 1 to 100 characters")
+	if err != nil {
+		return in, err
+	}
+	if name == "" {
+		return in, refuse(CodeInvalidName, "the name must be 1 to 100 characters")
+	}
+	in.Name = name
+	in.AccountCode = strings.TrimSpace(in.AccountCode)
+	return in, nil
+}
+
+// checkExpenseAccount refuses a code that is not an active expense account
+// of the club. "" (not set) passes.
+func checkExpenseAccount(ctx context.Context, q Querier, clubID, code string) error {
+	if code == "" {
+		return nil
+	}
+	var ok bool
+	if err := q.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM accounts WHERE club_id = $1 AND code = $2 AND is_active
+		                  AND account_type = 'expense'::account_type)`, clubID, code,
+	).Scan(&ok); err != nil {
+		return err
+	}
+	if !ok {
+		return refuse(CodeInvalidAccount, "the account must be an active cost account")
+	}
+	return nil
+}
+
+// CreateSupplier adds a supplier to the club.
+func CreateSupplier(ctx context.Context, tx pgx.Tx, clubID string, in SupplierInput) (Supplier, error) {
+	return createSupplier(ctx, tx, clubID, in, "")
+}
+
+func createSupplier(ctx context.Context, tx pgx.Tx, clubID string, in SupplierInput, parserKey string) (Supplier, error) {
+	in, err := normalizeSupplier(in)
+	if err != nil {
+		return Supplier{}, err
+	}
+	if err := checkExpenseAccount(ctx, tx, clubID, in.AccountCode); err != nil {
+		return Supplier{}, err
+	}
+	var id string
+	err = tx.QueryRow(ctx,
+		`INSERT INTO suppliers (club_id, name, parser_key, account_code) VALUES ($1, $2, $3, $4) RETURNING id`,
+		clubID, in.Name, parserKey, in.AccountCode).Scan(&id)
+	if isUniqueViolation(err, "idx_suppliers_club_name") {
+		return Supplier{}, refuse(CodeNameTaken, "the club has a supplier with this name")
+	}
+	if err != nil {
+		return Supplier{}, err
+	}
+	return GetSupplier(ctx, tx, clubID, id)
+}
+
+// UpdateSupplier renames a supplier or sets its expense account.
+func UpdateSupplier(ctx context.Context, tx pgx.Tx, clubID, id string, in SupplierInput) (before, after Supplier, err error) {
+	if before, err = GetSupplier(ctx, tx, clubID, id); err != nil {
+		return
+	}
+	if in, err = normalizeSupplier(in); err != nil {
+		return
+	}
+	if err = checkExpenseAccount(ctx, tx, clubID, in.AccountCode); err != nil {
+		return
+	}
+	_, err = tx.Exec(ctx,
+		`UPDATE suppliers SET name = $3, account_code = $4, updated_at = now() WHERE club_id = $1 AND id = $2`,
+		clubID, before.ID, in.Name, in.AccountCode)
+	if isUniqueViolation(err, "idx_suppliers_club_name") {
+		err = refuse(CodeNameTaken, "the club has a supplier with this name")
+		return
+	}
+	if err != nil {
+		return
+	}
+	after, err = GetSupplier(ctx, tx, clubID, before.ID)
+	return
+}
+
+// DeleteSupplier removes a supplier that has no invoices.
+func DeleteSupplier(ctx context.Context, tx pgx.Tx, clubID, id string) (Supplier, error) {
+	s, err := GetSupplier(ctx, tx, clubID, id)
+	if err != nil {
+		return Supplier{}, err
+	}
+	if s.InvoiceCount > 0 {
+		return Supplier{}, refuse(CodeSupplierHasRecord, "the supplier has invoices")
+	}
+	_, err = tx.Exec(ctx, `DELETE FROM suppliers WHERE club_id = $1 AND id = $2`, clubID, s.ID)
+	if isFKViolation(err) {
+		return Supplier{}, refuse(CodeSupplierHasRecord, "the supplier has invoices")
+	}
+	return s, err
+}
+
+// supplierForParser returns the club's supplier for a parser, and creates
+// it with the parser's name the first time. The expense account is the
+// parser's suggestion when the club's chart has it as an active expense
+// account, else unset.
+func supplierForParser(ctx context.Context, tx pgx.Tx, clubID string, p Parser) (string, error) {
+	var id string
+	err := tx.QueryRow(ctx, `SELECT id FROM suppliers WHERE club_id = $1 AND parser_key = $2`, clubID, p.Key()).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return "", err
+	}
+	account := p.SuggestedAccount()
+	if checkExpenseAccount(ctx, tx, clubID, account) != nil {
+		account = ""
+	}
+	// A supplier the treasurer already added by the same name gets the
+	// parser key instead of a second row.
+	err = tx.QueryRow(ctx,
+		`UPDATE suppliers SET parser_key = $3, updated_at = now()
+		  WHERE club_id = $1 AND lower(name) = lower($2) AND parser_key = '' RETURNING id`,
+		clubID, p.Name(), p.Key()).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return "", err
+	}
+	s, err := createSupplier(ctx, tx, clubID, SupplierInput{Name: p.Name(), AccountCode: account}, p.Key())
+	return s.ID, err
+}

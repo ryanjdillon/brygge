@@ -509,6 +509,12 @@ Price items carry no account. The category map (`revenueAccountMap`, read throug
 
 **Failure mode:** a member pays twice for the same kWh, or the club's power cost is counted in two rounds and the price per kWh is too low.
 
+### A supplier invoice is stored once
+
+**Rule (BRY-730):** a supplier invoice PDF is stored once per club (`idx_supplier_invoices_pdf` on `pdf_sha256`) and a supplier's invoice number once (`idx_supplier_invoices_number`, case-blind, once the supplier and number are set). `supplierinvoice.CreateInvoice` and `UpdateInvoice` check both first and answer `duplicate_pdf` / `duplicate_number` with the stored invoice's id; the upload handler checks the hash before it stores the PDF and deletes the object of any upload whose row is refused. A booked invoice (its linked bilag is posted) never changes and is never deleted (`invoice_booked`).
+
+**Failure mode:** the same invoice uploaded twice is matched to two bank rows, or booked twice, and the cost counts double in the books and in the momskompensasjon.
+
 
 **Rule:** Bokføringsloven §13 requires invoice documents to be retained for 5 years in the form the recipient was shown. `regenerateOnePDF` archives `invoices.pdf_data` into `invoice_pdf_archive` *before* overwriting, inside the same transaction. If the archive INSERT fails, the transaction rolls back and the original PDF stays in place.
 
