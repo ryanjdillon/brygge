@@ -548,6 +548,10 @@ in `backend/migrations/` for the source of truth. The high-level shape:
   [`backend/internal/supplierinvoice`](../../backend/internal/supplierinvoice/README.md).
   Vocabulary: [enums.md](reference/enums.md#supplier_invoicesparse_source-migration-000149-bry-730).
   Neither table is readable by `brygge_dev_ro`.
+- **Supplier invoice parse error.** 000151 (BRY-731 review) adds
+  `supplier_invoices.parse_error` (`''`, `no_text`, `timeout`, `failed`;
+  CHECK `supplier_invoices_parse_error_check`): why the PDF's text was not
+  read, so the list can say why an invoice waits for manual entry.
 - **Supplier invoices in power rounds.** 000150 (BRY-737) adds
   `power_billing_round_supplier_invoices` (`round_id`, `invoice_id` unique
   across rounds in `idx_power_billing_round_supplier_invoices_invoice`,

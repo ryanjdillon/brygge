@@ -7158,6 +7158,11 @@ export interface components {
             /** Format: double */
             kwh: number | null;
             missing: ("supplier" | "invoice_number" | "invoice_date" | "due_date" | "amount")[];
+            /**
+             * @description Why the PDF's text was not read: no_text (a scan or unreadable file), timeout or failed (the reader was stopped at its time or memory limit). Empty when it was read.
+             * @enum {string}
+             */
+            parse_error: "" | "no_text" | "timeout" | "failed";
             /** @enum {string} */
             parse_source: "parsed" | "manual";
             parser_key: string;

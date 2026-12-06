@@ -451,6 +451,9 @@ function amountText(v: number | null | undefined): string {
           <p class="mt-1 text-gray-700">
             {{ amountText(inv.amount) }}<template v-if="inv.kwh"> · {{ inv.kwh }} kWh</template>
           </p>
+          <p v-if="inv.parse_error" class="mt-1 text-amber-800" :data-testid="`parse-error-${inv.id}`">
+            {{ t(`admin.supplierInvoices.parseError.${inv.parse_error}`) }}
+          </p>
           <p v-if="inv.missing.length" class="mt-1 text-amber-800">
             {{ t('admin.supplierInvoices.missing') }}:
             {{ inv.missing.map((m) => t(`admin.supplierInvoices.field.${m}`)).join(', ') }}
@@ -510,6 +513,9 @@ function amountText(v: number | null | undefined): string {
             <tr v-for="inv in shown" :key="inv.id">
               <td class="px-3 py-2">
                 {{ inv.supplier_name || inv.pdf_filename }}
+                <span v-if="inv.parse_error" class="block text-xs text-amber-800">
+                  {{ t(`admin.supplierInvoices.parseError.${inv.parse_error}`) }}
+                </span>
               </td>
               <td class="px-3 py-2">{{ inv.invoice_number || '—' }}</td>
               <td class="px-3 py-2">

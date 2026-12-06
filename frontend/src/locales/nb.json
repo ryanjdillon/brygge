@@ -3059,6 +3059,11 @@
         "too_many_files": "For mange filer i én opplasting.",
         "upload_too_large": "Opplastingen er for stor.",
         "invoice_counted": "En strømavregning teller denne fakturaen. Fjern krysset der før du endrer beløp, kWh eller periode, eller sletter den."
+      },
+      "parseError": {
+        "no_text": "Brygge kunne ikke lese teksten i denne PDF-en (en skannet fil, eller en fil den ikke kan åpne). Fyll ut feltene for hånd.",
+        "timeout": "Lesingen av denne PDF-en tok for lang tid og ble stoppet. Fyll ut feltene for hånd.",
+        "failed": "Lesingen av denne PDF-en ble stoppet (filen er ødelagt eller for stor å lese). Fyll ut feltene for hånd."
       }
     }
   },

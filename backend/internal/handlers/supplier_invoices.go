@@ -57,10 +57,16 @@ type SupplierInvoiceHandler struct {
 	s3    supplierInvoiceStore // nil when no object store was given
 	audit *audit.Service
 	log   zerolog.Logger
+	// extract reads a PDF's text in a child process (supplierinvoice
+	// Extractor); nil reads it in this process, for tests only.
+	extract func(ctx context.Context, data []byte) (text, parseError string)
 }
 
 func NewSupplierInvoiceHandler(db *pgxpool.Pool, s3 *storage.Client, auditSvc *audit.Service, log zerolog.Logger) *SupplierInvoiceHandler {
-	h := &SupplierInvoiceHandler{db: db, audit: auditSvc, log: log.With().Str("handler", "supplier_invoices").Logger()}
+	h := &SupplierInvoiceHandler{
+		db: db, audit: auditSvc, log: log.With().Str("handler", "supplier_invoices").Logger(),
+		extract: supplierinvoice.NewExtractor().Extract,
+	}
 	if s3 != nil {
 		h.s3 = s3
 	}
@@ -333,7 +339,7 @@ func (h *SupplierInvoiceHandler) uploadOne(r *http.Request, claims *auth.Claims,
 		return uploadResult{Filename: name, Status: "duplicate", Code: supplierinvoice.CodeDuplicatePDF, ExistingID: id}
 	}
 
-	text := h.extractText(data)
+	text, parseError := h.extractText(ctx, data)
 
 	key := supplierInvoicePrefix(claims.ClubID) + uuid.NewString() + "-" + name
 	if err := h.s3.Upload(ctx, key, bytes.NewReader(data), int64(len(data)), "application/pdf"); err != nil {
@@ -343,7 +349,7 @@ func (h *SupplierInvoiceHandler) uploadOne(r *http.Request, claims *auth.Claims,
 	var inv supplierinvoice.Invoice
 	err = h.inTx(ctx, func(ctx context.Context, tx pgx.Tx) (err error) {
 		inv, err = supplierinvoice.CreateInvoice(ctx, tx, claims.ClubID, supplierinvoice.NewInvoice{
-			PDFKey: key, PDFFilename: name, PDFSize: int64(len(data)), PDFSHA256: sha, Text: text,
+			PDFKey: key, PDFFilename: name, PDFSize: int64(len(data)), PDFSHA256: sha, Text: text, ParseError: parseError,
 			CreatedBy: claims.UserID,
 		})
 		return err
@@ -368,16 +374,22 @@ func (h *SupplierInvoiceHandler) uploadOne(r *http.Request, claims *auth.Claims,
 	return uploadResult{Filename: name, Status: "created", Invoice: &inv}
 }
 
-// extractText returns the PDF's text layer for the parsers, or "" when it
-// has none (a scan) or the reader fails: the invoice is then stored for
-// manual entry.
-func (h *SupplierInvoiceHandler) extractText(data []byte) string {
-	text, err := supplierinvoice.ExtractText(data)
-	if err != nil {
-		h.log.Info().Err(err).Msg("supplier invoice: no text layer; manual entry")
-		return ""
+// extractText returns the PDF's text layer for the parsers, or "" and why
+// not: a scan, a reader error, or a child killed at its timeout or memory
+// limit (a hostile PDF). The invoice is then stored for manual entry.
+func (h *SupplierInvoiceHandler) extractText(ctx context.Context, data []byte) (string, string) {
+	if h.extract == nil {
+		text, err := supplierinvoice.ExtractText(data)
+		if err != nil {
+			return "", supplierinvoice.ParseErrorNoText
+		}
+		return text, ""
 	}
-	return text
+	text, parseError := h.extract(ctx, data)
+	if parseError != "" {
+		h.log.Info().Str("parse_error", parseError).Msg("supplier invoice: text not read; manual entry")
+	}
+	return text, parseError
 }
 
 // removeObject deletes an object nothing links to, logging a failure.
