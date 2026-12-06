@@ -80,9 +80,26 @@ Open **Regnskap → Bank og Vipps** and the **Inngående fakturaer** tab. You ne
 
 Brygge tells you how many it stored, how many it read automatically, and how many were stored already. A file uploaded twice, or a second invoice with a number the supplier already has, is not stored again. A file that is not a PDF, or is too large, is listed with the reason.
 
-Brygge reads the text in the PDF. For a supplier it knows (today: **Fjordkraft**), it fills in the invoice number, invoice date, due date, usage period, amount, KID and kWh. The first Fjordkraft invoice adds Fjordkraft as a supplier. Under **Leverandører**, Brygge suggests the cost account 6300 Strøm og oppvarming when your chart of accounts has it; check it and click **Lagre** once. Nothing is booked until you have saved the supplier's cost account.
+Brygge reads the text in the PDF. It knows the layout of these suppliers:
 
-A scanned PDF has no text, and another supplier's layout is not known yet. Such an invoice gets the status **Må fylles ut**.
+| Supplier | Suggested cost account | Brygge reads |
+|----------|------------------------|--------------|
+| Fjordkraft | 6300 Strøm og oppvarming | number, invoice date, due date, usage period, amount, KID, kWh |
+| Telia | 6800 Telefon og internett | number, invoice date, due date, amount, KID |
+| Tryg (insurance) | 6500 Forsikring | number, invoice date, due date, usage period, amount, KID |
+| Norengros | 6600 Kontorrekvisita | number, invoice date, due date, amount, KID |
+| Knappen Sjø | 6100 Vedlikehold bryggeanlegg | number, invoice date, due date, amount, KID |
+| ØyVAR | 7790 Andre driftskostnader | number, invoice date, due date, usage period, amount, KID |
+
+The first invoice from a known supplier adds the supplier. Under **Leverandører**, Brygge suggests the cost account in the table when your chart of accounts has it. The suggestion is only a start: check it, change it if the invoice is for something else, and click **Lagre** once. Nothing is booked until you have saved the supplier's cost account.
+
+Some details:
+
+- **Tryg reminders:** a reminder ("1. Purring") is not read. It has its own invoice number and repeats the amount of an invoice you already have, with a late fee and interest. The reminder PDF is stored with the status **Må fylles ut**. Delete it, or keep it as the document for the late fee. When you pay the reminder, book the bank row in **Tildel**.
+- **Norengros KID:** some invoices print a dash at the end of the KID ("1234567890-"). Brygge cannot store that KID. It leaves the KID empty, and the invoice number finds the payment instead.
+- **Telia KID:** Telia uses your customer number as the KID, so it is the same on every invoice. The invoice number tells the invoices apart.
+
+A scanned PDF has no text, and a supplier that is not in the table is not known yet. Such an invoice gets the status **Må fylles ut**.
 
 ### Fill in what is missing
 
