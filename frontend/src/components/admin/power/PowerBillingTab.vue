@@ -12,6 +12,7 @@ import {
   parseAmount,
   parseKWh,
   formatKr,
+  formatKWh,
   formatDateNo,
   todayISO,
   type PowerBankCandidate,
@@ -309,9 +310,7 @@ const tickedInvoiceKWh = computed(() =>
 const billable = computed(() => preview.value?.members.filter((m) => !m.skipped) ?? [])
 const skipped = computed(() => preview.value?.members.filter((m) => m.skipped) ?? [])
 
-function kwh(n: number | null | undefined): string {
-  return (n ?? 0).toLocaleString('nb-NO', { maximumFractionDigits: 3 })
-}
+const kwh = formatKWh
 </script>
 
 <template>
