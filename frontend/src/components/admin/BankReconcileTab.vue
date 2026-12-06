@@ -612,7 +612,18 @@ async function submitDismiss() {
   if (activeSource.value === 'vipps') {
     await vDismiss.mutateAsync({ rowId: dismissRowId.value, reason: dismissReason.value })
   } else {
-    await dismiss.mutateAsync({ rowId: dismissRowId.value, reason: dismissReason.value })
+    try {
+      await dismiss.mutateAsync({ rowId: dismissRowId.value, reason: dismissReason.value })
+    } catch (e) {
+      // A row a power billing round counts as cost cannot be dismissed
+      // (BRY-722): as a duplicate, its twin could count again.
+      if (e instanceof ApiError && e.code === 'power_round_bank_row') {
+        toast.error(t('power.errors.power_round_bank_row'))
+        dismissOpen.value = false
+        return
+      }
+      throw e
+    }
   }
   dismissOpen.value = false
 }

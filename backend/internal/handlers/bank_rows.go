@@ -638,6 +638,10 @@ func (h *BankRowsHandler) HandleDismiss(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err := h.svc.DismissBankRow(ctx, claims.ClubID, claims.UserID, rowID, req.Reason); err != nil {
+		if errors.Is(err, accounting.ErrBankRowInPowerRound) {
+			JSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "code": "power_round_bank_row"})
+			return
+		}
 		Error(w, http.StatusBadRequest, err.Error())
 		return
 	}

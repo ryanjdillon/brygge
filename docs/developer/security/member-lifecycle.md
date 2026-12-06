@@ -292,6 +292,7 @@ three paths cannot drift apart:
 | Push subscriptions, notification and email preferences, the newsletter consent | Deleted | `accounting.EraseMemberProfileData` |
 | Consents to legal documents (terms, privacy, statutes, harbour rules, terms of sale) | Kept, keyed by the anonymised id, until financial retention ends; then deleted | `purgeOneMember`, or the daily `accounting.PurgeRetentionClearedConsents` for a member erased earlier |
 | `users.admin_notes` (the board's notes) | Emptied (`''`; the column is NOT NULL). Interim: the column goes in BRY-654 | `accounting.EraseMemberProfileData` |
+| Notes on the member's power readings (`power_usage.note`) | Emptied; the readings stay as billing data | `accounting.EraseMemberProfileData` |
 | Boats | Deleted, unless a faktura line or an active slip assignment names the boat: then kept with name, registration number, MMSI and call sign blanked, model and dimensions kept | `accounting.EraseMemberProfileData` |
 | Mail log (`email_sends`, unmatched SES events) | Deleted | `accounting.DeleteMemberMailLog` |
 | Cancellation reason, address check, join requests | Cleared or deleted | `accounting.EraseMemberMembershipData` |
@@ -408,6 +409,9 @@ Included, by section:
   the member's own cancellation reason, `created_at`.
 - `roles` (role and when granted), `harbor_share` (owner, paid on).
 - `boats`, `slip_assignments` (with the slip label), `waiting_list`.
+- `power_outlet_assignments` (outlet label, placeholder flag, dates) and
+  `power_usage` (outlet label, reading date, kWh, source, note, the faktura
+  that billed it).
 - `fakturas`, each with its `lines` and the member's identity snapshot.
 - `payments` and `orders` the member made or that settle one of their
   fakturas. One that also settles another member's faktura, or that someone

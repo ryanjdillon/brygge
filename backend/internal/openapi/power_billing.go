@@ -104,6 +104,7 @@ type PowerPreview struct {
 	SkippedCount     int                  `json:"skipped_count"`
 	SkippedKWh       int                  `json:"skipped_kwh"`
 	Missing          []string             `json:"missing" nullable:"false" enum:"cost,purchased_kwh" doc:"What the round needs before it can be issued."`
+	Fingerprint      string               `json:"fingerprint" doc:"Hash of the billed readings, their whole kWh, their members and the unit price; send it back as expected_fingerprint."`
 }
 
 type PowerIssueResult struct {
@@ -134,6 +135,7 @@ type IssuePowerRoundRequest struct {
 	ExpectedUnitPrice    float64 `json:"expected_unit_price" doc:"From the preview the treasurer saw."`
 	ExpectedInvoiceCount int     `json:"expected_invoice_count"`
 	ExpectedTotal        float64 `json:"expected_total"`
+	ExpectedFingerprint  string  `json:"expected_fingerprint" doc:"The preview's fingerprint."`
 }
 
 type powerRoundPath struct {

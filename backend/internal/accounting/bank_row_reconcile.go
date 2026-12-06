@@ -861,9 +861,24 @@ func linkBankRowsTx(ctx context.Context, tx pgx.Tx, clubID, entryID string, bank
 // DismissBankRow flags the row as not-actionable with a structured
 // reason. Sets all three dismissal columns atomically per the
 // bank_row_dismissal_consistency check constraint.
+//
+// A row that a power billing round counts as cost is refused with
+// ErrBankRowInPowerRound: dismissed as a duplicate, its twin could count
+// again in the next round (ACC-16).
 func (s *Service) DismissBankRow(ctx context.Context, clubID, actorID, bankRowID, reason string) error {
 	if !IsValidDismissReason(reason) {
 		return errors.New("invalid dismiss reason")
+	}
+	var counted bool
+	if err := s.db.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM bank_import_rows r
+		                 WHERE r.id::text = $1 AND r.club_id = $2 AND `+InPowerRoundSQL("r")+`)`,
+		bankRowID, clubID,
+	).Scan(&counted); err != nil {
+		return fmt.Errorf("dismiss: %w", err)
+	}
+	if counted {
+		return ErrBankRowInPowerRound
 	}
 	tag, err := s.db.Exec(ctx,
 		`UPDATE bank_import_rows
@@ -880,6 +895,17 @@ func (s *Service) DismissBankRow(ctx context.Context, clubID, actorID, bankRowID
 		return errors.New("bank row not found, already reconciled, or already dismissed")
 	}
 	return nil
+}
+
+// ErrBankRowInPowerRound is returned when a bank row a power billing round
+// counts as cost would be dismissed (BRY-722).
+var ErrBankRowInPowerRound = errors.New("the bank row counts as power cost in a billing round")
+
+// InPowerRoundSQL is true for a bank_import_rows row (alias) that a power
+// billing round, draft or issued, counts as cost. Such a row is never
+// deleted by a re-import, superseded or dismissed (ACC-16, BRY-722).
+func InPowerRoundSQL(alias string) string {
+	return "EXISTS (SELECT 1 FROM power_billing_round_bank_rows pbr WHERE pbr.bank_row_id = " + alias + ".id)"
 }
 
 // ErrBankRowNotFound is returned for a row id that doesn't exist or belongs

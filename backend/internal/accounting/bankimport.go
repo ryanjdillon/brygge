@@ -337,7 +337,8 @@ func (s *Service) ReimportBankRows(ctx context.Context, clubID, importID, period
 		    AND journal_entry_id IS NULL
 		    AND dismissed_at IS NULL
 		    AND refund_paired_with IS NULL
-		    AND auto_declined_at IS NULL`,
+		    AND auto_declined_at IS NULL
+		    AND NOT `+InPowerRoundSQL("bank_import_rows"),
 		importID,
 	)
 	if err != nil {
@@ -388,7 +389,8 @@ func (s *Service) skipRowsAlreadyBooked(ctx context.Context, clubID, bankAccount
 				     WHERE bir.club_id = $1
 				       AND (bir.journal_entry_id IS NOT NULL
 				            OR bir.dismissed_at IS NOT NULL
-				            OR bir.auto_declined_at IS NOT NULL)
+				            OR bir.auto_declined_at IS NOT NULL
+				            OR `+InPowerRoundSQL("bir")+`)
 				       AND bir.row_date = $2
 				       AND bir.amount = $3
 				       AND ($4 = bir.reference
@@ -443,6 +445,7 @@ func (s *Service) ReimportAccountBankRows(ctx context.Context, clubID, bankAccou
 		    AND dismissed_at IS NULL
 		    AND refund_paired_with IS NULL
 		    AND auto_declined_at IS NULL
+		    AND NOT `+InPowerRoundSQL("bank_import_rows")+`
 		    AND row_date BETWEEN $3 AND $4
 		    AND bank_import_id IN (
 		      SELECT id FROM bank_imports WHERE club_id = $1 AND bank_account_code = $2

@@ -328,6 +328,8 @@ Full list: [`../../../docs/developer/reference/invariants.md`](../../../docs/dev
 
 ## Common misses
 
+- **A bank row a power billing round counts stays** (BRY-722). `InPowerRoundSQL` marks it: the two re-imports never delete it and skip its twin in the file, `DismissBankRow` refuses it with `ErrBankRowInPowerRound`, and `SupersedeProvisionalBankRows` moves the count to the settled row before it dismisses a provisional one. A new path that deletes, dismisses or replaces bank rows checks it too, or the payment can count in two rounds.
+
 - **A new automatic pass goes in two places.** Add it to `RunAutomaticBooking` (or decide in its README section why the run leaves it to a person) **and** mirror its row set in `WaitingFiscalYears` (`period_waiting.go`), or the run books rows nobody was told about, or the treasurer is told about rows nothing books. An automatic pass never calls a person-only undo, never takes its actor from a request, and runs its post-commit writes on `postCommitContext`.
 
 - **A new Stripe event that moves money must kick the run.** The automatic Stripe run books within minutes only for the events whose handler calls `kickBooking` after it succeeded (`handlers/stripe_webhook_dispatch.go`, `stripe_refund_webhook.go`, `stripe_dispute_webhook.go`). A new balance-moving event the webhook subscribes to needs the same call, only once the payment is placed as the club's and the handling succeeded; without it the event waits for the nightly run. Never book in the handler (ACC-5).

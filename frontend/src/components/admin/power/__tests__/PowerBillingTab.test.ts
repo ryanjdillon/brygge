@@ -80,6 +80,7 @@ const preview = {
   skipped_count: 1,
   skipped_kwh: 10,
   missing: [] as string[],
+  fingerprint: 'fp-1',
 }
 
 function routeGET(path: string) {
@@ -132,7 +133,7 @@ describe('PowerBillingTab', () => {
       '/api/v1/admin/power/rounds/{roundID}/issue',
       expect.objectContaining({
         params: { path: { roundID: 'r1' } },
-        body: expect.objectContaining({ expected_unit_price: 0.6, expected_invoice_count: 1, expected_total: 187.2 }),
+        body: expect.objectContaining({ expected_unit_price: 0.6, expected_invoice_count: 1, expected_total: 187.2, expected_fingerprint: 'fp-1' }),
       }),
     )
   })

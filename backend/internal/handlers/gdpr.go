@@ -176,6 +176,19 @@ var dataExportSections = []exportSection{
 		       sa.assigned_at, sa.released_at, sa.harbor_membership_amount, sa.harbor_membership_paid_at
 		  FROM slip_assignments sa JOIN slips s ON s.id = sa.slip_id
 		 WHERE sa.user_id = $1 AND sa.club_id = $2 ORDER BY sa.assigned_at, sa.id`},
+	// Power outlets the member has had and the readings that bill them
+	// (BRY-721). The outlet label is shown even when it is a placeholder; the
+	// readings' notes are about the member.
+	{key: "power_outlet_assignments", query: `
+		SELECT a.id, o.label AS outlet_label, o.is_placeholder AS outlet_is_placeholder,
+		       a.assigned_on, a.released_on
+		  FROM power_outlet_assignments a JOIN power_outlets o ON o.id = a.outlet_id
+		 WHERE a.user_id = $1 AND a.club_id = $2 ORDER BY a.assigned_on, a.id`},
+	{key: "power_usage", query: `
+		SELECT pu.id, o.label AS outlet_label, o.is_placeholder AS outlet_is_placeholder,
+		       pu.reading_date, pu.kwh, pu.source, pu.note, pu.invoice_id, pu.created_at
+		  FROM power_usage pu JOIN power_outlets o ON o.id = pu.outlet_id
+		 WHERE pu.user_id = $1 AND pu.club_id = $2 ORDER BY pu.reading_date, pu.id`},
 	{key: "waiting_list", query: `
 		SELECT id, boat_id, position, is_local, status, offer_deadline, created_at
 		  FROM waiting_list_entries WHERE user_id = $1 AND club_id = $2 ORDER BY created_at, id`},

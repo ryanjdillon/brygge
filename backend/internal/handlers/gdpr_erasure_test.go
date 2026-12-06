@@ -78,6 +78,11 @@ func seedErasureMember(t *testing.T, db *pgxpool.Pool, clubID, userID, issueDate
 		&s.releasedID, slipB, userID, clubID, s.freeBoat)
 	scan("waiting list", `INSERT INTO waiting_list_entries (user_id, club_id, boat_id, position) VALUES ($1, $2, $3, 1) RETURNING id`,
 		&s.waitingID, userID, clubID, s.freeBoat)
+	var outletID string
+	scan("power outlet", `INSERT INTO power_outlets (club_id, label) VALUES ($1, 'E-'||left($2::text, 8)) RETURNING id`,
+		&outletID, clubID, userID)
+	exec("power usage", `INSERT INTO power_usage (club_id, outlet_id, user_id, reading_date, kwh, note)
+	        VALUES ($1, $2, $3, '2025-10-14', 312, 'Synthetic reading note')`, clubID, outletID, userID)
 	return s
 }
 
@@ -91,6 +96,10 @@ func assertErased(t *testing.T, db *pgxpool.Pool, s erasureSeed) {
 
 	if n := count(`SELECT count(*) FROM users WHERE id = $1 AND admin_notes = ''`, s.userID); n != 1 {
 		t.Errorf("admin_notes not cleared")
+	}
+	// The reading stays as billing data; its note goes.
+	if n := count(`SELECT count(*) FROM power_usage WHERE user_id = $1 AND note = '' AND kwh = 312`, s.userID); n != 1 {
+		t.Errorf("power_usage note not cleared, or the reading is gone")
 	}
 	for _, tbl := range []string{"push_subscriptions", "notification_preferences", "communication_preferences"} {
 		if n := count(`SELECT count(*) FROM `+tbl+` WHERE user_id = $1`, s.userID); n != 0 {

@@ -2646,7 +2646,9 @@
       "no_cost": "Rozliczenie nie ma kosztu prądu.",
       "no_purchased_kwh": "Rozliczenie nie ma kupionych kWh.",
       "preview_changed": "Podgląd się zmienił. Sprawdź go ponownie, a potem utwórz faktury.",
-      "nothing_to_bill": "Żaden członek nie osiąga minimalnej kwoty."
+      "nothing_to_bill": "Żaden członek nie osiąga minimalnej kwoty.",
+      "reading_before_assignment": "Data odczytu jest wcześniejsza niż przydział gniazda temu członkowi. Wpisz odczyt poprzedniemu użytkownikowi albo popraw datę przydziału.",
+      "power_round_bank_row": "Wiersz bankowy jest liczony jako koszt prądu w rozliczeniu i nie można go odrzucić. Najpierw usuń go z rozliczenia."
     },
     "billing": {
       "settingsTitle": "Ustawienia rozliczania prądu",

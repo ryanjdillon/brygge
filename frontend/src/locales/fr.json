@@ -2674,7 +2674,9 @@
       "no_cost": "La facturation n'a pas de coût d'électricité.",
       "no_purchased_kwh": "La facturation n'a pas de kWh achetés.",
       "preview_changed": "L'aperçu a changé. Vérifiez-le à nouveau, puis créez les factures.",
-      "nothing_to_bill": "Aucun membre n'atteint le montant minimum."
+      "nothing_to_bill": "Aucun membre n'atteint le montant minimum.",
+      "reading_before_assignment": "La date du relevé précède l'attribution de la prise à ce membre. Saisissez-le pour le titulaire précédent ou corrigez la date d'attribution.",
+      "power_round_bank_row": "La ligne bancaire compte comme coût d'électricité dans une facturation et ne peut pas être écartée. Retirez-la d'abord de la facturation."
     },
     "billing": {
       "settingsTitle": "Réglages de la facturation d'électricité",

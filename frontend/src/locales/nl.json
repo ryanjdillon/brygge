@@ -2675,7 +2675,9 @@
       "no_cost": "De afrekening heeft geen stroomkosten.",
       "no_purchased_kwh": "De afrekening heeft geen ingekochte kWh.",
       "preview_changed": "Het voorbeeld is veranderd. Controleer het opnieuw en maak dan de facturen.",
-      "nothing_to_bill": "Geen enkel lid haalt het minimumbedrag."
+      "nothing_to_bill": "Geen enkel lid haalt het minimumbedrag.",
+      "reading_before_assignment": "De meetdatum ligt voor de toewijzing van de aansluiting aan dit lid. Voer de meting in bij de vorige gebruiker of corrigeer de toewijzingsdatum.",
+      "power_round_bank_row": "De bankregel telt als stroomkosten in een afrekening en kan niet worden afgewezen. Haal hem eerst uit de afrekening."
     },
     "billing": {
       "settingsTitle": "Instellingen voor de stroomfacturatie",

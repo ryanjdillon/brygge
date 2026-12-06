@@ -79,9 +79,12 @@ CREATE INDEX IF NOT EXISTS idx_power_billing_rounds_club
 
 -- The bank rows a round counts as its cost. A bank row counts in one round
 -- only. The amount is the row's cost (a positive number) when it was ticked.
+-- A counted bank row cannot be deleted (NO ACTION, so a club delete still
+-- cascades): a re-import keeps it, so
+-- the same payment never comes back under a new id and counts again.
 CREATE TABLE IF NOT EXISTS power_billing_round_bank_rows (
     round_id    UUID NOT NULL REFERENCES power_billing_rounds(id) ON DELETE CASCADE,
-    bank_row_id UUID NOT NULL REFERENCES bank_import_rows(id) ON DELETE CASCADE,
+    bank_row_id UUID NOT NULL REFERENCES bank_import_rows(id) ON DELETE NO ACTION,
     club_id     UUID NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
     amount      NUMERIC(12,2) NOT NULL,
     PRIMARY KEY (round_id, bank_row_id)
@@ -95,3 +98,21 @@ ALTER TABLE power_usage ADD COLUMN IF NOT EXISTS billing_round_id UUID
     REFERENCES power_billing_rounds(id) ON DELETE RESTRICT;
 CREATE INDEX IF NOT EXISTS idx_power_usage_round
     ON power_usage (billing_round_id) WHERE billing_round_id IS NOT NULL;
+
+-- Deleting a draft faktura sets power_usage.invoice_id to NULL (ON DELETE SET
+-- NULL). This trigger clears billing_round_id with it, so the reading is
+-- unbilled and belongs to no round; the next round bills it.
+CREATE OR REPLACE FUNCTION power_usage_clear_round() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.billing_round_id := NULL;
+    RETURN NEW;
+END
+$$;
+
+DROP TRIGGER IF EXISTS power_usage_clear_round ON power_usage;
+CREATE TRIGGER power_usage_clear_round
+    BEFORE UPDATE OF invoice_id ON power_usage
+    FOR EACH ROW
+    WHEN (OLD.invoice_id IS NOT NULL AND NEW.invoice_id IS NULL)
+    EXECUTE FUNCTION power_usage_clear_round();

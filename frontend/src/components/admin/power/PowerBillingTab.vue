@@ -239,6 +239,7 @@ async function issue() {
       expected_unit_price: unitPrice,
       expected_invoice_count: p.invoice_count,
       expected_total: p.total_amount,
+      expected_fingerprint: p.fingerprint,
     })
     issuedResult.value = { count: res.invoices.length, roundId: res.round.id }
   })

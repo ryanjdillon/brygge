@@ -340,6 +340,22 @@ func (s *Service) SupersedeProvisionalBankRows(ctx context.Context, clubID, acto
 			}
 			continue
 		}
+		// A provisional row a power billing round counts as cost hands the
+		// count to its settled row, so the payment stays counted once
+		// (BRY-722). When the settled row is counted too, both stay.
+		moved, err := s.movePowerRoundCount(ctx, p.provID, p.finalID)
+		if err != nil {
+			return res, err
+		}
+		if !moved {
+			if !reported[p.provID] {
+				reported[p.provID] = true
+				res.Ambiguous = append(res.Ambiguous, ProvisionalBankRow{
+					RowID: p.provID, Date: p.date.Format("2006-01-02"), Amount: p.amount, Candidates: p.perProv,
+				})
+			}
+			continue
+		}
 		tag, err := s.db.Exec(ctx,
 			`UPDATE bank_import_rows
 			    SET dismissed_at = now(), dismissed_by = $1, dismissed_reason = 'superseded'
@@ -360,6 +376,32 @@ func (s *Service) SupersedeProvisionalBankRows(ctx context.Context, clubID, acto
 		}
 	}
 	return res, nil
+}
+
+// movePowerRoundCount moves a power billing round's count of provID to
+// finalID. It reports false when provID is counted and finalID is counted
+// too (nothing moves); true otherwise, including when provID is not counted.
+func (s *Service) movePowerRoundCount(ctx context.Context, provID, finalID string) (bool, error) {
+	var provCounted, finalCounted bool
+	if err := s.db.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM power_billing_round_bank_rows WHERE bank_row_id = $1),
+		        EXISTS (SELECT 1 FROM power_billing_round_bank_rows WHERE bank_row_id = $2)`,
+		provID, finalID,
+	).Scan(&provCounted, &finalCounted); err != nil {
+		return false, fmt.Errorf("checking power round count: %w", err)
+	}
+	if !provCounted {
+		return true, nil
+	}
+	if finalCounted {
+		return false, nil
+	}
+	if _, err := s.db.Exec(ctx,
+		`UPDATE power_billing_round_bank_rows SET bank_row_id = $2 WHERE bank_row_id = $1`, provID, finalID,
+	); err != nil {
+		return false, fmt.Errorf("moving power round count: %w", err)
+	}
+	return true, nil
 }
 
 // SupersedeProvisionalBankRowsReported runs SupersedeProvisionalBankRows as

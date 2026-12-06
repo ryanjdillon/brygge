@@ -522,8 +522,11 @@ in `backend/migrations/` for the source of truth. The high-level shape:
   `idx_power_billing_rounds_one_draft`; CHECK
   `power_billing_rounds_issued_complete`), `power_billing_round_bank_rows`
   (`round_id`, `bank_row_id` unique across rounds, `amount` as the positive
-  cost when ticked; cascades with the round and the bank row) and
-  `power_usage.billing_round_id` (`ON DELETE RESTRICT`). The new tables are
+  cost when ticked; cascades with the round; `bank_row_id` is `ON DELETE NO
+  ACTION`, so a counted bank row cannot be deleted while a club delete still
+  cascades) and `power_usage.billing_round_id` (`ON DELETE RESTRICT`), cleared
+  by the trigger `power_usage_clear_round` whenever `invoice_id` goes to NULL
+  (a deleted draft faktura). The new tables are
   not readable by `brygge_dev_ro`; the three `clubs` columns pass through
   its view. See [invariants.md](reference/invariants.md#a-power-reading-is-billed-once-and-a-bank-row-counts-in-one-power-round).
 - **Audit identity scrub.** 000124 (BRY-536) is a data-only migration, no

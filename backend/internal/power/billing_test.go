@@ -81,7 +81,7 @@ func (f *billingFixture) issue(t *testing.T, roundID string, p Preview) (IssueRe
 	err := inTx(t, f.c.Pool, func(ctx context.Context, tx pgx.Tx) (err error) {
 		res, err = IssueRound(ctx, tx, f.c.ID, f.c.Treasurer.ID, roundID, IssueInput{
 			DueDate: time.Now().AddDate(0, 0, 14), ExpectedUnitPrice: *p.UnitPrice,
-			ExpectedInvoiceCount: p.InvoiceCount, ExpectedTotal: p.TotalAmount,
+			ExpectedInvoiceCount: p.InvoiceCount, ExpectedTotal: p.TotalAmount, ExpectedFingerprint: p.Fingerprint,
 		})
 		return err
 	})

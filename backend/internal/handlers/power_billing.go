@@ -281,6 +281,7 @@ type issuePowerRoundRequest struct {
 	ExpectedUnitPrice    float64 `json:"expected_unit_price"`
 	ExpectedInvoiceCount int     `json:"expected_invoice_count"`
 	ExpectedTotal        float64 `json:"expected_total"`
+	ExpectedFingerprint  string  `json:"expected_fingerprint"`
 }
 
 // HandleIssueRound creates the round's draft fakturas in one transaction.
@@ -304,6 +305,7 @@ func (h *PowerHandler) HandleIssueRound(w http.ResponseWriter, r *http.Request) 
 		res, err = power.IssueRound(ctx, tx, claims.ClubID, claims.UserID, chi.URLParam(r, "roundID"), power.IssueInput{
 			DueDate: due, ExpectedUnitPrice: req.ExpectedUnitPrice,
 			ExpectedInvoiceCount: req.ExpectedInvoiceCount, ExpectedTotal: req.ExpectedTotal,
+			ExpectedFingerprint: req.ExpectedFingerprint,
 		})
 		return err
 	})

@@ -20,11 +20,11 @@ A reading is the kWh an outlet used since its previous reading, on a reading dat
 | an outlet assigned to the member | — | that outlet |
 | a free, active outlet | — | assigns it to the member, then uses it |
 | an outlet assigned to someone else | — | 409 `outlet_assigned` |
-| no outlet | no active outlet | makes a placeholder outlet, assigns it, uses it |
+| no outlet | no active outlet | makes a placeholder outlet, assigns it from the reading date, uses it |
 | no outlet | one active outlet | that outlet |
 | no outlet | several | 409 `outlet_ambiguous` |
 
-kWh is stored as entered (NUMERIC, 3 decimals, above 0, at most `MaxKWh`). A reading date after tomorrow is refused. One reading per outlet and date.
+A reading dated before the chosen outlet's active assignment began is refused (`reading_before_assignment`), so it cannot bill the outlet's new holder. kWh is stored as entered (NUMERIC, 3 decimals, above 0, at most `MaxKWh`). A reading date after tomorrow is refused. One reading per outlet and date.
 
 A reading with `invoice_id` set is billed and never changes: `UpdateUsage` and `DeleteUsage` lock the row and refuse it with `usage_billed`.
 
@@ -34,7 +34,8 @@ A reading with `invoice_id` set is billed and never changes: `UpdateUsage` and `
 - **A round** has a cost period. The first round takes a start date; later rounds start at the latest issued round's `period_end` (`start_fixed`). One draft per club. The round bills every unbilled reading with `reading_date <= period_end`, however old.
 - **Cost** = the ticked bank rows + `manual_cost`. Candidates (`ListBankCandidates`) are the club's outgoing rows (`amount < 0`) whose `counterpart` or `description` contains the supplier text (case-blind, `strpos`, so no LIKE escaping), dated from `period_start` to `period_end` + 1 month (bills are paid after the usage month), not dismissed as `duplicate` or `superseded`. A row is in one round only; `SetRoundBankRows` replaces the set and stores each row's cost. Moving the period drops ticked rows outside the new window.
 - **Rate**: `base_rate = round(cost / purchased_kwh, 5)` and `unit_price = round(base_rate × (100 + markup) / 100, 2)`, both in Postgres numeric (`rates`), so the result is exact and repeatable.
-- **Preview** (`BuildPreview`): one line per reading, quantity = `round(kwh)` (half up), amount in whole øre (`unit_price` in øre × kWh). A member whose total is 0 or under the minimum is `skipped` and keeps the usage. Billable members come first. An issued round's preview shows what it billed (`billing_round_id`) with its stored markup and minimum.
+- **Counted bank rows stay put.** A row a round counts is kept by the bank re-imports, refused by Tildel's dismiss, and handed to its settled row by the provisional-row supersede (`accounting.InPowerRoundSQL`, `movePowerRoundCount`); the foreign key refuses a delete.
+- **Preview** (`BuildPreview`): one line per reading that rounds to 1 kWh or more (a smaller one waits for the next round), quantity = `round(kwh)` (half up), amount in whole øre (`unit_price` in øre × kWh). A member whose total is 0 or under the minimum is `skipped` and keeps the usage. Billable members come first. An issued round's preview shows the readings still billed by it (`billing_round_id` with `invoice_id` set; a deleted draft faktura's readings drop out, see the trigger `power_usage_clear_round`) with its stored markup and minimum. `fingerprint` hashes the billed lines and the unit price; issue compares it.
 - **Issue** (`IssueRound`): see the invariant "A power reading is billed once, and a bank row counts in one power round". Each faktura is a draft (`sent_at` NULL) made by `accounting.CreateInvoiceTx`, with no PDF (the send path renders it), lines with category `electricity` (3130 Strøm at send) and no account or price item. `LineDescription` is the line text; a placeholder outlet label never appears and there is no MVA text (ACC-16).
 
 ## Common misses

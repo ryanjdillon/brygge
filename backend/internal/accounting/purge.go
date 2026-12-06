@@ -83,7 +83,7 @@ func NonRetainedMemberRecords() []string {
 		"membership_applications", "membership_cancel_reason", "address_verification",
 		// EraseMemberProfileData
 		"push_subscriptions", "notification_preferences", "communication_preferences",
-		"newsletter_consent", "admin_notes", "boats",
+		"newsletter_consent", "admin_notes", "boats", "power_usage_notes",
 	}
 }
 
@@ -105,7 +105,8 @@ func EraseNonRetainedMemberData(ctx context.Context, db audit.Execer, userID str
 // EraseMemberProfileData removes what the club holds about a member, outside
 // the identity columns, that no bookkeeping rule requires it to keep: push
 // subscriptions, notification and email preferences, the newsletter consent,
-// the board's admin_notes, and the member's boats. It runs as part of
+// the board's admin_notes, the member's boats, and the notes on their power
+// readings. It runs as part of
 // EraseNonRetainedMemberData; none of it waits for retention.
 //
 // Consents to the club's legal documents (terms, privacy, statutes, harbour
@@ -130,6 +131,9 @@ func EraseMemberProfileData(ctx context.Context, db audit.Execer, userID string)
 		`DELETE FROM communication_preferences WHERE user_id = $1`,
 		`DELETE FROM user_consents WHERE user_id = $1 AND consent_type = 'newsletter'`,
 		`UPDATE users SET admin_notes = '' WHERE id = $1 AND admin_notes <> ''`,
+		// A power reading is billing data and stays; its note is free text
+		// the harbor master typed about the member (BRY-721).
+		`UPDATE power_usage SET note = '', updated_at = now() WHERE user_id = $1 AND note <> ''`,
 	} {
 		if _, err := db.Exec(ctx, stmt, userID); err != nil {
 			return fmt.Errorf("erase member profile data: %w", err)
