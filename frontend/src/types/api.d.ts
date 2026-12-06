@@ -92,13 +92,13 @@ export interface paths {
         get: operations["admin-get-supplier-invoice"];
         /**
          * Enter or correct an unbooked invoice's fields (treasurer, admin; fresh TOTP)
-         * @description Replaces every field; the parse source becomes manual. Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `supplier_has_invoices`.
+         * @description Replaces every field; the parse source becomes manual. Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `invoice_counted` (a power round counts it: its amount, kWh and period cannot change, nor can it be deleted), `supplier_has_invoices`.
          */
         put: operations["admin-update-supplier-invoice"];
         post?: never;
         /**
          * Delete an unbooked invoice and its PDF (treasurer, admin; fresh TOTP)
-         * @description Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `supplier_has_invoices`.
+         * @description Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `invoice_counted` (a power round counts it: its amount, kWh and period cannot change, nor can it be deleted), `supplier_has_invoices`.
          */
         delete: operations["admin-delete-supplier-invoice"];
         options?: never;
@@ -135,7 +135,7 @@ export interface paths {
         put?: never;
         /**
          * Add a supplier (treasurer, admin; fresh TOTP)
-         * @description Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `supplier_has_invoices`.
+         * @description Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `invoice_counted` (a power round counts it: its amount, kWh and period cannot change, nor can it be deleted), `supplier_has_invoices`.
          */
         post: operations["admin-create-supplier"];
         delete?: never;
@@ -154,13 +154,13 @@ export interface paths {
         get?: never;
         /**
          * Rename a supplier or set its expense account (treasurer, admin; fresh TOTP)
-         * @description Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `supplier_has_invoices`.
+         * @description Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `invoice_counted` (a power round counts it: its amount, kWh and period cannot change, nor can it be deleted), `supplier_has_invoices`.
          */
         put: operations["admin-update-supplier"];
         post?: never;
         /**
          * Delete a supplier with no invoices (treasurer, admin; fresh TOTP)
-         * @description Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `supplier_has_invoices`.
+         * @description Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `invoice_counted` (a power round counts it: its amount, kWh and period cannot change, nor can it be deleted), `supplier_has_invoices`.
          */
         delete: operations["admin-delete-supplier"];
         options?: never;
@@ -873,7 +873,7 @@ export interface paths {
         put?: never;
         /**
          * Start a draft billing round (treasurer, admin; fresh TOTP)
-         * @description One draft per club. Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
+         * @description One draft per club. Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`, `invoice_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `bank_row_invoice_counted`, `invoice_taken`, `invoice_bank_row_counted`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
          */
         post: operations["admin-create-power-round"];
         delete?: never;
@@ -895,14 +895,14 @@ export interface paths {
         post?: never;
         /**
          * Delete a draft round (treasurer, admin; fresh TOTP)
-         * @description Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
+         * @description Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`, `invoice_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `bank_row_invoice_counted`, `invoice_taken`, `invoice_bank_row_counted`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
          */
         delete: operations["admin-delete-power-round"];
         options?: never;
         head?: never;
         /**
          * Change a draft round's period, manual cost or purchased kWh (treasurer, admin; fresh TOTP)
-         * @description Moving the period drops ticked bank rows outside the new cost window. Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
+         * @description Moving the period drops ticked bank rows outside the new cost window. Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`, `invoice_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `bank_row_invoice_counted`, `invoice_taken`, `invoice_bank_row_counted`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
          */
         patch: operations["admin-update-power-round"];
         trace?: never;
@@ -918,7 +918,7 @@ export interface paths {
         get: operations["admin-list-power-round-bank-rows"];
         /**
          * Set the bank rows a draft round counts as cost (treasurer, admin; fresh TOTP)
-         * @description A bank row counts in one round only. Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
+         * @description A bank row counts in one round only. Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`, `invoice_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `bank_row_invoice_counted`, `invoice_taken`, `invoice_bank_row_counted`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
          */
         put: operations["admin-set-power-round-bank-rows"];
         post?: never;
@@ -939,7 +939,7 @@ export interface paths {
         put?: never;
         /**
          * Create one draft faktura per member (treasurer, admin; fresh TOTP)
-         * @description One transaction. Members under the minimum are skipped and keep their usage. A second call answers 200 with already_issued. Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
+         * @description One transaction. Members under the minimum are skipped and keep their usage. A second call answers 200 with already_issued. Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`, `invoice_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `bank_row_invoice_counted`, `invoice_taken`, `invoice_bank_row_counted`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
          */
         post: operations["admin-issue-power-round"];
         delete?: never;
@@ -965,6 +965,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/power/rounds/{roundID}/supplier-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Supplier invoices with an amount and kWh whose usage overlaps the cost period (BRY-737) */
+        get: operations["admin-list-power-round-supplier-invoices"];
+        /**
+         * Set the supplier invoices a draft round counts as cost and kWh (treasurer, admin; fresh TOTP)
+         * @description An invoice counts in one round only. A bank row of this round that paid a ticked invoice is unticked. Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`, `invoice_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `bank_row_invoice_counted`, `invoice_taken`, `invoice_bank_row_counted`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
+         */
+        put: operations["admin-set-power-round-supplier-invoices"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/power/settings": {
         parameters: {
             query?: never;
@@ -976,7 +997,7 @@ export interface paths {
         get: operations["admin-get-power-settings"];
         /**
          * Set the club's power billing settings (treasurer, admin; fresh TOTP)
-         * @description Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
+         * @description Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`, `invoice_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `bank_row_invoice_counted`, `invoice_taken`, `invoice_bank_row_counted`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
          */
         put: operations["admin-update-power-settings"];
         post?: never;
@@ -6144,6 +6165,8 @@ export interface components {
             description: string;
             /** Format: uuid */
             id: string;
+            /** @description The row paid a supplier invoice a round counts; the invoice is the cost, so the row cannot be ticked. */
+            invoice_counted: boolean;
             /** Format: date */
             row_date: string;
             selected: boolean;
@@ -6161,6 +6184,47 @@ export interface components {
              */
             readonly $schema?: string;
             bank_rows: components["schemas"]["PowerBankCandidate"][];
+        };
+        PowerInvoiceCandidate: {
+            /** Format: double */
+            amount: number;
+            /**
+             * Format: uuid
+             * @description The bank row that paid the invoice, once a confirmed match links it.
+             */
+            bank_row_id: string | null;
+            /**
+             * Format: uuid
+             * @description The round that counts the bank row that paid the invoice. Ticking the invoice in that round unticks the row; in another round it is refused.
+             */
+            bank_row_round_id: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            invoice_date: string | null;
+            invoice_number: string;
+            /** Format: double */
+            kwh: number | null;
+            /** Format: date */
+            period_from: string | null;
+            /** Format: date */
+            period_to: string | null;
+            selected: boolean;
+            supplier_name: string;
+            /**
+             * Format: uuid
+             * @description Another round that counts the invoice.
+             */
+            taken_by: string | null;
+        };
+        PowerInvoiceCandidatesResponse: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PowerInvoiceCandidatesResponse.json
+             */
+            readonly $schema?: string;
+            supplier_invoices: components["schemas"]["PowerInvoiceCandidate"][];
         };
         PowerIssueResult: {
             /**
@@ -6243,8 +6307,16 @@ export interface components {
             min_invoice_amount: number;
             /** @description What the round needs before it can be issued. */
             missing: ("cost" | "purchased_kwh")[];
-            /** Format: double */
+            /**
+             * Format: double
+             * @description The kWh the cost is divided by.
+             */
             purchased_kwh: number | null;
+            /**
+             * @description manual: typed on the round; invoices: the ticked supplier invoices' kWh; empty: none yet (or an issued round).
+             * @enum {string}
+             */
+            purchased_kwh_source: "manual" | "invoices" | "";
             round: components["schemas"]["PowerRound"];
             /** Format: int64 */
             skipped_count: number;
@@ -6295,7 +6367,7 @@ export interface components {
             readonly $schema?: string;
             /**
              * Format: double
-             * @description Sum of the ticked bank rows.
+             * @description Sum of the ticked bank rows, less any row that paid a supplier invoice a round counts.
              */
             bank_cost: number;
             /** Format: int64 */
@@ -6339,12 +6411,27 @@ export interface components {
             period_end: string;
             /** Format: date */
             period_start: string;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description The kWh typed on the round; null uses supplier_invoice_kwh. Set at issue to the kWh used.
+             */
             purchased_kwh: number | null;
             /** @description The start is the previous issued round's end and cannot change. */
             start_fixed: boolean;
             /** @enum {string} */
             status: "draft" | "issued";
+            /**
+             * Format: double
+             * @description Sum of the ticked supplier invoices (BRY-737).
+             */
+            supplier_invoice_cost: number;
+            /** Format: int64 */
+            supplier_invoice_count: number;
+            /**
+             * Format: double
+             * @description Sum of the ticked supplier invoices' kWh; null when none.
+             */
+            supplier_invoice_kwh: number | null;
             /**
              * Format: double
              * @description Base rate plus markup, whole øre. Set at issue.
@@ -6815,6 +6902,16 @@ export interface components {
             /** @description The complete set; [] clears it. */
             bank_row_ids: string[] | null;
         };
+        SetPowerRoundInvoicesRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SetPowerRoundInvoicesRequest.json
+             */
+            readonly $schema?: string;
+            /** @description The complete set; [] clears it. */
+            invoice_ids: string[] | null;
+        };
         SignedURLResponse: {
             /**
              * Format: uri
@@ -7077,6 +7174,11 @@ export interface components {
              * @description Last day of the usage period (inclusive).
              */
             period_to: string | null;
+            /**
+             * Format: uuid
+             * @description The power billing round that counts the invoice (BRY-737).
+             */
+            power_round_id: string | null;
             /**
              * @description incomplete: a field the booking needs is missing. reference: dated in a reference year, never booked.
              * @enum {string}
@@ -9855,6 +9957,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PowerPreview"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-list-power-round-supplier-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roundID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerInvoiceCandidatesResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-set-power-round-supplier-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roundID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPowerRoundInvoicesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerRound"];
                 };
             };
             /** @description Error */

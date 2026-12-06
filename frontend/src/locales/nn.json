@@ -2941,7 +2941,8 @@
         "unreadable": "Klarte ikkje å lesa fila.",
         "upload_failed": "Klarte ikkje å lagra PDF-en. Prøv igjen.",
         "too_many_files": "For mange filer i éi opplasting.",
-        "upload_too_large": "Opplastinga er for stor."
+        "upload_too_large": "Opplastinga er for stor.",
+        "invoice_counted": "Ei straumavrekning reknar denne fakturaen. Fjern krysset der før du endrar beløp, kWh eller periode, eller slettar han."
       }
     }
   },
@@ -3786,7 +3787,11 @@
       "preview_changed": "Førehandsvisinga er endra. Sjekk ho igjen, og lag så fakturaene.",
       "nothing_to_bill": "Ingen medlemmer når minstebeløpet.",
       "reading_before_assignment": "Avlesingsdatoen er før medlemmet fekk tildelt uttaket. Før ho på førre brukar, eller rett tildelingsdatoen.",
-      "power_round_bank_row": "Bankrada blir rekna som straumkostnad i ei avrekning og kan ikkje avvisast. Ta ho ut av avrekninga først."
+      "power_round_bank_row": "Bankrada blir rekna som straumkostnad i ei avrekning og kan ikkje avvisast. Ta ho ut av avrekninga først.",
+      "bank_row_invoice_counted": "Bankrada betalte ein inngåande faktura som vert rekna som kostnad. Fjern krysset på fakturaen for å rekna rada.",
+      "invoice_not_candidate": "Fakturaen manglar beløp eller kWh, eller gjeld ikkje forbruk i perioden.",
+      "invoice_taken": "Fakturaen vert allereie rekna i ei anna avrekning.",
+      "invoice_bank_row_counted": "Bankbetalinga for fakturaen vert rekna i ei anna avrekning."
     },
     "billing": {
       "settingsTitle": "Innstillingar for straumfakturering",
@@ -3841,7 +3846,13 @@
       "openFaktura": "Opna Faktura",
       "history": "Fullførte avrekningar",
       "noHistory": "Ingen avrekningar enno.",
-      "issuedSummary": "{count} fakturaer · {kwh} kWh · {price} kr/kWh · kostnad {cost} kr"
+      "issuedSummary": "{count} fakturaer · {kwh} kWh · {price} kr/kWh · kostnad {cost} kr",
+      "rowPaidInvoice": "Betalte ein inngåande faktura som vert rekna som kostnad; fakturaen vert rekna i staden",
+      "invoicesTitle": "Inngåande fakturaer",
+      "noInvoices": "Ingen lagra inngåande faktura med beløp og kWh gjeld forbruk i perioden.",
+      "invoiceRowElsewhere": "Bankbetalinga vert rekna i ei anna avrekning",
+      "tickedInvoiceSum": "Avkryssa fakturaer: {amount} kr, {kwh} kWh",
+      "purchasedFromInvoices": "La feltet stå tomt for å bruka {kwh} kWh frå dei avkryssa fakturaene."
     }
   }
 }

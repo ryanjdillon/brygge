@@ -174,6 +174,7 @@ const (
 	ActionPowerRoundBankRowsSet = "power_round.bank_rows_set"
 	ActionPowerRoundCreated     = "power_round.created"
 	ActionPowerRoundDeleted     = "power_round.deleted"
+	ActionPowerRoundInvoicesSet = "power_round.invoices_set"
 	ActionPowerRoundIssued      = "power_round.issued"
 	ActionPowerRoundUpdated     = "power_round.updated"
 	ActionPowerSettingsUpdated  = "power_settings.updated"

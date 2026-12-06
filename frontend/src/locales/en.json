@@ -3061,7 +3061,8 @@
         "unreadable": "The file could not be read.",
         "upload_failed": "The PDF could not be stored. Try again.",
         "too_many_files": "Too many files in one upload.",
-        "upload_too_large": "The upload is too large."
+        "upload_too_large": "The upload is too large.",
+        "invoice_counted": "A power billing round counts this invoice. Untick it there before you change the amount, kWh or period, or delete it."
       }
     }
   },
@@ -3906,7 +3907,11 @@
       "preview_changed": "The preview changed. Check it again, then make the fakturas.",
       "nothing_to_bill": "No member reaches the minimum amount.",
       "reading_before_assignment": "The reading date is before this member's assignment of the outlet. Enter it for the previous holder, or correct the assignment date.",
-      "power_round_bank_row": "The bank row counts as power cost in a billing round, so it cannot be dismissed. Take it out of the round first."
+      "power_round_bank_row": "The bank row counts as power cost in a billing round, so it cannot be dismissed. Take it out of the round first.",
+      "bank_row_invoice_counted": "The bank row paid a supplier invoice that counts as cost. Untick the invoice to count the row.",
+      "invoice_not_candidate": "The invoice has no amount or kWh, or bills no usage in the period.",
+      "invoice_taken": "The invoice already counts in another round.",
+      "invoice_bank_row_counted": "The bank payment of the invoice counts in another round."
     },
     "billing": {
       "settingsTitle": "Power billing settings",
@@ -3961,7 +3966,13 @@
       "openFaktura": "Open Faktura",
       "history": "Issued rounds",
       "noHistory": "No rounds issued yet.",
-      "issuedSummary": "{count} fakturas · {kwh} kWh · {price} kr/kWh · cost {cost} kr"
+      "issuedSummary": "{count} fakturas · {kwh} kWh · {price} kr/kWh · cost {cost} kr",
+      "rowPaidInvoice": "Paid a supplier invoice that counts as cost; the invoice counts instead",
+      "invoicesTitle": "Supplier invoices (Inngående fakturaer)",
+      "noInvoices": "No stored supplier invoice with an amount and kWh bills usage in the period.",
+      "invoiceRowElsewhere": "Its bank payment counts in another round",
+      "tickedInvoiceSum": "Ticked invoices: {amount} kr, {kwh} kWh",
+      "purchasedFromInvoices": "Leave it empty to use the ticked invoices' {kwh} kWh."
     }
   }
 }

@@ -38,6 +38,7 @@ export const SUPPLIER_INVOICE_ERROR_CODES = [
   "duplicate_number",
   "duplicate_pdf",
   "invoice_booked",
+  "invoice_counted",
   "supplier_has_invoices",
   "invoice_incomplete",
   "reference_period",

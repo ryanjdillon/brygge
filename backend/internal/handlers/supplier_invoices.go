@@ -134,6 +134,7 @@ var supplierInvoiceStatus = map[string]int{
 	supplierinvoice.CodeDuplicateNumber:   http.StatusConflict,
 	supplierinvoice.CodeDuplicatePDF:      http.StatusConflict,
 	supplierinvoice.CodeInvoiceBooked:     http.StatusConflict,
+	supplierinvoice.CodeInvoiceCounted:    http.StatusConflict,
 	supplierinvoice.CodeSupplierHasRecord: http.StatusConflict,
 	supplierinvoice.CodeInvoiceIncomplete: http.StatusConflict,
 	supplierinvoice.CodeReferencePeriod:   http.StatusConflict,

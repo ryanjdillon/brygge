@@ -15,6 +15,7 @@ import {
   formatDateNo,
   todayISO,
   type PowerBankCandidate,
+  type PowerInvoiceCandidate,
   type PowerPreview,
   type PowerRound,
   type PowerSettings,
@@ -61,6 +62,10 @@ const purchasedText = ref('')
 const draftError = ref('')
 const candidates = ref<PowerBankCandidate[]>([])
 const ticked = ref<string[]>([])
+// Supplier invoices (BRY-737): their amounts are cost and their kWh the
+// purchased kWh unless one is typed.
+const invoiceCands = ref<PowerInvoiceCandidate[]>([])
+const tickedInvoices = ref<string[]>([])
 const preview = ref<PowerPreview | null>(null)
 const dueDate = ref('')
 
@@ -84,12 +89,15 @@ async function loadDraftDetails() {
   const r = draft.value
   if (!r) {
     candidates.value = []
+    invoiceCands.value = []
     preview.value = null
     return
   }
-  const [rows, p] = await Promise.all([api.listBankRows(r.id), api.preview(r.id)])
+  const [rows, invs, p] = await Promise.all([api.listBankRows(r.id), api.listInvoices(r.id), api.preview(r.id)])
   candidates.value = rows
   ticked.value = rows.filter((c) => c.selected).map((c) => c.id)
+  invoiceCands.value = invs
+  tickedInvoices.value = invs.filter((c) => c.selected).map((c) => c.id)
   preview.value = p
 }
 
@@ -191,7 +199,13 @@ async function saveDraft() {
         manual_cost_note: manualNote.value,
         purchased_kwh: purchased,
       })
-      await api.setBankRows(r.id, ticked.value)
+      // Invoices first: a ticked invoice unticks the bank row that paid it,
+      // and an unticked one frees its row for the bank row list.
+      await api.setInvoices(r.id, tickedInvoices.value)
+      await api.setBankRows(
+        r.id,
+        ticked.value.filter((id) => !coveredRows.value.has(id)),
+      )
     },
     t('power.billing.draftSaved'),
   )
@@ -253,8 +267,44 @@ function toggle(id: string, on: boolean) {
   ticked.value = on ? [...ticked.value, id] : ticked.value.filter((x) => x !== id)
 }
 
+function toggleInvoice(id: string, on: boolean) {
+  tickedInvoices.value = on ? [...tickedInvoices.value, id] : tickedInvoices.value.filter((x) => x !== id)
+}
+
+// The bank rows that paid a ticked invoice: the invoice is the cost, so the
+// row cannot count as well.
+const coveredRows = computed(
+  () =>
+    new Set(
+      invoiceCands.value
+        .filter((c) => tickedInvoices.value.includes(c.id) && c.bank_row_id)
+        .map((c) => c.bank_row_id as string),
+    ),
+)
+const listedInvoiceRows = computed(() => new Set(invoiceCands.value.map((c) => c.bank_row_id).filter(Boolean)))
+
+/** A row that paid a counted invoice: from this page's ticks, or another round's. */
+function rowCovered(c: PowerBankCandidate): boolean {
+  return coveredRows.value.has(c.id) || (c.invoice_counted && !listedInvoiceRows.value.has(c.id))
+}
+
+/** An invoice that cannot be ticked here: counted elsewhere, or its bank row is. */
+function invoiceBlocked(c: PowerInvoiceCandidate): boolean {
+  return !!c.taken_by || (!!c.bank_row_round_id && c.bank_row_round_id !== draft.value?.id)
+}
+
 const tickedSum = computed(() =>
-  candidates.value.filter((c) => ticked.value.includes(c.id)).reduce((s, c) => s + c.amount, 0),
+  candidates.value
+    .filter((c) => ticked.value.includes(c.id) && !rowCovered(c))
+    .reduce((s, c) => s + c.amount, 0),
+)
+const tickedInvoiceSum = computed(() =>
+  invoiceCands.value.filter((c) => tickedInvoices.value.includes(c.id)).reduce((s, c) => s + c.amount, 0),
+)
+const tickedInvoiceKWh = computed(() =>
+  invoiceCands.value
+    .filter((c) => tickedInvoices.value.includes(c.id))
+    .reduce((s, c) => s + (c.kwh ?? 0), 0),
 )
 const billable = computed(() => preview.value?.members.filter((m) => !m.skipped) ?? [])
 const skipped = computed(() => preview.value?.members.filter((m) => m.skipped) ?? [])
@@ -417,8 +467,8 @@ function kwh(n: number | null | undefined): string {
                 <input
                   type="checkbox"
                   class="mt-1 h-5 w-5"
-                  :checked="ticked.includes(c.id)"
-                  :disabled="!!c.taken_by"
+                  :checked="ticked.includes(c.id) && !rowCovered(c)"
+                  :disabled="!!c.taken_by || rowCovered(c)"
                   @change="toggle(c.id, ($event.target as HTMLInputElement).checked)"
                 />
                 <span class="min-w-0 flex-1">
@@ -429,10 +479,52 @@ function kwh(n: number | null | undefined): string {
                   <span v-if="c.taken_by" class="block text-xs text-amber-700">{{
                     t('power.billing.takenByOther')
                   }}</span>
+                  <span v-else-if="rowCovered(c)" class="block text-xs text-amber-700">{{
+                    t('power.billing.rowPaidInvoice')
+                  }}</span>
                 </span>
               </label>
             </li>
           </ul>
+          <div class="space-y-2" data-testid="invoice-candidates">
+            <p class="text-sm font-medium text-gray-800">{{ t('power.billing.invoicesTitle') }}</p>
+            <p v-if="invoiceCands.length === 0" class="text-sm text-gray-600">{{ t('power.billing.noInvoices') }}</p>
+            <ul v-else class="space-y-2">
+              <li v-for="c in invoiceCands" :key="c.id" class="rounded-md border border-gray-200 p-2">
+                <label class="flex min-h-11 items-start gap-3 text-sm" :class="{ 'opacity-60': invoiceBlocked(c) }">
+                  <input
+                    type="checkbox"
+                    class="mt-1 h-5 w-5"
+                    :checked="tickedInvoices.includes(c.id)"
+                    :disabled="invoiceBlocked(c)"
+                    :data-testid="`invoice-${c.id}`"
+                    @change="toggleInvoice(c.id, ($event.target as HTMLInputElement).checked)"
+                  />
+                  <span class="min-w-0 flex-1">
+                    <span class="block font-medium text-gray-900">
+                      {{ c.supplier_name }} {{ c.invoice_number }} · {{ formatKr(c.amount) }} kr · {{ kwh(c.kwh) }} kWh
+                    </span>
+                    <span class="block text-gray-600">
+                      {{
+                        c.period_from && c.period_to
+                          ? `${formatDateNo(c.period_from)}–${formatDateNo(c.period_to)}`
+                          : formatDateNo(c.invoice_date)
+                      }}
+                    </span>
+                    <span v-if="c.taken_by" class="block text-xs text-amber-700">{{
+                      t('power.billing.takenByOther')
+                    }}</span>
+                    <span v-else-if="invoiceBlocked(c)" class="block text-xs text-amber-700">{{
+                      t('power.billing.invoiceRowElsewhere')
+                    }}</span>
+                  </span>
+                </label>
+              </li>
+            </ul>
+            <p class="text-sm text-gray-700">
+              {{ t('power.billing.tickedInvoiceSum', { amount: formatKr(tickedInvoiceSum), kwh: kwh(tickedInvoiceKWh) }) }}
+            </p>
+          </div>
           <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
             <label class="block text-sm font-medium text-gray-700">
               {{ t('power.billing.manualCost') }}
@@ -468,6 +560,9 @@ function kwh(n: number | null | undefined): string {
             />
           </label>
           <p class="text-xs text-gray-500">{{ t('power.billing.purchasedHint') }}</p>
+          <p v-if="tickedInvoiceKWh > 0" class="text-xs text-gray-600" data-testid="purchased-from-invoices">
+            {{ t('power.billing.purchasedFromInvoices', { kwh: kwh(tickedInvoiceKWh) }) }}
+          </p>
         </fieldset>
 
         <p v-if="draftError" role="alert" class="text-sm text-red-700" data-testid="draft-error">{{ draftError }}</p>

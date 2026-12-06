@@ -49,6 +49,7 @@ type SupplierInvoice struct {
 	EntryNumber    *int     `json:"entry_number"`
 	BankRowID      *string  `json:"bank_row_id" format:"uuid" doc:"The bank row that paid it."`
 	BankRowDate    *string  `json:"bank_row_date" format:"date"`
+	PowerRoundID   *string  `json:"power_round_id" format:"uuid" doc:"The power billing round that counts the invoice (BRY-737)."`
 	CreatedAt      string   `json:"created_at" format:"date-time"`
 }
 
@@ -94,7 +95,7 @@ type supplierPath struct {
 }
 
 func registerSupplierInvoiceOps(api huma.API) {
-	const errors = " Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `supplier_has_invoices`."
+	const errors = " Refusals carry a `code`: 400 `invalid_name`, `invalid_account`, `invalid_number`, `invalid_date`, `invalid_amount`, `invalid_kid`, `invalid_kwh`, `invalid_period`; 404 `not_found`, `supplier_not_found`; 409 `name_taken`, `duplicate_number` (with `existing_id`), `invoice_booked`, `invoice_counted` (a power round counts it: its amount, kWh and period cannot change, nor can it be deleted), `supplier_has_invoices`."
 	tags := []string{"Admin", "Accounting", "Supplier invoices"}
 	const writers = " (treasurer, admin; fresh TOTP)"
 	const base = "/api/v1/admin/accounting"

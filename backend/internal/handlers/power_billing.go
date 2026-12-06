@@ -30,6 +30,7 @@ func (h *PowerHandler) mountBilling(r chi.Router, g *PowerBillingGates) {
 		r.Get("/rounds", h.HandleListRounds)
 		r.Get("/rounds/{roundID}", h.HandleGetRound)
 		r.Get("/rounds/{roundID}/bank-rows", h.HandleListRoundBankRows)
+		r.Get("/rounds/{roundID}/supplier-invoices", h.HandleListRoundInvoices)
 		r.Get("/rounds/{roundID}/preview", h.HandlePreviewRound)
 		r.Group(func(r chi.Router) {
 			r.Use(g.Write...)
@@ -38,6 +39,7 @@ func (h *PowerHandler) mountBilling(r chi.Router, g *PowerBillingGates) {
 			r.Patch("/rounds/{roundID}", h.HandleUpdateRound)
 			r.Delete("/rounds/{roundID}", h.HandleDeleteRound)
 			r.Put("/rounds/{roundID}/bank-rows", h.HandleSetRoundBankRows)
+			r.Put("/rounds/{roundID}/supplier-invoices", h.HandleSetRoundInvoices)
 			r.Post("/rounds/{roundID}/issue", h.HandleIssueRound)
 		})
 	})
@@ -203,6 +205,7 @@ func roundAuditFields(r power.Round) map[string]any {
 	return map[string]any{
 		"period_start": r.PeriodStart, "period_end": r.PeriodEnd, "manual_cost": r.ManualCost,
 		"purchased_kwh": r.PurchasedKWh, "bank_cost": r.BankCost,
+		"supplier_invoice_cost": r.SupplierInvoiceCost, "supplier_invoice_kwh": r.SupplierInvoiceKWh,
 	}
 }
 
@@ -260,6 +263,49 @@ func (h *PowerHandler) HandleSetRoundBankRows(w http.ResponseWriter, r *http.Req
 	}
 	h.logAudit(r, claims, audit.ActionPowerRoundBankRowsSet, powerRoundResource, after.ID, map[string]any{
 		"bank_row_ids": req.BankRowIDs, "old_bank_cost": before.BankCost, "new_bank_cost": after.BankCost,
+	})
+	JSON(w, http.StatusOK, after)
+}
+
+// HandleListRoundInvoices lists the supplier invoices the round may take
+// its cost and purchased kWh from (BRY-737).
+func (h *PowerHandler) HandleListRoundInvoices(w http.ResponseWriter, r *http.Request) {
+	claims, ok := h.claims(w, r)
+	if !ok {
+		return
+	}
+	items, err := power.ListInvoiceCandidates(r.Context(), h.db, claims.ClubID, chi.URLParam(r, "roundID"))
+	if h.fail(w, err, "list supplier invoices") {
+		return
+	}
+	JSON(w, http.StatusOK, map[string]any{"supplier_invoices": items})
+}
+
+type setPowerRoundInvoicesRequest struct {
+	InvoiceIDs []string `json:"invoice_ids"`
+}
+
+func (h *PowerHandler) HandleSetRoundInvoices(w http.ResponseWriter, r *http.Request) {
+	claims, ok := h.claims(w, r)
+	if !ok {
+		return
+	}
+	var req setPowerRoundInvoicesRequest
+	if !decodeBody(w, r, &req) {
+		return
+	}
+	var before, after power.Round
+	err := h.inTx(r.Context(), func(ctx context.Context, tx pgx.Tx) (err error) {
+		before, after, err = power.SetRoundInvoices(ctx, tx, claims.ClubID, chi.URLParam(r, "roundID"), req.InvoiceIDs)
+		return err
+	})
+	if h.fail(w, err, "set supplier invoices") {
+		return
+	}
+	h.logAudit(r, claims, audit.ActionPowerRoundInvoicesSet, powerRoundResource, after.ID, map[string]any{
+		"invoice_ids": req.InvoiceIDs, "old_invoice_cost": before.SupplierInvoiceCost, "new_invoice_cost": after.SupplierInvoiceCost,
+		"old_invoice_kwh": before.SupplierInvoiceKWh, "new_invoice_kwh": after.SupplierInvoiceKWh,
+		"old_bank_cost": before.BankCost, "new_bank_cost": after.BankCost,
 	})
 	JSON(w, http.StatusOK, after)
 }

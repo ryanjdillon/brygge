@@ -1,0 +1,1 @@
+DROP TABLE IF EXISTS power_billing_round_supplier_invoices;

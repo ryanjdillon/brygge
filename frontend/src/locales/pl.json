@@ -2118,7 +2118,8 @@
         "unreadable": "Nie udało się odczytać pliku.",
         "upload_failed": "Nie udało się zapisać pliku PDF. Spróbuj ponownie.",
         "too_many_files": "Za dużo plików w jednym przesłaniu.",
-        "upload_too_large": "Przesyłka jest za duża."
+        "upload_too_large": "Przesyłka jest za duża.",
+        "invoice_counted": "Rozliczenie prądu liczy tę fakturę. Odznacz ją tam, zanim zmienisz kwotę, kWh lub okres albo ją usuniesz."
       }
     }
   },
@@ -2738,7 +2739,11 @@
       "preview_changed": "Podgląd się zmienił. Sprawdź go ponownie, a potem utwórz faktury.",
       "nothing_to_bill": "Żaden członek nie osiąga minimalnej kwoty.",
       "reading_before_assignment": "Data odczytu jest wcześniejsza niż przydział gniazda temu członkowi. Wpisz odczyt poprzedniemu użytkownikowi albo popraw datę przydziału.",
-      "power_round_bank_row": "Wiersz bankowy jest liczony jako koszt prądu w rozliczeniu i nie można go odrzucić. Najpierw usuń go z rozliczenia."
+      "power_round_bank_row": "Wiersz bankowy jest liczony jako koszt prądu w rozliczeniu i nie można go odrzucić. Najpierw usuń go z rozliczenia.",
+      "bank_row_invoice_counted": "Wiersz bankowy opłacił fakturę zakupową liczoną jako koszt. Odznacz fakturę, aby liczyć wiersz.",
+      "invoice_not_candidate": "Faktura nie ma kwoty lub kWh albo nie dotyczy zużycia w okresie.",
+      "invoice_taken": "Faktura jest już liczona w innym rozliczeniu.",
+      "invoice_bank_row_counted": "Płatność bankowa faktury jest liczona w innym rozliczeniu."
     },
     "billing": {
       "settingsTitle": "Ustawienia rozliczania prądu",
@@ -2793,7 +2798,13 @@
       "openFaktura": "Otwórz Faktura",
       "history": "Zakończone rozliczenia",
       "noHistory": "Brak rozliczeń.",
-      "issuedSummary": "Faktury: {count} · {kwh} kWh · {price} kr/kWh · koszt {cost} kr"
+      "issuedSummary": "Faktury: {count} · {kwh} kWh · {price} kr/kWh · koszt {cost} kr",
+      "rowPaidInvoice": "Opłaciła fakturę zakupową liczoną jako koszt; zamiast niej liczy się faktura",
+      "invoicesTitle": "Faktury zakupowe",
+      "noInvoices": "Żadna zapisana faktura zakupowa z kwotą i kWh nie dotyczy zużycia w okresie.",
+      "invoiceRowElsewhere": "Jej płatność bankowa jest liczona w innym rozliczeniu",
+      "tickedInvoiceSum": "Zaznaczone faktury: {amount} kr, {kwh} kWh",
+      "purchasedFromInvoices": "Zostaw puste, aby użyć {kwh} kWh z zaznaczonych faktur."
     }
   }
 }

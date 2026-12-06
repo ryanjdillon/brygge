@@ -2147,7 +2147,8 @@
         "unreadable": "Impossibile leggere il file.",
         "upload_failed": "Impossibile salvare il PDF. Riprova.",
         "too_many_files": "Troppi file in un solo caricamento.",
-        "upload_too_large": "Il caricamento è troppo grande."
+        "upload_too_large": "Il caricamento è troppo grande.",
+        "invoice_counted": "Un conteggio dell'elettricità conta questa fattura. Togli la spunta lì prima di cambiare importo, kWh o periodo, o di eliminarla."
       }
     }
   },
@@ -2767,7 +2768,11 @@
       "preview_changed": "L'anteprima è cambiata. Controllala di nuovo, poi crea le fatture.",
       "nothing_to_bill": "Nessun socio raggiunge l'importo minimo.",
       "reading_before_assignment": "La data della lettura è precedente all'assegnazione della presa a questo socio. Registrala per il titolare precedente o correggi la data di assegnazione.",
-      "power_round_bank_row": "La riga bancaria conta come costo dell'elettricità in una fatturazione e non può essere scartata. Toglila prima dalla fatturazione."
+      "power_round_bank_row": "La riga bancaria conta come costo dell'elettricità in una fatturazione e non può essere scartata. Toglila prima dalla fatturazione.",
+      "bank_row_invoice_counted": "La riga bancaria ha pagato una fattura fornitore contata come costo. Togli la spunta alla fattura per contare la riga.",
+      "invoice_not_candidate": "La fattura non ha importo o kWh, o non riguarda consumi del periodo.",
+      "invoice_taken": "La fattura conta già in un altro conteggio.",
+      "invoice_bank_row_counted": "Il pagamento bancario della fattura conta in un altro conteggio."
     },
     "billing": {
       "settingsTitle": "Impostazioni della fatturazione dell'elettricità",
@@ -2822,7 +2827,13 @@
       "openFaktura": "Apri Faktura",
       "history": "Fatturazioni concluse",
       "noHistory": "Nessuna fatturazione finora.",
-      "issuedSummary": "{count} fatture · {kwh} kWh · {price} kr/kWh · costo {cost} kr"
+      "issuedSummary": "{count} fatture · {kwh} kWh · {price} kr/kWh · costo {cost} kr",
+      "rowPaidInvoice": "Ha pagato una fattura fornitore contata come costo; conta invece la fattura",
+      "invoicesTitle": "Fatture fornitori",
+      "noInvoices": "Nessuna fattura fornitore salvata con importo e kWh riguarda consumi del periodo.",
+      "invoiceRowElsewhere": "Il suo pagamento bancario conta in un altro conteggio",
+      "tickedInvoiceSum": "Fatture selezionate: {amount} kr, {kwh} kWh",
+      "purchasedFromInvoices": "Lascia vuoto per usare i {kwh} kWh delle fatture selezionate."
     }
   }
 }

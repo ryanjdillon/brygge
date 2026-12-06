@@ -2147,7 +2147,8 @@
         "unreadable": "Die Datei konnte nicht gelesen werden.",
         "upload_failed": "Das PDF konnte nicht gespeichert werden. Erneut versuchen.",
         "too_many_files": "Zu viele Dateien in einem Upload.",
-        "upload_too_large": "Der Upload ist zu groß."
+        "upload_too_large": "Der Upload ist zu groß.",
+        "invoice_counted": "Eine Stromabrechnung zählt diese Rechnung. Entfernen Sie dort das Kreuz, bevor Sie Betrag, kWh oder Zeitraum ändern oder sie löschen."
       }
     }
   },
@@ -2767,7 +2768,11 @@
       "preview_changed": "Die Vorschau hat sich geändert. Prüfen Sie sie erneut und erstellen Sie dann die Rechnungen.",
       "nothing_to_bill": "Kein Mitglied erreicht den Mindestbetrag.",
       "reading_before_assignment": "Das Ablesedatum liegt vor der Zuweisung des Anschlusses an dieses Mitglied. Erfassen Sie sie beim vorherigen Nutzer oder korrigieren Sie das Zuweisungsdatum.",
-      "power_round_bank_row": "Die Bankzeile zählt als Stromkosten in einer Abrechnung und kann nicht abgewiesen werden. Nehmen Sie sie zuerst aus der Abrechnung."
+      "power_round_bank_row": "Die Bankzeile zählt als Stromkosten in einer Abrechnung und kann nicht abgewiesen werden. Nehmen Sie sie zuerst aus der Abrechnung.",
+      "bank_row_invoice_counted": "Die Bankzeile hat eine Eingangsrechnung bezahlt, die als Kosten zählt. Entfernen Sie das Kreuz bei der Rechnung, um die Zeile zu zählen.",
+      "invoice_not_candidate": "Der Rechnung fehlen Betrag oder kWh, oder sie betrifft keinen Verbrauch im Zeitraum.",
+      "invoice_taken": "Die Rechnung zählt bereits in einer anderen Abrechnung.",
+      "invoice_bank_row_counted": "Die Bankzahlung der Rechnung zählt in einer anderen Abrechnung."
     },
     "billing": {
       "settingsTitle": "Einstellungen der Stromabrechnung",
@@ -2822,7 +2827,13 @@
       "openFaktura": "Faktura öffnen",
       "history": "Abgeschlossene Abrechnungen",
       "noHistory": "Noch keine Abrechnungen.",
-      "issuedSummary": "{count} Rechnungen · {kwh} kWh · {price} kr/kWh · Kosten {cost} kr"
+      "issuedSummary": "{count} Rechnungen · {kwh} kWh · {price} kr/kWh · Kosten {cost} kr",
+      "rowPaidInvoice": "Hat eine Eingangsrechnung bezahlt, die als Kosten zählt; die Rechnung zählt stattdessen",
+      "invoicesTitle": "Eingangsrechnungen",
+      "noInvoices": "Keine gespeicherte Eingangsrechnung mit Betrag und kWh betrifft Verbrauch im Zeitraum.",
+      "invoiceRowElsewhere": "Ihre Bankzahlung zählt in einer anderen Abrechnung",
+      "tickedInvoiceSum": "Angekreuzte Rechnungen: {amount} kr, {kwh} kWh",
+      "purchasedFromInvoices": "Leer lassen, um die {kwh} kWh der angekreuzten Rechnungen zu nutzen."
     }
   }
 }

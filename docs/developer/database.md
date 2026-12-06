@@ -548,6 +548,15 @@ in `backend/migrations/` for the source of truth. The high-level shape:
   [`backend/internal/supplierinvoice`](../../backend/internal/supplierinvoice/README.md).
   Vocabulary: [enums.md](reference/enums.md#supplier_invoicesparse_source-migration-000149-bry-730).
   Neither table is readable by `brygge_dev_ro`.
+- **Supplier invoices in power rounds.** 000150 (BRY-737) adds
+  `power_billing_round_supplier_invoices` (`round_id`, `invoice_id` unique
+  across rounds in `idx_power_billing_round_supplier_invoices_invoice`,
+  `club_id`, `amount` > 0 and `kwh` as the invoice's when ticked; cascades
+  with the round; `invoice_id` is `ON DELETE NO ACTION`, so a counted invoice
+  cannot be deleted while a club delete still cascades). A round's
+  `purchased_kwh` stays NULL while it uses the invoices' kWh and is set at
+  issue to the kWh used. Not readable by `brygge_dev_ro`. See
+  [invariants.md](reference/invariants.md#a-power-reading-is-billed-once-and-a-bank-row-counts-in-one-power-round).
 - **Audit identity scrub.** 000124 (BRY-536) is a data-only migration, no
   schema change: it removes the identity keys (`audit.MemberPIIKeys`) from
   `audit_log.details` of rows about members who are already erased (an

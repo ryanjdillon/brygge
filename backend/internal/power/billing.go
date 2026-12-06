@@ -94,36 +94,47 @@ func bad(f float64) bool { return math.IsNaN(f) || math.IsInf(f, 0) }
 
 // Round is a billing round. The issue fields are nil while it is a draft.
 type Round struct {
-	ID             string   `json:"id"`
-	Status         string   `json:"status"`
-	PeriodStart    string   `json:"period_start"`
-	PeriodEnd      string   `json:"period_end"`
-	StartFixed     bool     `json:"start_fixed"`
-	ManualCost     float64  `json:"manual_cost"`
-	ManualCostNote string   `json:"manual_cost_note"`
-	BankCost       float64  `json:"bank_cost"`
-	BankRowCount   int      `json:"bank_row_count"`
-	PurchasedKWh   *float64 `json:"purchased_kwh"`
-	CostTotal      *float64 `json:"cost_total"`
-	BaseRate       *float64 `json:"base_rate"`
-	MarkupPercent  *float64 `json:"markup_percent"`
-	UnitPrice      *float64 `json:"unit_price"`
-	MinInvoice     *float64 `json:"min_invoice_amount"`
-	BilledKWh      *int     `json:"billed_kwh"`
-	InvoiceCount   *int     `json:"invoice_count"`
-	DueDate        *string  `json:"due_date"`
-	IssuedAt       *string  `json:"issued_at"`
-	CreatedAt      string   `json:"created_at"`
+	ID             string  `json:"id"`
+	Status         string  `json:"status"`
+	PeriodStart    string  `json:"period_start"`
+	PeriodEnd      string  `json:"period_end"`
+	StartFixed     bool    `json:"start_fixed"`
+	ManualCost     float64 `json:"manual_cost"`
+	ManualCostNote string  `json:"manual_cost_note"`
+	BankCost       float64 `json:"bank_cost"`
+	BankRowCount   int     `json:"bank_row_count"`
+	// SupplierInvoiceCost and SupplierInvoiceKWh sum the ticked supplier invoices
+	// (BRY-737); SupplierInvoiceKWh is nil when none has kWh.
+	SupplierInvoiceCost  float64  `json:"supplier_invoice_cost"`
+	SupplierInvoiceCount int      `json:"supplier_invoice_count"`
+	SupplierInvoiceKWh   *float64 `json:"supplier_invoice_kwh"`
+	// PurchasedKWh is the kWh typed by hand; nil means the round uses
+	// SupplierInvoiceKWh. After issue it is the kWh the round used.
+	PurchasedKWh  *float64 `json:"purchased_kwh"`
+	CostTotal     *float64 `json:"cost_total"`
+	BaseRate      *float64 `json:"base_rate"`
+	MarkupPercent *float64 `json:"markup_percent"`
+	UnitPrice     *float64 `json:"unit_price"`
+	MinInvoice    *float64 `json:"min_invoice_amount"`
+	BilledKWh     *int     `json:"billed_kwh"`
+	InvoiceCount  *int     `json:"invoice_count"`
+	DueDate       *string  `json:"due_date"`
+	IssuedAt      *string  `json:"issued_at"`
+	CreatedAt     string   `json:"created_at"`
 }
 
-const roundSelect = `
+var roundSelect = `
 	SELECT r.id, r.status, r.period_start, r.period_end,
 	       EXISTS (SELECT 1 FROM power_billing_rounds p
 	                WHERE p.club_id = r.club_id AND p.status = 'issued' AND p.id <> r.id
 	                  AND p.period_end <= r.period_end),
 	       r.manual_cost::float8, r.manual_cost_note,
-	       COALESCE((SELECT SUM(b.amount) FROM power_billing_round_bank_rows b WHERE b.round_id = r.id), 0)::float8,
+	       COALESCE((SELECT SUM(b.amount) FROM power_billing_round_bank_rows b
+	                  WHERE b.round_id = r.id AND NOT ` + coveredRowSQL("b.bank_row_id") + `), 0)::float8,
 	       (SELECT COUNT(*) FROM power_billing_round_bank_rows b WHERE b.round_id = r.id)::int,
+	       COALESCE((SELECT SUM(i.amount) FROM power_billing_round_supplier_invoices i WHERE i.round_id = r.id), 0)::float8,
+	       (SELECT COUNT(*) FROM power_billing_round_supplier_invoices i WHERE i.round_id = r.id)::int,
+	       (SELECT SUM(i.kwh) FROM power_billing_round_supplier_invoices i WHERE i.round_id = r.id)::float8,
 	       r.purchased_kwh::float8, r.cost_total::float8, r.base_rate::float8, r.markup_percent::float8,
 	       r.unit_price::float8, r.min_invoice_amount::float8, r.billed_kwh, r.invoice_count, r.due_date,
 	       r.issued_at, r.created_at
@@ -138,7 +149,7 @@ func scanRound(row pgx.Row) (Round, error) {
 		created    time.Time
 	)
 	if err := row.Scan(&r.ID, &r.Status, &start, &end, &r.StartFixed, &r.ManualCost, &r.ManualCostNote,
-		&r.BankCost, &r.BankRowCount, &r.PurchasedKWh, &r.CostTotal, &r.BaseRate, &r.MarkupPercent,
+		&r.BankCost, &r.BankRowCount, &r.SupplierInvoiceCost, &r.SupplierInvoiceCount, &r.SupplierInvoiceKWh, &r.PurchasedKWh, &r.CostTotal, &r.BaseRate, &r.MarkupPercent,
 		&r.UnitPrice, &r.MinInvoice, &r.BilledKWh, &r.InvoiceCount, &due, &issued, &created); err != nil {
 		return Round{}, err
 	}
@@ -272,7 +283,8 @@ type RoundPatch struct {
 }
 
 // UpdateRound changes a draft round. Moving the period drops ticked bank
-// rows that fall outside the new cost window.
+// rows that fall outside the new cost window, and ticked supplier invoices
+// whose usage no longer overlaps it.
 func UpdateRound(ctx context.Context, tx pgx.Tx, clubID, roundID string, p RoundPatch) (before, after Round, err error) {
 	if before, err = lockDraftRound(ctx, tx, clubID, roundID); err != nil {
 		return
@@ -323,15 +335,29 @@ func UpdateRound(ctx context.Context, tx pgx.Tx, clubID, roundID string, p Round
 		clubID, before.ID, start, end, manual, note, kwh); err != nil {
 		return
 	}
-	if _, err = tx.Exec(ctx,
-		`DELETE FROM power_billing_round_bank_rows b USING bank_import_rows r
-		  WHERE b.round_id = $1 AND r.id = b.bank_row_id
-		    AND (r.row_date < $2 OR r.row_date > ($3::date + interval '`+costWindowAfter+`')::date)`,
-		before.ID, start, end); err != nil {
+	if err = dropOutsidePeriod(ctx, tx, before.ID, start, end); err != nil {
 		return
 	}
 	after, err = GetRound(ctx, tx, clubID, before.ID)
 	return
+}
+
+// dropOutsidePeriod unticks the round's bank rows outside the cost window
+// and its supplier invoices whose usage no longer overlaps the period.
+func dropOutsidePeriod(ctx context.Context, tx pgx.Tx, roundID string, start, end time.Time) error {
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM power_billing_round_bank_rows b USING bank_import_rows r
+		  WHERE b.round_id = $1 AND r.id = b.bank_row_id
+		    AND (r.row_date < $2 OR r.row_date > ($3::date + interval '`+costWindowAfter+`')::date)`,
+		roundID, start, end); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx,
+		`DELETE FROM power_billing_round_supplier_invoices p
+		  USING supplier_invoices si, power_billing_rounds pr
+		  WHERE p.round_id = $1 AND si.id = p.invoice_id AND pr.id = p.round_id
+		    AND NOT (`+invoiceOverlapSQL+`)`, roundID)
+	return err
 }
 
 // DeleteRound removes a draft round and frees its bank rows.
@@ -357,11 +383,15 @@ type BankCandidate struct {
 	// TakenBy is the other round that counts the row; such a row cannot be
 	// ticked here.
 	TakenBy *string `json:"taken_by"`
+	// InvoiceCounted: the row paid a supplier invoice a round counts, so
+	// the invoice is the cost and the row cannot be ticked (BRY-737).
+	InvoiceCounted bool `json:"invoice_counted"`
 }
 
-const candidateSQL = `
+var candidateSQL = `
 	SELECT r.id, r.row_date, (-r.amount)::float8, r.counterpart, r.description,
-	       b.round_id::text = $2, CASE WHEN b.round_id::text <> $2 THEN b.round_id END
+	       b.round_id::text = $2, CASE WHEN b.round_id::text <> $2 THEN b.round_id END,
+	       ` + coveredRowSQL("r.id") + `
 	  FROM bank_import_rows r
 	  JOIN power_billing_rounds pr ON pr.id::text = $2 AND pr.club_id = r.club_id
 	  LEFT JOIN power_billing_round_bank_rows b ON b.bank_row_id = r.id
@@ -393,7 +423,7 @@ func ListBankCandidates(ctx context.Context, q Querier, clubID, roundID string) 
 			d        time.Time
 			selected *bool
 		)
-		if err := rows.Scan(&c.ID, &d, &c.Amount, &c.Counterpart, &c.Description, &selected, &c.TakenBy); err != nil {
+		if err := rows.Scan(&c.ID, &d, &c.Amount, &c.Counterpart, &c.Description, &selected, &c.TakenBy, &c.InvoiceCounted); err != nil {
 			return nil, err
 		}
 		c.RowDate = formatDate(d)
@@ -431,6 +461,10 @@ func SetRoundBankRows(ctx context.Context, tx pgx.Tx, clubID, roundID string, id
 		}
 		if c.TakenBy != nil {
 			err = refuse(CodeBankRowTaken, "a bank row already counts in another round")
+			return
+		}
+		if c.InvoiceCounted && !c.Selected {
+			err = refuse(CodeBankRowInvoiceCounted, "a bank row paid a supplier invoice that counts in a round")
 			return
 		}
 	}
@@ -476,19 +510,22 @@ type PreviewMember struct {
 
 // Preview is what issuing the round would bill now.
 type Preview struct {
-	Round            Round           `json:"round"`
-	CostTotal        float64         `json:"cost_total"`
-	PurchasedKWh     *float64        `json:"purchased_kwh"`
-	BaseRate         *float64        `json:"base_rate"`
-	MarkupPercent    float64         `json:"markup_percent"`
-	UnitPrice        *float64        `json:"unit_price"`
-	MinInvoiceAmount float64         `json:"min_invoice_amount"`
-	Members          []PreviewMember `json:"members"`
-	InvoiceCount     int             `json:"invoice_count"`
-	BilledKWh        int             `json:"billed_kwh"`
-	TotalAmount      float64         `json:"total_amount"`
-	SkippedCount     int             `json:"skipped_count"`
-	SkippedKWh       int             `json:"skipped_kwh"`
+	Round        Round    `json:"round"`
+	CostTotal    float64  `json:"cost_total"`
+	PurchasedKWh *float64 `json:"purchased_kwh"`
+	// PurchasedKWhSource is "manual" (typed on the round), "invoices" (the
+	// ticked supplier invoices' kWh) or "" (none yet).
+	PurchasedKWhSource string          `json:"purchased_kwh_source"`
+	BaseRate           *float64        `json:"base_rate"`
+	MarkupPercent      float64         `json:"markup_percent"`
+	UnitPrice          *float64        `json:"unit_price"`
+	MinInvoiceAmount   float64         `json:"min_invoice_amount"`
+	Members            []PreviewMember `json:"members"`
+	InvoiceCount       int             `json:"invoice_count"`
+	BilledKWh          int             `json:"billed_kwh"`
+	TotalAmount        float64         `json:"total_amount"`
+	SkippedCount       int             `json:"skipped_count"`
+	SkippedKWh         int             `json:"skipped_kwh"`
 	// Missing lists what the round needs before it can be issued:
 	// "cost" and/or "purchased_kwh".
 	Missing []string `json:"missing"`
@@ -497,6 +534,23 @@ type Preview struct {
 	// compares it, so a reading added, changed or moved since the preview
 	// is caught even when the totals happen to match.
 	Fingerprint string `json:"fingerprint"`
+}
+
+// purchasedKWh is the kWh the round divides the cost by: the kWh typed on
+// the round, else the ticked supplier invoices' kWh (BRY-737). An issued
+// round stored the one it used in purchased_kwh.
+func purchasedKWh(r Round) (*float64, string) {
+	if r.PurchasedKWh != nil {
+		if r.Status == RoundIssued {
+			return r.PurchasedKWh, ""
+		}
+		return r.PurchasedKWh, "manual"
+	}
+	if r.SupplierInvoiceKWh != nil && *r.SupplierInvoiceKWh > 0 {
+		k := math.Round(*r.SupplierInvoiceKWh*1000) / 1000
+		return &k, "invoices"
+	}
+	return nil, ""
 }
 
 // LineDescription is a faktura line's text: the reading date, the kWh and,
@@ -536,20 +590,21 @@ func buildPreview(ctx context.Context, q Querier, clubID string, r Round) (Previ
 		return Preview{}, err
 	}
 	p := Preview{Round: r, MarkupPercent: s.MarkupPercent, MinInvoiceAmount: s.MinInvoiceAmount,
-		PurchasedKWh: r.PurchasedKWh, Members: []PreviewMember{}, Missing: []string{}}
+		Members: []PreviewMember{}, Missing: []string{}}
 	if r.Status == RoundIssued && r.MarkupPercent != nil && r.MinInvoice != nil {
 		p.MarkupPercent, p.MinInvoiceAmount = *r.MarkupPercent, *r.MinInvoice
 	}
-	p.CostTotal = math.Round((r.BankCost+r.ManualCost)*100) / 100
+	p.CostTotal = math.Round((r.BankCost+r.SupplierInvoiceCost+r.ManualCost)*100) / 100
 	if p.CostTotal <= 0 {
 		p.Missing = append(p.Missing, "cost")
 	}
-	if r.PurchasedKWh == nil {
+	p.PurchasedKWh, p.PurchasedKWhSource = purchasedKWh(r)
+	if p.PurchasedKWh == nil {
 		p.Missing = append(p.Missing, "purchased_kwh")
 	}
 	var unitOre int64
 	if len(p.Missing) == 0 {
-		base, unit, err := rates(ctx, q, p.CostTotal, *r.PurchasedKWh, p.MarkupPercent)
+		base, unit, err := rates(ctx, q, p.CostTotal, *p.PurchasedKWh, p.MarkupPercent)
 		if err != nil {
 			return Preview{}, err
 		}
@@ -777,10 +832,10 @@ func IssueRound(ctx context.Context, tx pgx.Tx, clubID, actorID, roundID string,
 		`UPDATE power_billing_rounds
 		    SET status = 'issued', cost_total = $3, base_rate = $4, markup_percent = $5, unit_price = $6,
 		        min_invoice_amount = $7, billed_kwh = $8, invoice_count = $9, due_date = $10,
-		        issued_at = now(), issued_by = $11, updated_at = now()
+		        issued_at = now(), issued_by = $11, purchased_kwh = $12, updated_at = now()
 		  WHERE club_id = $1 AND id = $2 AND status = 'draft'`,
 		clubID, r.ID, p.CostTotal, *p.BaseRate, p.MarkupPercent, *p.UnitPrice, p.MinInvoiceAmount,
-		p.BilledKWh, p.InvoiceCount, in.DueDate, actor); err != nil {
+		p.BilledKWh, p.InvoiceCount, in.DueDate, actor, *p.PurchasedKWh); err != nil {
 		return IssueResult{}, err
 	}
 	res.Round, err = GetRound(ctx, tx, clubID, r.ID)

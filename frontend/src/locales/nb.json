@@ -3057,7 +3057,8 @@
         "unreadable": "Klarte ikke å lese filen.",
         "upload_failed": "Klarte ikke å lagre PDF-en. Prøv igjen.",
         "too_many_files": "For mange filer i én opplasting.",
-        "upload_too_large": "Opplastingen er for stor."
+        "upload_too_large": "Opplastingen er for stor.",
+        "invoice_counted": "En strømavregning teller denne fakturaen. Fjern krysset der før du endrer beløp, kWh eller periode, eller sletter den."
       }
     }
   },
@@ -3902,7 +3903,11 @@
       "preview_changed": "Forhåndsvisningen er endret. Sjekk den igjen, og lag så fakturaene.",
       "nothing_to_bill": "Ingen medlemmer når minstebeløpet.",
       "reading_before_assignment": "Avlesningsdatoen er før medlemmet fikk tildelt uttaket. Før den på forrige bruker, eller rett tildelingsdatoen.",
-      "power_round_bank_row": "Bankraden telles som strømkostnad i en avregning og kan ikke avvises. Ta den ut av avregningen først."
+      "power_round_bank_row": "Bankraden telles som strømkostnad i en avregning og kan ikke avvises. Ta den ut av avregningen først.",
+      "bank_row_invoice_counted": "Bankraden betalte en inngående faktura som telles som kostnad. Fjern krysset på fakturaen for å telle raden.",
+      "invoice_not_candidate": "Fakturaen mangler beløp eller kWh, eller gjelder ikke forbruk i perioden.",
+      "invoice_taken": "Fakturaen telles allerede i en annen avregning.",
+      "invoice_bank_row_counted": "Bankbetalingen for fakturaen telles i en annen avregning."
     },
     "billing": {
       "settingsTitle": "Innstillinger for strømfakturering",
@@ -3957,7 +3962,13 @@
       "openFaktura": "Åpne Faktura",
       "history": "Fullførte avregninger",
       "noHistory": "Ingen avregninger ennå.",
-      "issuedSummary": "{count} fakturaer · {kwh} kWh · {price} kr/kWh · kostnad {cost} kr"
+      "issuedSummary": "{count} fakturaer · {kwh} kWh · {price} kr/kWh · kostnad {cost} kr",
+      "rowPaidInvoice": "Betalte en inngående faktura som telles som kostnad; fakturaen telles i stedet",
+      "invoicesTitle": "Inngående fakturaer",
+      "noInvoices": "Ingen lagret inngående faktura med beløp og kWh gjelder forbruk i perioden.",
+      "invoiceRowElsewhere": "Bankbetalingen telles i en annen avregning",
+      "tickedInvoiceSum": "Avkryssede fakturaer: {amount} kr, {kwh} kWh",
+      "purchasedFromInvoices": "La feltet stå tomt for å bruke {kwh} kWh fra de avkryssede fakturaene."
     }
   }
 }
