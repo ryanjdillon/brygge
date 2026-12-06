@@ -725,6 +725,11 @@ func (h *InvoiceHandler) createBulkInvoice(
 		invoicePriceItem = &id
 	}
 
+	// The Betal nå QR code's checkout order is stored with the faktura, so
+	// the PDF and the email link to the same page (BRY-741). Decided before
+	// the transaction takes the numbering lock.
+	payToken := h.newFakturaPayToken(ctx, clubID, &userID, total)
+
 	// The faktura and its lines are written in one transaction, so a line
 	// the database refuses fails this member's faktura and nothing of it is
 	// kept.
@@ -751,6 +756,7 @@ func (h *InvoiceHandler) createBulkInvoice(
 	inv.IssueDate = time.Now()
 	inv.DueDate = dueDate
 	inv.KID = kid
+	inv.PayURL = h.orderPayURL(payToken)
 	inv.Lines = pdfLines
 	pdfData, err := finance.GeneratePDF(inv)
 	if err != nil {
@@ -781,6 +787,9 @@ func (h *InvoiceHandler) createBulkInvoice(
 		); err != nil {
 			return "", 0, 0, fmt.Errorf("storing line %q: %w", sl.pdf.Description, err)
 		}
+	}
+	if err := insertFakturaOrderTx(ctx, tx, clubID, userID, invoiceID, total, payToken); err != nil {
+		return "", 0, 0, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return "", 0, 0, err

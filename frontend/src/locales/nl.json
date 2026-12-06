@@ -1453,7 +1453,11 @@
       "joinLocalUnset": "Lokale binding kan pas worden bepaald als er gemeenten zijn ingesteld",
       "automaticBookingLabel": "Automatisch boeken",
       "automaticBooking": "Automatisch boeken en afstemmen",
-      "automaticBookingHint": "Standaard uit. Als de schakelaar aan staat, boekt Brygge zelf, als “Automatisk bokføring”, betalingen die het met zekerheid kan koppelen: Vipps-betalingen met een bestelling en Vipps-uitbetalingen (met afrekening per betaling), en betalingen met KID of met factuurnummer en het juiste bedrag. Betalingen die alleen op naam te raden zijn, worden nooit geboekt; de eenduidige Vipps- en bankregels op deze pagina boeken alleen als hun eigen schakelaars aan staan. Overboekingen tussen de rekeningen van de club worden conceptboekingen die u zelf boekt. Het draait bij elke start en elke nacht; een wijziging geldt vanaf de volgende run. Wat u ongedaan maakt, wordt nooit meer automatisch geboekt, en het boekjaar moet eerst bestaan."
+      "automaticBookingHint": "Standaard uit. Als de schakelaar aan staat, boekt Brygge zelf, als “Automatisk bokføring”, betalingen die het met zekerheid kan koppelen: Vipps-betalingen met een bestelling en Vipps-uitbetalingen (met afrekening per betaling), en betalingen met KID of met factuurnummer en het juiste bedrag. Betalingen die alleen op naam te raden zijn, worden nooit geboekt; de eenduidige Vipps- en bankregels op deze pagina boeken alleen als hun eigen schakelaars aan staan. Overboekingen tussen de rekeningen van de club worden conceptboekingen die u zelf boekt. Het draait bij elke start en elke nacht; een wijziging geldt vanaf de volgende run. Wat u ongedaan maakt, wordt nooit meer automatisch geboekt, en het boekjaar moet eerst bestaan.",
+      "accentColorLabel": "Accentkleur van de faktura",
+      "accentColorHint": "De balk naast het betalingsoverzicht in de faktura-pdf. Kies een donkere kleur die op wit papier zichtbaar is.",
+      "accentColorReset": "Herstellen",
+      "accentColorInvalid": "Voer de kleur in als #rrggbb, bijvoorbeeld #0e7c7b."
     },
     "faktura": {
       "draft": {

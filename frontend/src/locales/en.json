@@ -2275,7 +2275,7 @@
       "fakturaTab": "Faktura",
       "bankAccountsTab": "Bank accounts",
       "fakturaLogoLabel": "Faktura logo",
-      "fakturaLogoHint": "PNG or JPEG, max 2 MB. Used on the faktura PDF (rasterized).",
+      "fakturaLogoHint": "PNG or JPEG, max 2 MB. The faktura PDF uses the website logo (SVG) when the club has one, and this logo when not.",
       "kidMethodLabel": "KID check-digit method",
       "kidMethodHint": "Must match the club's OCR/Nets agreement. Modulo 11 is the Norwegian OCR-giro default. This only affects newly generated KIDs — use «New KID» on the Sent tab to reissue existing unpaid invoices.",
       "kidMethodMod11": "Modulo 11 (default)",
@@ -2333,7 +2333,11 @@
       "joinLocalUnset": "Local residency cannot be decided until municipalities are set",
       "automaticBookingLabel": "Automatic booking",
       "automaticBooking": "Book and reconcile automatically",
-      "automaticBookingHint": "Off by default. When the switch is on, Brygge itself books, as “Automatisk bokføring”, payments it can match with certainty: Vipps payments with an order and Vipps payouts (with settlement per payment), and payments with a KID or with the faktura number and the right amount. Payments that could only be guessed from the name are never booked; the unambiguous Vipps and bank rules on this page book only when their own switches are on. Transfers between the club's accounts become draft bilag for you to post. It runs at every start and every night, and a change takes effect from the next run. What you undo is never booked automatically again, and the fiscal year must exist first."
+      "automaticBookingHint": "Off by default. When the switch is on, Brygge itself books, as “Automatisk bokføring”, payments it can match with certainty: Vipps payments with an order and Vipps payouts (with settlement per payment), and payments with a KID or with the faktura number and the right amount. Payments that could only be guessed from the name are never booked; the unambiguous Vipps and bank rules on this page book only when their own switches are on. Transfers between the club's accounts become draft bilag for you to post. It runs at every start and every night, and a change takes effect from the next run. What you undo is never booked automatically again, and the fiscal year must exist first.",
+      "accentColorLabel": "Faktura accent colour",
+      "accentColorHint": "The bar beside the payment summary on the faktura PDF. Pick a dark colour that shows on white paper.",
+      "accentColorReset": "Reset",
+      "accentColorInvalid": "Enter the colour as #rrggbb, for example #0e7c7b."
     },
     "bankAccounts": {
       "title": "Bank accounts",

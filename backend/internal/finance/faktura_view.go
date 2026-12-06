@@ -11,6 +11,7 @@ import (
 type fakturaView struct {
 	Accent        string      `json:"accent"`
 	Logo          string      `json:"logo,omitempty"` // file name in the compile root
+	QR            *viewQR     `json:"qr,omitempty"`
 	Title         string      `json:"title"`
 	Number        string      `json:"number"`
 	Seller        viewSeller  `json:"seller"`
@@ -60,6 +61,12 @@ type viewSummary struct {
 	KIDNote *viewKIDNote `json:"kid_note,omitempty"`
 }
 
+type viewQR struct {
+	File  string `json:"file"`
+	Label string `json:"label"`
+	Hint  string `json:"hint"`
+}
+
 // docKind is what the document asks of the recipient.
 type docKind int
 
@@ -93,6 +100,12 @@ func kindOf(inv Invoice, total float64) docKind {
 	default:
 		return kindPayable
 	}
+}
+
+// showsQR reports whether the document prints the Betal nå QR code: only a
+// faktura that asks for payment, and only when the caller passed a pay link.
+func showsQR(inv Invoice) bool {
+	return inv.PayURL != "" && kindOf(inv, invoiceTotal(inv)) == kindPayable
 }
 
 func nonEmpty(xs ...string) []string {
@@ -139,9 +152,9 @@ func buildLines(lines []InvoiceLine) []viewLine {
 	return out
 }
 
-// buildView maps an Invoice to the template's data. logoFile is the name of
-// the logo in the compile root ("" = none).
-func buildView(inv Invoice, logoFile string) fakturaView {
+// buildView maps an Invoice to the template's data. logoFile and qrFile are
+// the names of those files in the compile root ("" = none).
+func buildView(inv Invoice, logoFile, qrFile string) fakturaView {
 	total := invoiceTotal(inv)
 	kind := kindOf(inv, total)
 
@@ -150,6 +163,9 @@ func buildView(inv Invoice, logoFile string) fakturaView {
 		Logo:   logoFile,
 		Number: strconv.Itoa(inv.InvoiceNumber),
 		Total:  formatNOK(total),
+	}
+	if c, ok := NormalizeAccentColor(inv.AccentColor); ok {
+		v.Accent = c
 	}
 
 	orgNr := ""
@@ -206,6 +222,9 @@ func buildView(inv Invoice, logoFile string) fakturaView {
 			v.Summary.KIDNote = &viewKIDNote{Title: KIDFallbackTitle, Text: KIDFallbackText(inv.InvoiceNumber)}
 		}
 		v.TotalLabel = "Å betale"
+		if qrFile != "" {
+			v.QR = &viewQR{File: qrFile, Label: "Betal nå", Hint: "Skann for å betale på nett"}
+		}
 	}
 	if inv.OrgRecipient != nil && inv.OrgRecipient.TheirRef != "" {
 		v.Facts = append(v.Facts, viewFact{Label: "Deres ref.", Value: inv.OrgRecipient.TheirRef})

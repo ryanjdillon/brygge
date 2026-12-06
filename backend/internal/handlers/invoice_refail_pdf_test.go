@@ -71,7 +71,7 @@ func TestRefailInvoicePDFIsSettled(t *testing.T) {
 				t.Errorf("%s: PDF lacks %q", stage, want)
 			}
 		}
-		for _, unwanted := range []string{"TIL KONTO", "KID", "Forfallsdato", "Å BETALE", "Kreditnota"} {
+		for _, unwanted := range []string{"TIL KONTO", "KID", "Forfallsdato", "Å BETALE", "Kreditnota", "Betal nå"} {
 			if strings.Contains(text, unwanted) {
 				t.Errorf("%s: PDF shows %q", stage, unwanted)
 			}

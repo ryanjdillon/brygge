@@ -46,7 +46,7 @@ func TestRefundCreditNotePDFAsksForNothing(t *testing.T) {
 			t.Errorf("credit note PDF lacks %q", want)
 		}
 	}
-	for _, unwanted := range []string{"Fakturadato", "TIL KONTO", "KID", "Forfallsdato", "Å BETALE"} {
+	for _, unwanted := range []string{"Fakturadato", "TIL KONTO", "KID", "Forfallsdato", "Å BETALE", "Betal nå"} {
 		if strings.Contains(text, unwanted) {
 			t.Errorf("credit note PDF shows %q", unwanted)
 		}

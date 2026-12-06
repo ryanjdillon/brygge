@@ -135,19 +135,8 @@ func (h *InvoiceHandler) ensureFakturaOrderToken(ctx context.Context, clubID, in
 	}
 	defer tx.Rollback(ctx)
 
-	var orderID string
-	if err := tx.QueryRow(ctx,
-		`INSERT INTO orders (club_id, user_id, total_amount, token) VALUES ($1, $2, $3, $4) RETURNING id`,
-		clubID, userID, total, token,
-	).Scan(&orderID); err != nil {
+	if err := insertFakturaOrderTx(ctx, tx, clubID, userID, invoiceID, total, token); err != nil {
 		h.log.Error().Err(err).Str("invoice_id", invoiceID).Msg("order pay: insert order failed")
-		return ""
-	}
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO order_sources (order_id, invoice_id) VALUES ($1, $2)`,
-		orderID, invoiceID,
-	); err != nil {
-		h.log.Error().Err(err).Str("invoice_id", invoiceID).Msg("order pay: insert source failed")
 		return ""
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -155,6 +144,59 @@ func (h *InvoiceHandler) ensureFakturaOrderToken(ctx context.Context, clubID, in
 		return ""
 	}
 	return token
+}
+
+// insertFakturaOrderTx stores the faktura's checkout order with token: an
+// orders row and the order_sources link to the invoice. An empty token
+// (no pay link) stores nothing.
+func insertFakturaOrderTx(ctx context.Context, tx pgx.Tx, clubID, userID, invoiceID string, total float64, token string) error {
+	if token == "" {
+		return nil
+	}
+	var orderID string
+	if err := tx.QueryRow(ctx,
+		`INSERT INTO orders (club_id, user_id, total_amount, token) VALUES ($1, $2, $3, $4) RETURNING id`,
+		clubID, userID, total, token,
+	).Scan(&orderID); err != nil {
+		return fmt.Errorf("insert order: %w", err)
+	}
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO order_sources (order_id, invoice_id) VALUES ($1, $2)`,
+		orderID, invoiceID,
+	); err != nil {
+		return fmt.Errorf("insert order source: %w", err)
+	}
+	return nil
+}
+
+// newFakturaPayToken is ensureFakturaOrderToken for a faktura that is not
+// stored yet: the create paths render the PDF, with its Betal nå QR code,
+// before the invoice row exists (BRY-741). It applies the same rules to the
+// new faktura (a member to bill, a provider configured, a total above zero,
+// within the club's online_max_amount, a provider that charges that amount)
+// and returns a fresh token, or "" when the faktura gets no pay link. The
+// caller stores the order with insertFakturaOrderTx in the faktura's
+// transaction, so the QR code and the email link are the same page.
+func (h *InvoiceHandler) newFakturaPayToken(ctx context.Context, clubID string, userID *string, total float64) string {
+	if userID == nil || *userID == "" || !h.providers.Configured() || toOre(total) <= 0 {
+		return ""
+	}
+	var capKr *float64
+	if err := h.db.QueryRow(ctx,
+		`SELECT online_max_amount FROM clubs WHERE id = $1`, clubID,
+	).Scan(&capKr); err != nil {
+		// No QR code rather than one the cap may forbid; the email's pay
+		// link is decided again at send.
+		h.log.Error().Err(err).Str("club_id", clubID).Msg("faktura pay token: load cap failed")
+		return ""
+	}
+	if capKr != nil && total > *capKr {
+		return ""
+	}
+	if len(h.providersFor(toOre(total))) == 0 {
+		return ""
+	}
+	return genCheckoutToken()
 }
 
 // onlinePaymentAllowedExpr is the tri-state rule deciding whether an invoice may

@@ -473,16 +473,25 @@ type clubInvoiceFields struct {
 	Address        string
 	Website        string
 	TreasurerEmail string
-	// FakturaLogo* is the PNG or JPEG uploaded for the faktura.
+	// SiteLogo* is the club's website logo (SVG only), the faktura's first
+	// choice; FakturaLogo* the PNG or JPEG uploaded for the faktura, its
+	// fallback (BRY-741).
+	SiteLogoData    []byte
+	SiteLogoMIME    string
 	FakturaLogoData []byte
 	FakturaLogoMIME string
-	BankAccount     string
-	KIDMethod       string
+	// AccentColor is clubs.faktura_accent_color ("" = Brygge teal).
+	AccentColor string
+	BankAccount string
+	KIDMethod   string
 }
 
 // logos lists the club's logos in the order the faktura tries them.
 func (f *clubInvoiceFields) logos() []finance.Logo {
 	var out []finance.Logo
+	if len(f.SiteLogoData) > 0 {
+		out = append(out, finance.Logo{Data: f.SiteLogoData, MIME: f.SiteLogoMIME})
+	}
 	if len(f.FakturaLogoData) > 0 {
 		out = append(out, finance.Logo{Data: f.FakturaLogoData, MIME: f.FakturaLogoMIME})
 	}
@@ -499,6 +508,7 @@ func (f *clubInvoiceFields) sellerInvoice() finance.Invoice {
 		Website:        f.Website,
 		TreasurerEmail: f.TreasurerEmail,
 		Logos:          f.logos(),
+		AccentColor:    f.AccentColor,
 		BankAccount:    f.BankAccount,
 	}
 }
@@ -516,12 +526,14 @@ func loadClubInvoiceFields(ctx context.Context, db pgxQuerier, clubID string) (*
 		            LIMIT 1),
 		          bank_account, ''),
 		        COALESCE(website_url, ''), COALESCE(treasurer_email, ''),
+		        site_logo_data, COALESCE(site_logo_mime, ''),
 		        faktura_logo_data, COALESCE(faktura_logo_mime, ''),
+		        COALESCE(faktura_accent_color, ''),
 		        COALESCE(kid_check_method, 'mod11')
 		   FROM clubs WHERE id = $1`,
 		clubID,
 	).Scan(&f.Name, &f.OrgNumber, &f.Address, &f.BankAccount, &f.Website, &f.TreasurerEmail,
-		&f.FakturaLogoData, &f.FakturaLogoMIME, &f.KIDMethod)
+		&f.SiteLogoData, &f.SiteLogoMIME, &f.FakturaLogoData, &f.FakturaLogoMIME, &f.AccentColor, &f.KIDMethod)
 	if err != nil {
 		return nil, err
 	}
@@ -562,6 +574,7 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 		issueDate     time.Time
 		dueDate       time.Time
 		kid           string
+		total         float64
 		creditNote    bool
 		creditsNumber int
 		cardRefund    bool
@@ -583,7 +596,7 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 		        COALESCE(i.recipient_their_ref, ''),
 		        i.issue_date, i.due_date, COALESCE(i.kid_number, ''),
 		        i.pdf_data, i.import_source IS NOT NULL,
-		        i.total_amount < 0,
+		        i.total_amount, i.total_amount < 0,
 		        COALESCE(
 		          (SELECT o.invoice_number FROM invoices o WHERE o.id = i.credits_invoice_id),
 		          (SELECT o.invoice_number FROM refund_documents rd JOIN invoices o ON o.id = rd.invoice_id
@@ -597,7 +610,7 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 		invoiceID, clubID,
 	).Scan(&invoiceNumber, &userID, &memberName, &street, &postalCode, &city,
 		&recipientKind, &orgName, &orgNumber, &orgAddress, &orgContact, &orgTheirRef,
-		&issueDate, &dueDate, &kid, &st.existingPDF, &st.imported, &creditNote, &creditsNumber, &cardRefund, &settled)
+		&issueDate, &dueDate, &kid, &st.existingPDF, &st.imported, &total, &creditNote, &creditsNumber, &cardRefund, &settled)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, errors.New("not found")
@@ -637,6 +650,12 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 	inv.CardRefund = creditNote && cardRefund
 	inv.Settled = !creditNote && settled
 	inv.Lines = lines
+	// The QR code links to the same Betal nå page as the faktura email, so
+	// it follows the same rules: within the club's online_max_amount, a
+	// provider configured. Nothing that asks for no payment gets one.
+	if !inv.CreditNote && !inv.Settled && !st.imported && toOre(total) > 0 {
+		inv.PayURL = h.orderPayURL(h.ensureFakturaOrderToken(ctx, clubID, invoiceID, true))
+	}
 	st.inv = inv
 	return &st, nil
 }

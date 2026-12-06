@@ -1453,7 +1453,11 @@
       "joinLocalUnset": "La residenza locale non può essere determinata finché non sono impostati i comuni",
       "automaticBookingLabel": "Contabilizzazione automatica",
       "automaticBooking": "Contabilizza e riconcilia automaticamente",
-      "automaticBookingHint": "Disattivato per impostazione predefinita. Quando l'interruttore è attivo, Brygge contabilizza da solo, come «Automatisk bokføring», i pagamenti che può abbinare con certezza: pagamenti Vipps con un ordine e versamenti Vipps (con regolamento per pagamento), oltre ai pagamenti con KID o con numero di fattura e importo corretto. I pagamenti che si potrebbero solo indovinare dal nome non vengono mai contabilizzati; le regole Vipps e bancarie univoche di questa pagina contabilizzano solo quando i relativi interruttori sono attivi. I trasferimenti tra i conti del club diventano bozze di registrazione da confermare. Viene eseguito a ogni avvio e ogni notte; una modifica vale dalla prossima esecuzione. Ciò che annulli non viene mai più contabilizzato automaticamente, e l'esercizio deve prima esistere."
+      "automaticBookingHint": "Disattivato per impostazione predefinita. Quando l'interruttore è attivo, Brygge contabilizza da solo, come «Automatisk bokføring», i pagamenti che può abbinare con certezza: pagamenti Vipps con un ordine e versamenti Vipps (con regolamento per pagamento), oltre ai pagamenti con KID o con numero di fattura e importo corretto. I pagamenti che si potrebbero solo indovinare dal nome non vengono mai contabilizzati; le regole Vipps e bancarie univoche di questa pagina contabilizzano solo quando i relativi interruttori sono attivi. I trasferimenti tra i conti del club diventano bozze di registrazione da confermare. Viene eseguito a ogni avvio e ogni notte; una modifica vale dalla prossima esecuzione. Ciò che annulli non viene mai più contabilizzato automaticamente, e l'esercizio deve prima esistere.",
+      "accentColorLabel": "Colore di accento della faktura",
+      "accentColorHint": "La barra accanto al riepilogo del pagamento nel PDF della faktura. Scegli un colore scuro, visibile su carta bianca.",
+      "accentColorReset": "Ripristina",
+      "accentColorInvalid": "Inserisci il colore come #rrggbb, ad esempio #0e7c7b."
     },
     "faktura": {
       "draft": {

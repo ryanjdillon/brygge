@@ -464,6 +464,17 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
+	// The Betal nå QR code's checkout order is stored with the faktura below,
+	// so the PDF and the email link to the same page (BRY-741).
+	var payUserID *string
+	if req.UserID != "" {
+		payUserID = &req.UserID
+	}
+	payToken := ""
+	if !isCreditTotal(total) {
+		payToken = h.newFakturaPayToken(ctx, claims.ClubID, payUserID, total)
+	}
+
 	// The PDF prints the number and KID, which are only known once the
 	// faktura is numbered under the club's numbering lock.
 	renderPDF := func(number int, kid string) ([]byte, error) {
@@ -476,6 +487,7 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 		inv.DueDate = dueDate
 		inv.KID = kid
 		inv.CreditNote = isCreditTotal(total)
+		inv.PayURL = h.orderPayURL(payToken)
 		inv.Lines = pdfLines
 		return finance.GeneratePDF(inv)
 	}
@@ -542,6 +554,13 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 		h.log.Error().Err(err).Msg("failed to store invoice")
 		Error(w, http.StatusInternalServerError, "internal error")
 		return
+	}
+	if payToken != "" {
+		if err := insertFakturaOrderTx(ctx, tx, claims.ClubID, *payUserID, created.ID, created.Total, payToken); err != nil {
+			h.log.Error().Err(err).Msg("failed to store invoice checkout order")
+			Error(w, http.StatusInternalServerError, "internal error")
+			return
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		h.log.Error().Err(err).Msg("failed to commit invoice")

@@ -2155,7 +2155,7 @@
       "fakturaTab": "Faktura",
       "bankAccountsTab": "Bankkontoar",
       "fakturaLogoLabel": "Faktura-logo",
-      "fakturaLogoHint": "PNG eller JPEG, maks 2 MB. Blir brukt på faktura-PDF (skalerast som rasterbilete).",
+      "fakturaLogoHint": "PNG eller JPEG, maks 2 MB. Faktura-PDF-en brukar nettstadlogoen (SVG) når laget har ein, elles denne logoen.",
       "kidMethodLabel": "KID-kontrollmetode",
       "kidMethodHint": "Må stemme med klubben si OCR-/Nets-avtale. Modulo 11 er standard for norske OCR-giro. Endringa gjeld berre nye KID-nummer — bruk «Ny KID» på Sendt-fana for å gje eksisterande ubetalte fakturaer nytt nummer.",
       "kidMethodMod11": "Modulo 11 (standard)",
@@ -2213,7 +2213,11 @@
       "joinLocalUnset": "Lokal tilhøyrsle kan ikkje avgjerast før kommunar er sette",
       "automaticBookingLabel": "Automatisk bokføring",
       "automaticBooking": "Bokfør og avstem automatisk",
-      "automaticBookingHint": "Av som standard. Når brytaren er på, bokfører Brygge sjølv, som «Automatisk bokføring», betalingar som kan koplast sikkert: Vipps-betalingar med ein ordre og Vipps-utbetalingar (med oppgjer per betaling), og betalingar med KID eller med fakturanummer og rett beløp. Betalingar som berre kan gjettast ut frå namnet, blir aldri bokførte; dei eintydige reglane for Vipps og bank på denne sida bokfører berre når brytarane for dei er på. Overføringar mellom kontoane til klubben blir kladdbilag som du bokfører sjølv. Det køyrer ved kvar oppstart og kvar natt, og ei endring gjeld frå neste køyring. Det du angrar, blir aldri bokført automatisk igjen, og rekneskapsåret må vere oppretta først."
+      "automaticBookingHint": "Av som standard. Når brytaren er på, bokfører Brygge sjølv, som «Automatisk bokføring», betalingar som kan koplast sikkert: Vipps-betalingar med ein ordre og Vipps-utbetalingar (med oppgjer per betaling), og betalingar med KID eller med fakturanummer og rett beløp. Betalingar som berre kan gjettast ut frå namnet, blir aldri bokførte; dei eintydige reglane for Vipps og bank på denne sida bokfører berre når brytarane for dei er på. Overføringar mellom kontoane til klubben blir kladdbilag som du bokfører sjølv. Det køyrer ved kvar oppstart og kvar natt, og ei endring gjeld frå neste køyring. Det du angrar, blir aldri bokført automatisk igjen, og rekneskapsåret må vere oppretta først.",
+      "accentColorLabel": "Aksentfarge på faktura",
+      "accentColorHint": "Streken ved sida av betalingsboksen på faktura-PDF-en. Vel ein mørk farge som syner på kvitt papir.",
+      "accentColorReset": "Tilbakestill",
+      "accentColorInvalid": "Skriv fargen som #rrggbb, til dømes #0e7c7b."
     },
     "bankAccounts": {
       "title": "Bankkontoar",

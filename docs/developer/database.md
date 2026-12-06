@@ -561,6 +561,12 @@ in `backend/migrations/` for the source of truth. The high-level shape:
   `purchased_kwh` stays NULL while it uses the invoices' kWh and is set at
   issue to the kWh used. Not readable by `brygge_dev_ro`. See
   [invariants.md](reference/invariants.md#a-power-reading-is-billed-once-and-a-bank-row-counts-in-one-power-round).
+
+- **Faktura accent colour.** 000152 (BRY-741, [ACC-20](../adr/accounting.md#acc-20-the-faktura-pdf-uses-the-clubs-website-logo-a-per-club-accent-colour-and-a-betal-nå-qr-code-within-the-online-payment-cap))
+  adds nullable `clubs.faktura_accent_color` (TEXT, CHECK
+  `clubs_faktura_accent_color_hex`: NULL or lower-case `#rrggbb`). NULL means
+  Brygge teal; no club gets another club's colour. It passes through the
+  `brygge_dev_ro` view.
 - **Audit identity scrub.** 000124 (BRY-536) is a data-only migration, no
   schema change: it removes the identity keys (`audit.MemberPIIKeys`) from
   `audit_log.details` of rows about members who are already erased (an
