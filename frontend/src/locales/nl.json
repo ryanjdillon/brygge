@@ -2154,7 +2154,8 @@
         "no_text": "Brygge kon de tekst van deze pdf niet lezen (een scan, of een bestand dat het niet kan openen). Vul de velden met de hand in.",
         "timeout": "Het lezen van deze pdf duurde te lang en is gestopt. Vul de velden met de hand in.",
         "failed": "Het lezen van deze pdf is gestopt (het bestand is beschadigd of te groot). Vul de velden met de hand in."
-      }
+      },
+      "voucherFailed": "geboekt als boekstuk {number}, maar de pdf kon niet worden bijgevoegd. Voeg hem toe op de pagina Bilag."
     }
   },
   "projects": {

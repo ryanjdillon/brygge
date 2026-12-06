@@ -241,7 +241,7 @@ type SupplierInvoiceConfirmOutcome struct {
 	Code      string                        `json:"code,omitempty"`
 	Error     string                        `json:"error,omitempty"`
 	Result    *SupplierInvoiceConfirmResult `json:"result,omitempty"`
-	Voucher   string                        `json:"voucher,omitempty" enum:"attached,kept,none" doc:"attached: the PDF is now the bilag's voucher; kept: the bilag had one; none: no voucher allowed (reference year)."`
+	Voucher   string                        `json:"voucher,omitempty" enum:"attached,kept,none,failed" doc:"attached: the PDF is now the bilag's voucher; kept: the bilag had one; none: no voucher allowed (reference year); failed: the booking stands but the PDF copy could not be stored or linked."`
 }
 
 type SupplierInvoiceConfirmResponse struct {

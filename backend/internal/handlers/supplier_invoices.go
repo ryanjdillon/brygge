@@ -570,7 +570,9 @@ type confirmOutcome struct {
 	Error     string                         `json:"error,omitempty"`
 	Result    *supplierinvoice.ConfirmResult `json:"result,omitempty"`
 	// Voucher: attached (the PDF is now the bilag's voucher), kept (the
-	// bilag had one) or none (a reference year).
+	// bilag had one), none (a reference year) or failed (the copy could not
+	// be stored or linked; the bilag stands without a voucher, and the
+	// treasurer attaches the PDF on the Bilag page).
 	Voucher string `json:"voucher,omitempty"`
 }
 
@@ -609,6 +611,42 @@ func (h *SupplierInvoiceHandler) HandleConfirm(w http.ResponseWriter, r *http.Re
 	JSON(w, http.StatusOK, map[string]any{"results": out})
 }
 
+// attachVoucher copies the invoice PDF into the booked bilag's folder and
+// links it as the voucher, after the booking committed: the object store
+// is never called while the booking's locks (the bank row, the bilag
+// number) are held. A copy that is not linked (the bilag got a voucher
+// meanwhile, or the link failed) is deleted again. It returns the voucher
+// outcome and the linked key.
+func (h *SupplierInvoiceHandler) attachVoucher(ctx context.Context, clubID string, inv supplierinvoice.Invoice,
+	res supplierinvoice.ConfirmResult, pdf []byte,
+) (string, string) {
+	if !res.NeedsVoucher {
+		if res.Linked {
+			return "kept", ""
+		}
+		return "none", ""
+	}
+	key := journalAttachmentPrefix(clubID, res.JournalEntryID) + uuid.NewString() + "-" + inv.PDFFilename
+	if err := h.s3.Upload(ctx, key, bytes.NewReader(pdf), int64(len(pdf)), "application/pdf"); err != nil {
+		h.log.Error().Err(err).Str("invoice_id", inv.ID).Msg("supplier invoice confirm: store voucher")
+		return "failed", ""
+	}
+	var linked bool
+	err := h.inTx(ctx, func(ctx context.Context, tx pgx.Tx) (err error) {
+		linked, err = supplierinvoice.LinkVoucherTx(ctx, tx, clubID, res.JournalEntryID, key)
+		return err
+	})
+	if err != nil || !linked {
+		h.removeObject(ctx, key)
+		if err != nil {
+			h.log.Error().Err(err).Str("invoice_id", inv.ID).Msg("supplier invoice confirm: link voucher")
+			return "failed", ""
+		}
+		return "kept", ""
+	}
+	return "attached", key
+}
+
 func refusedConfirm(id string, err error) confirmOutcome {
 	var refused *supplierinvoice.Error
 	if errors.As(err, &refused) {
@@ -636,44 +674,18 @@ func (h *SupplierInvoiceHandler) confirmOne(r *http.Request, claims *auth.Claims
 		return confirmOutcome{InvoiceID: inv.ID, Status: "refused", Code: "voucher_unavailable", Error: "the invoice PDF could not be read"}
 	}
 
-	var (
-		res        supplierinvoice.ConfirmResult
-		voucherKey string
-		voucher    = "kept"
-	)
+	var res supplierinvoice.ConfirmResult
 	err = h.inTx(ctx, func(ctx context.Context, tx pgx.Tx) (err error) {
-		if res, err = supplierinvoice.Confirm(ctx, tx, claims.ClubID, claims.UserID, inv.ID, it.BankRowID); err != nil {
-			return err
-		}
-		if !res.NeedsVoucher {
-			if !res.Linked {
-				voucher = "none"
-			}
-			return nil
-		}
-		key := journalAttachmentPrefix(claims.ClubID, res.JournalEntryID) + uuid.NewString() + "-" + inv.PDFFilename
-		if err = h.s3.Upload(ctx, key, bytes.NewReader(pdf), int64(len(pdf)), "application/pdf"); err != nil {
-			return fmt.Errorf("store voucher: %w", err)
-		}
-		voucherKey = key
-		linked, err := supplierinvoice.LinkVoucherTx(ctx, tx, claims.ClubID, res.JournalEntryID, key)
-		if err != nil {
-			return err
-		}
-		if linked {
-			voucher = "attached"
-		}
-		return nil
+		res, err = supplierinvoice.Confirm(ctx, tx, claims.ClubID, claims.UserID, inv.ID, it.BankRowID)
+		return err
 	})
 	if err != nil {
-		if voucherKey != "" {
-			h.removeObject(ctx, voucherKey)
-		}
 		if supplierinvoice.CodeOf(err) == "" {
 			h.log.Error().Err(err).Str("invoice_id", inv.ID).Msg("supplier invoice confirm")
 		}
 		return refusedConfirm(inv.ID, err)
 	}
+	voucher, voucherKey := h.attachVoucher(ctx, claims.ClubID, inv, res, pdf)
 
 	status := "booked"
 	if res.Linked {

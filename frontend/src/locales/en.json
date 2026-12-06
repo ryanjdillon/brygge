@@ -3068,7 +3068,8 @@
         "no_text": "Brygge could not read the text of this PDF (a scan, or a file it cannot open). Fill in the fields by hand.",
         "timeout": "Reading this PDF took too long and was stopped. Fill in the fields by hand.",
         "failed": "Reading this PDF was stopped (the file is broken or too large to read). Fill in the fields by hand."
-      }
+      },
+      "voucherFailed": "booked as bilag {number}, but the PDF could not be attached. Attach it on the Bilag page."
     }
   },
   "projects": {

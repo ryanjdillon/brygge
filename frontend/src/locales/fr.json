@@ -2153,7 +2153,8 @@
         "no_text": "Brygge n'a pas pu lire le texte de ce PDF (un scan, ou un fichier qu'il ne peut pas ouvrir). Remplissez les champs à la main.",
         "timeout": "La lecture de ce PDF a pris trop de temps et a été arrêtée. Remplissez les champs à la main.",
         "failed": "La lecture de ce PDF a été arrêtée (fichier endommagé ou trop volumineux). Remplissez les champs à la main."
-      }
+      },
+      "voucherFailed": "comptabilisée comme pièce {number}, mais le PDF n'a pas pu être joint. Joignez-le sur la page Bilag."
     }
   },
   "projects": {
