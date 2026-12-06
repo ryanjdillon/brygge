@@ -54,9 +54,9 @@ jobs:
       REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with:
-          go-version: "1.27"
+      # The dev shell carries Go and what the faktura PDF tests run: typst,
+      # its fonts (BRYGGE_TYPST, BRYGGE_FAKTURA_FONTS) and pdftotext (BRY-739).
+      - uses: DeterminateSystems/nix-installer-action@9383ce2bf08796b65508822f5982f49151badc4e # main
       # Every test commits into its own database; on a disposable server the
       # fsync and WAL-flush waits are pure cost. ALTER SYSTEM cannot run in a
       # transaction block, hence one -c per statement.
@@ -71,12 +71,12 @@ jobs:
       # under the race detector, and the summary below reports statement
       # coverage, which set gives exactly.
       - name: Run tests with coverage
-        run: cd backend && go test -timeout 20m -coverprofile=coverage.out -covermode=set ./...
+        run: nix develop --command bash -c 'cd backend && go test -timeout 20m -coverprofile=coverage.out -covermode=set ./...'
       - name: Coverage summary
         run: |
           cd backend
-          go tool cover -func=coverage.out | tail -1
-          COVERAGE=$(go tool cover -func=coverage.out | tail -1 | awk '{print $3}' | tr -d '%')
+          nix develop .. --command go tool cover -func=coverage.out | tail -1
+          COVERAGE=$(nix develop .. --command go tool cover -func=coverage.out | tail -1 | awk '{print $3}' | tr -d '%')
           echo "Total coverage: ${COVERAGE}%"
           echo "## Go Test Coverage: ${COVERAGE}%" >> $GITHUB_STEP_SUMMARY
 

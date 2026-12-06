@@ -3,6 +3,10 @@
   buildGoModule,
   buildNpmPackage,
   nodejs_22,
+  runCommand,
+  typst,
+  inter,
+  dejavu_fonts,
 }:
 
 let
@@ -33,6 +37,15 @@ let
       runHook postInstall
     '';
   };
+
+  # The faktura PDF renderer (BRY-739) runs typst with only these fonts
+  # (--ignore-system-fonts). Copied, not linked, so the closure holds the two
+  # files and not all of inter and dejavu_fonts.
+  fakturaFonts = runCommand "brygge-faktura-fonts" { } ''
+    mkdir -p $out
+    cp ${inter}/share/fonts/truetype/Inter.ttc $out/
+    cp ${dejavu_fonts}/share/fonts/truetype/DejaVuSansMono.ttf $out/
+  '';
 
   # Shared Go build attributes for every brygge binary.
   goCommon = {
@@ -87,12 +100,20 @@ buildGoModule (
 
     subPackages = [ "cmd/api" ];
 
+    # The faktura PDF renderer finds typst and its fonts at these store
+    # paths; the strings in the binary make both runtime dependencies of
+    # the package (BRY-739). BRYGGE_TYPST / BRYGGE_FAKTURA_FONTS override.
+    ldflags = goCommon.ldflags ++ [
+      "-X github.com/brygge-klubb/brygge/internal/finance.typstBin=${typst}/bin/typst"
+      "-X github.com/brygge-klubb/brygge/internal/finance.fakturaFonts=${fakturaFonts}"
+    ];
+
     postInstall = ''
       mv $out/bin/api $out/bin/brygge
     '';
 
     passthru = {
-      inherit frontend tools;
+      inherit frontend tools fakturaFonts typst;
       migrations = "${migrationsSrc}";
     };
 

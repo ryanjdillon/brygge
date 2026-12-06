@@ -1,41 +1,21 @@
 package handlers
 
 import (
-	"bytes"
-	"compress/zlib"
 	"context"
-	"io"
 	"strings"
 	"testing"
 	"time"
 
 	bcast "github.com/brygge-klubb/brygge/internal/broadcast"
 	"github.com/brygge-klubb/brygge/internal/testutil/fin"
+	"github.com/brygge-klubb/brygge/internal/testutil/pdftext"
 )
 
-// pdfContentText inflates every content stream of a PDF so tests can look for
-// the text drawn on its pages.
-func pdfContentText(pdf []byte) string {
-	var out strings.Builder
-	rest := pdf
-	for {
-		start := bytes.Index(rest, []byte("stream\n"))
-		if start < 0 {
-			return out.String()
-		}
-		rest = rest[start+len("stream\n"):]
-		end := bytes.Index(rest, []byte("endstream"))
-		if end < 0 {
-			return out.String()
-		}
-		if r, err := zlib.NewReader(bytes.NewReader(rest[:end])); err == nil {
-			b, _ := io.ReadAll(r)
-			out.Write(b)
-		} else {
-			out.Write(rest[:end])
-		}
-		rest = rest[end:]
-	}
+// pdfContentText is the text a PDF shows, with plain spaces and "-" (see
+// pdftext.Plain).
+func pdfContentText(t *testing.T, pdf []byte) string {
+	t.Helper()
+	return pdftext.Plain(t, pdf)
 }
 
 func (f *creditFixture) storedPDFText(t *testing.T, id string) string {
@@ -44,7 +24,7 @@ func (f *creditFixture) storedPDFText(t *testing.T, id string) string {
 	if err := f.club.Pool.QueryRow(context.Background(), `SELECT pdf_data FROM invoices WHERE id = $1`, id).Scan(&pdf); err != nil {
 		t.Fatal(err)
 	}
-	return pdfContentText(pdf)
+	return pdfContentText(t, pdf)
 }
 
 // The PDF of a credit note a card refund issued is a Kreditnota that asks for
@@ -60,12 +40,12 @@ func TestRefundCreditNotePDFAsksForNothing(t *testing.T) {
 		t.Fatalf("send: %v", err)
 	}
 	text := f.storedPDFText(t, note.ID)
-	for _, want := range []string{"(Kreditnota)", "Kreditnotanummer:", "Kreditbel", "Ingen betaling kreves.", "refunderes til kortet"} {
+	for _, want := range []string{"Kreditnota", "Kreditnotadato", "KREDITERT BELØP", "Ingen betaling kreves.", "refunderes til kortet"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("credit note PDF lacks %q", want)
 		}
 	}
-	for _, unwanted := range []string{"(Faktura)", "Kontonummer", "KID", "Forfallsdato", "Vennligst"} {
+	for _, unwanted := range []string{"Fakturadato", "TIL KONTO", "KID", "Forfallsdato", "Å BETALE"} {
 		if strings.Contains(text, unwanted) {
 			t.Errorf("credit note PDF shows %q", unwanted)
 		}
@@ -79,7 +59,7 @@ func TestRefundCreditNotePDFAsksForNothing(t *testing.T) {
 		t.Fatalf("render faktura: %v", err)
 	}
 	text = f.storedPDFText(t, faktura.ID)
-	for _, want := range []string{"(Faktura)", "Fakturanummer:", "Forfallsdato:"} {
+	for _, want := range []string{"Fakturadato", "Nr. ", "Forfallsdato", "TIL KONTO"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("faktura PDF lacks %q", want)
 		}
