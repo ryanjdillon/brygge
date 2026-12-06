@@ -2156,7 +2156,8 @@
         "timeout": "La lettura di questo PDF è durata troppo ed è stata fermata. Compila i campi a mano.",
         "failed": "La lettura di questo PDF è stata fermata (file danneggiato o troppo grande). Compila i campi a mano."
       },
-      "voucherFailed": "registrata come documento {number}, ma il PDF non è stato allegato. Allegalo nella pagina Bilag."
+      "voucherFailed": "registrata come documento {number}, ma il PDF non è stato allegato. Allegalo nella pagina Bilag.",
+      "suggestedAccount": "Suggerimento: {code}. Salva per confermarlo; nulla viene registrato prima."
     }
   },
   "projects": {

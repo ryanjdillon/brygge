@@ -3066,7 +3066,8 @@
         "timeout": "Lesingen av denne PDF-en tok for lang tid og ble stoppet. Fyll ut feltene for hånd.",
         "failed": "Lesingen av denne PDF-en ble stoppet (filen er ødelagt eller for stor å lese). Fyll ut feltene for hånd."
       },
-      "voucherFailed": "bokført som bilag {number}, men PDF-en kunne ikke legges ved. Legg den ved på Bilag-siden."
+      "voucherFailed": "bokført som bilag {number}, men PDF-en kunne ikke legges ved. Legg den ved på Bilag-siden.",
+      "suggestedAccount": "Forslag: {code}. Lagre for å bekrefte; ingenting bokføres før du gjør det."
     }
   },
   "projects": {

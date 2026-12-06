@@ -7123,6 +7123,8 @@ export interface components {
             name: string;
             /** @description The PDF parser that recognises the supplier's invoices; empty for none. */
             parser_key: string;
+            /** @description The parser's suggested expense account for a supplier with none, when the club's chart has it. Nothing books until the treasurer saves an account. */
+            suggested_account: string;
         };
         SupplierInvoice: {
             /**

@@ -80,7 +80,7 @@ Open **Regnskap → Bank og Vipps** and the **Inngående fakturaer** tab. You ne
 
 Brygge tells you how many it stored, how many it read automatically, and how many were stored already. A file uploaded twice, or a second invoice with a number the supplier already has, is not stored again. A file that is not a PDF, or is too large, is listed with the reason.
 
-Brygge reads the text in the PDF. For a supplier it knows (today: **Fjordkraft**), it fills in the invoice number, invoice date, due date, usage period, amount, KID and kWh. The first Fjordkraft invoice adds Fjordkraft as a supplier, with the cost account 6300 Strøm og oppvarming when your chart of accounts has it.
+Brygge reads the text in the PDF. For a supplier it knows (today: **Fjordkraft**), it fills in the invoice number, invoice date, due date, usage period, amount, KID and kWh. The first Fjordkraft invoice adds Fjordkraft as a supplier. Under **Leverandører**, Brygge suggests the cost account 6300 Strøm og oppvarming when your chart of accounts has it; check it and click **Lagre** once. Nothing is booked until you have saved the supplier's cost account.
 
 A scanned PDF has no text, and another supplier's layout is not known yet. Such an invoice gets the status **Må fylles ut**.
 

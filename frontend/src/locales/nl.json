@@ -2156,7 +2156,8 @@
         "timeout": "Het lezen van deze pdf duurde te lang en is gestopt. Vul de velden met de hand in.",
         "failed": "Het lezen van deze pdf is gestopt (het bestand is beschadigd of te groot). Vul de velden met de hand in."
       },
-      "voucherFailed": "geboekt als boekstuk {number}, maar de pdf kon niet worden bijgevoegd. Voeg hem toe op de pagina Bilag."
+      "voucherFailed": "geboekt als boekstuk {number}, maar de pdf kon niet worden bijgevoegd. Voeg hem toe op de pagina Bilag.",
+      "suggestedAccount": "Voorstel: {code}. Sla op om het te bevestigen; tot dan wordt niets geboekt."
     }
   },
   "projects": {

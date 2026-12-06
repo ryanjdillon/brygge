@@ -401,7 +401,8 @@ function amountText(v: number | null | undefined): string {
       </ul>
       <ul v-if="voucherFailed.length" role="alert" class="list-inside list-disc text-sm text-amber-800">
         <li v-for="r in voucherFailed" :key="r.invoice_id">
-          {{ invoiceLabel(r.invoice_id) }}: {{ t('admin.supplierInvoices.voucherFailed', { number: r.result?.entry_number }) }}
+          {{ invoiceLabel(r.invoice_id) }}:
+          {{ t('admin.supplierInvoices.voucherFailed', { number: r.result?.entry_number }) }}
         </li>
       </ul>
     </section>

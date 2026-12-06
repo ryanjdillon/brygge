@@ -10,12 +10,13 @@ import (
 // every accounting reader, writes for treasurer or admin with a fresh TOTP.
 
 type Supplier struct {
-	ID           string `json:"id" format:"uuid"`
-	Name         string `json:"name"`
-	ParserKey    string `json:"parser_key" doc:"The PDF parser that recognises the supplier's invoices; empty for none."`
-	AccountCode  string `json:"account_code" doc:"The expense account its invoices book to; empty until set."`
-	AccountName  string `json:"account_name"`
-	InvoiceCount int    `json:"invoice_count"`
+	ID               string `json:"id" format:"uuid"`
+	Name             string `json:"name"`
+	ParserKey        string `json:"parser_key" doc:"The PDF parser that recognises the supplier's invoices; empty for none."`
+	AccountCode      string `json:"account_code" doc:"The expense account its invoices book to; empty until set."`
+	AccountName      string `json:"account_name"`
+	InvoiceCount     int    `json:"invoice_count"`
+	SuggestedAccount string `json:"suggested_account" doc:"The parser's suggested expense account for a supplier with none, when the club's chart has it. Nothing books until the treasurer saves an account."`
 }
 
 type SuppliersResponse struct {
