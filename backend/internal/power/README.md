@@ -28,7 +28,17 @@ kWh is stored as entered (NUMERIC, 3 decimals, above 0, at most `MaxKWh`). A rea
 
 A reading with `invoice_id` set is billed and never changes: `UpdateUsage` and `DeleteUsage` lock the row and refuse it with `usage_billed`.
 
+## Billing rounds (`billing.go`, BRY-722)
+
+- **Settings** live on `clubs` (`power_markup_percent`, `power_min_invoice_amount`, `power_supplier_match`), defaults 0, 0 and empty: no club inherits another's choices.
+- **A round** has a cost period. The first round takes a start date; later rounds start at the latest issued round's `period_end` (`start_fixed`). One draft per club. The round bills every unbilled reading with `reading_date <= period_end`, however old.
+- **Cost** = the ticked bank rows + `manual_cost`. Candidates (`ListBankCandidates`) are the club's outgoing rows (`amount < 0`) whose `counterpart` or `description` contains the supplier text (case-blind, `strpos`, so no LIKE escaping), dated from `period_start` to `period_end` + 1 month (bills are paid after the usage month), not dismissed as `duplicate` or `superseded`. A row is in one round only; `SetRoundBankRows` replaces the set and stores each row's cost. Moving the period drops ticked rows outside the new window.
+- **Rate**: `base_rate = round(cost / purchased_kwh, 5)` and `unit_price = round(base_rate × (100 + markup) / 100, 2)`, both in Postgres numeric (`rates`), so the result is exact and repeatable.
+- **Preview** (`BuildPreview`): one line per reading, quantity = `round(kwh)` (half up), amount in whole øre (`unit_price` in øre × kWh). A member whose total is 0 or under the minimum is `skipped` and keeps the usage. Billable members come first. An issued round's preview shows what it billed (`billing_round_id`) with its stored markup and minimum.
+- **Issue** (`IssueRound`): see the invariant "A power reading is billed once, and a bank row counts in one power round". Each faktura is a draft (`sent_at` NULL) made by `accounting.CreateInvoiceTx`, with no PDF (the send path renders it), lines with category `electricity` (3130 Strøm at send) and no account or price item. `LineDescription` is the line text; a placeholder outlet label never appears and there is no MVA text (ACC-16).
+
 ## Common misses
 
 - Compare member ids through `member()`, which returns the canonical id; the request's spelling may differ in case.
+- A billing round never routes through `invoices_bulk.go`: its dedup is by category and fiscal period, which is wrong here; a round dedups by reading (`invoice_id`).
 - A new refusal code needs a status in `handlers/power.go` (`powerStatus`, default 400), a row in [enums.md](../../../docs/developer/reference/enums.md#power-refusal-codes-no-column-bry-721), the `POWER_ERROR_CODES` list and `power.errors.<code>` in all 8 locale files.

@@ -22,10 +22,20 @@ func powerAdminRouter() *chi.Mux {
 		r.Use(testSessionState)
 		r.Use(middleware.RequireAdminTOTP(nil))
 		r.Use(panicAsTeapot)
-		h.MountAdminRoutes(r, middleware.RequireRoleOrBoardRead(PowerWriteRoles...))
+		h.MountAdminRoutes(r, middleware.RequireRoleOrBoardRead(PowerWriteRoles...), testPowerBillingGates())
 	})
 	return r
 }
+
+// testPowerBillingGates are the gates cmd/api gives the billing routes.
+func testPowerBillingGates() *PowerBillingGates {
+	return &PowerBillingGates{
+		Read:  middleware.RequireAdminViewer(),
+		Write: []func(http.Handler) http.Handler{middleware.RequireRole("treasurer", "admin"), middleware.RequireFreshTOTPDefault()},
+	}
+}
+
+var moneyRoles = []string{"treasurer", "admin"}
 
 type powerRouteCall struct {
 	method, path string
@@ -45,6 +55,17 @@ var powerAdminCalls = []powerRouteCall{
 	{http.MethodPost, "/admin/power/usage", PowerWriteRoles, false},
 	{http.MethodPatch, "/admin/power/usage/u-1", PowerWriteRoles, false},
 	{http.MethodDelete, "/admin/power/usage/u-1", PowerWriteRoles, false},
+	{http.MethodGet, "/admin/power/settings", nil, false},
+	{http.MethodPut, "/admin/power/settings", moneyRoles, true},
+	{http.MethodGet, "/admin/power/rounds", nil, false},
+	{http.MethodPost, "/admin/power/rounds", moneyRoles, true},
+	{http.MethodGet, "/admin/power/rounds/r-1", nil, false},
+	{http.MethodPatch, "/admin/power/rounds/r-1", moneyRoles, true},
+	{http.MethodDelete, "/admin/power/rounds/r-1", moneyRoles, true},
+	{http.MethodGet, "/admin/power/rounds/r-1/bank-rows", nil, false},
+	{http.MethodPut, "/admin/power/rounds/r-1/bank-rows", moneyRoles, true},
+	{http.MethodGet, "/admin/power/rounds/r-1/preview", nil, false},
+	{http.MethodPost, "/admin/power/rounds/r-1/issue", moneyRoles, true},
 }
 
 func servePower(r http.Handler, c powerRouteCall, roles []string, session string) *httptest.ResponseRecorder {
@@ -114,7 +135,24 @@ func checkPowerRouteGates(t *testing.T, r *chi.Mux, calls []powerRouteCall) {
 }
 
 // Outlets and usage: every admin viewer reads, the harbor master and admin
-// write, inside the admin step-up and with no fresh TOTP (BRY-721).
+// write, inside the admin step-up and with no fresh TOTP (BRY-721). Billing:
+// every admin viewer reads, treasurer and admin write with a fresh TOTP, the
+// accounting moneyGate (BRY-722).
 func TestPowerAdminRouteGates(t *testing.T) {
 	checkPowerRouteGates(t, powerAdminRouter(), powerAdminCalls)
+}
+
+// Without the accounting feature the billing routes are not mounted.
+func TestPowerBillingNeedsAccounting(t *testing.T) {
+	h := &PowerHandler{log: zerolog.Nop()}
+	r := chi.NewRouter()
+	h.MountAdminRoutes(r, middleware.RequireRoleOrBoardRead(PowerWriteRoles...), nil)
+	if err := chi.Walk(r, func(_, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+		if strings.Contains(route, "/rounds") || strings.Contains(route, "/settings") {
+			t.Errorf("billing route %s mounted without accounting", route)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 }

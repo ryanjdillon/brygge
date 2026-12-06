@@ -37,24 +37,36 @@ func NewPowerHandler(db *pgxpool.Pool, auditSvc *audit.Service, log zerolog.Logg
 	return &PowerHandler{db: db, audit: auditSvc, log: log.With().Str("handler", "power").Logger()}
 }
 
-// MountAdminRoutes registers /power/outlets and /power/usage. The caller
-// mounts it inside /admin, so the 12-hour step-up applies. Reads take any
-// admin viewer, writes the roles in roleGate. There is no fresh-TOTP gate:
-// entering readings is the harbor master's routine work, and a reading only
-// becomes money when a treasurer issues a billing round behind moneyGate.
-func (h *PowerHandler) MountAdminRoutes(r chi.Router, roleGate func(http.Handler) http.Handler) {
+// MountAdminRoutes registers everything under /power. The caller mounts it
+// inside /admin, so the 12-hour step-up applies.
+//
+// Outlets and usage: any admin viewer reads, the roles in roleGate write.
+// There is no fresh-TOTP gate: entering readings is the harbor master's
+// routine work, and a reading only becomes money when a billing round is
+// issued.
+//
+// Billing (settings, rounds) is mounted only when billing is non-nil (the
+// accounting feature): any admin viewer reads through billing.Read, and
+// every write takes billing.Write, the accounting moneyGate (treasurer or
+// admin with a fresh TOTP), because issuing a round creates fakturas.
+func (h *PowerHandler) MountAdminRoutes(r chi.Router, roleGate func(http.Handler) http.Handler, billing *PowerBillingGates) {
 	r.Route("/power", func(r chi.Router) {
-		r.Use(roleGate)
-		r.Get("/outlets", h.HandleListOutlets)
-		r.Post("/outlets", h.HandleCreateOutlet)
-		r.Patch("/outlets/{outletID}", h.HandleUpdateOutlet)
-		r.Get("/outlets/{outletID}/assignments", h.HandleListAssignments)
-		r.Post("/outlets/{outletID}/assign", h.HandleAssignOutlet)
-		r.Post("/outlets/{outletID}/release", h.HandleReleaseOutlet)
-		r.Get("/usage", h.HandleListUsage)
-		r.Post("/usage", h.HandleCreateUsage)
-		r.Patch("/usage/{usageID}", h.HandleUpdateUsage)
-		r.Delete("/usage/{usageID}", h.HandleDeleteUsage)
+		r.Group(func(r chi.Router) {
+			r.Use(roleGate)
+			r.Get("/outlets", h.HandleListOutlets)
+			r.Post("/outlets", h.HandleCreateOutlet)
+			r.Patch("/outlets/{outletID}", h.HandleUpdateOutlet)
+			r.Get("/outlets/{outletID}/assignments", h.HandleListAssignments)
+			r.Post("/outlets/{outletID}/assign", h.HandleAssignOutlet)
+			r.Post("/outlets/{outletID}/release", h.HandleReleaseOutlet)
+			r.Get("/usage", h.HandleListUsage)
+			r.Post("/usage", h.HandleCreateUsage)
+			r.Patch("/usage/{usageID}", h.HandleUpdateUsage)
+			r.Delete("/usage/{usageID}", h.HandleDeleteUsage)
+		})
+		if billing != nil {
+			h.mountBilling(r, billing)
+		}
 	})
 }
 
@@ -105,6 +117,13 @@ var powerStatus = map[string]int{
 	power.CodeOutletAmbiguous:   http.StatusConflict,
 	power.CodeDuplicateReading:  http.StatusConflict,
 	power.CodeUsageBilled:       http.StatusConflict,
+	power.CodeRoundExists:       http.StatusConflict,
+	power.CodeRoundIssued:       http.StatusConflict,
+	power.CodeBankRowTaken:      http.StatusConflict,
+	power.CodeNoCost:            http.StatusConflict,
+	power.CodeNoPurchasedKWh:    http.StatusConflict,
+	power.CodePreviewChanged:    http.StatusConflict,
+	power.CodeNothingToBill:     http.StatusConflict,
 }
 
 // fail answers a failed request and reports whether it did: a refusal with

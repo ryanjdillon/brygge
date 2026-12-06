@@ -26,13 +26,14 @@ type Usage struct {
 	EnteredByName       *string `json:"entered_by_name"`
 	InvoiceID           *string `json:"invoice_id"`
 	InvoiceNumber       *int    `json:"invoice_number"`
+	BillingRoundID      *string `json:"billing_round_id"`
 	CreatedAt           string  `json:"created_at"`
 }
 
 const usageSelect = `
 	SELECT pu.id, pu.outlet_id, o.label, o.is_placeholder, pu.user_id, COALESCE(u.full_name, u.email),
 	       pu.reading_date, pu.kwh::float8, pu.source, pu.note, COALESCE(eb.full_name, eb.email),
-	       pu.invoice_id, i.invoice_number, pu.created_at
+	       pu.invoice_id, i.invoice_number, pu.billing_round_id, pu.created_at
 	  FROM power_usage pu
 	  JOIN power_outlets o ON o.id = pu.outlet_id
 	  JOIN users u ON u.id = pu.user_id
@@ -47,7 +48,7 @@ func scanUsage(row pgx.Row) (Usage, error) {
 	)
 	if err := row.Scan(&u.ID, &u.OutletID, &u.OutletLabel, &u.OutletIsPlaceholder, &u.UserID, &u.MemberName,
 		&reading, &u.KWh, &u.Source, &u.Note, &u.EnteredByName,
-		&u.InvoiceID, &u.InvoiceNumber, &created); err != nil {
+		&u.InvoiceID, &u.InvoiceNumber, &u.BillingRoundID, &created); err != nil {
 		return Usage{}, err
 	}
 	u.ReadingDate = formatDate(reading)

@@ -255,7 +255,7 @@ A faktura assign's payment back-link (`linkInvoicePayment`) runs after the commi
 
 ### Faktura numbers come from one path, under a per-club lock
 
-**Rule (BRY-446):** every path that creates an invoice (the single faktura form through `CreateInvoiceTx`, bulk issuing, the previous-system import, "Ny faktura" after a refund, and the booking pass issuing credit notes and debit fakturas) takes its number from `accounting.NextInvoiceNumberTx`, which holds `pg_advisory_xact_lock(hashtext('invoice_number:' || club_id))` until the faktura is committed and reads `MAX + 1` in a statement after the lock. `(club_id, invoice_number)` is unique (`idx_invoices_club_number`), the last line of defence. The KID and the PDF print the number, so both are made inside that transaction.
+**Rule (BRY-446):** every path that creates an invoice (the single faktura form through `CreateInvoiceTx`, bulk issuing, the previous-system import, "Ny faktura" after a refund, a power billing round through `CreateInvoiceTx`, and the booking pass issuing credit notes and debit fakturas) takes its number from `accounting.NextInvoiceNumberTx`, which holds `pg_advisory_xact_lock(hashtext('invoice_number:' || club_id))` until the faktura is committed and reads `MAX + 1` in a statement after the lock. `(club_id, invoice_number)` is unique (`idx_invoices_club_number`), the last line of defence. The KID and the PDF print the number, so both are made inside that transaction.
 
 **Failure mode:** `MAX + 1` read outside a lock gave a treasurer's faktura and a refund's credit note, created at the same moment, the same number and the same KID.
 
@@ -503,7 +503,12 @@ Price items carry no account. The category map (`revenueAccountMap`, read throug
 
 **Failure mode:** a faktura line names kWh that no longer match the reading behind it, or a reading moves to the next holder of the outlet and bills the wrong member.
 
-### Invoice PDFs are retained for 5 years
+### A power reading is billed once, and a bank row counts in one power round
+
+**Rule (BRY-722, ACC-16):** `power.IssueRound` runs in one transaction: it locks the round row (`FOR UPDATE`), then every unbilled reading up to the period end, recomputes the preview, refuses it when the unit price, faktura count or total differ from what the treasurer saw (409 `preview_changed`), creates one draft faktura per member through `CreateInvoiceTx`, and sets `power_usage.invoice_id` and `billing_round_id` with `WHERE invoice_id IS NULL`; if fewer rows change than it billed, the whole issue rolls back. A second issue of the same round waits on the round lock and returns the first one's fakturas (`already_issued`, HTTP 200), so a double click makes one set. A bank row is in at most one round (`idx_power_billing_round_bank_rows_row`, unique on `bank_row_id`), checked in `SetRoundBankRows` and enforced by the index. A club has one draft round at a time (`idx_power_billing_rounds_one_draft`), and an issued round never changes. Deleting a draft faktura frees its readings (`invoice_id` `ON DELETE SET NULL`); voiding or crediting a sent one does not.
+
+**Failure mode:** a member pays twice for the same kWh, or the club's power cost is counted in two rounds and the price per kWh is too low.
+
 
 **Rule:** Bokføringsloven §13 requires invoice documents to be retained for 5 years in the form the recipient was shown. `regenerateOnePDF` archives `invoices.pdf_data` into `invoice_pdf_archive` *before* overwriting, inside the same transaction. If the archive INSERT fails, the transaction rolls back and the original PDF stays in place.
 

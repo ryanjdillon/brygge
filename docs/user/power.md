@@ -10,6 +10,7 @@ The decisions behind the billing are in [ACC-16](../adr/accounting.md#acc-16-pow
 |---|---|
 | **Uttak** (outlets) | Harbor master, admin |
 | **Forbruk** (readings) | Harbor master, admin |
+| **Avregning** (billing) | Treasurer, admin. Shown only when the accounting module is on. Each action asks for a fresh two-factor code. |
 
 ## Uttak: outlets
 
@@ -33,3 +34,29 @@ Enter one line from the havnesjef's list at a time:
 If the member has no outlet, Brygge makes a placeholder outlet and assigns it to the member. If the member has more than one outlet, pick the outlet.
 
 An outlet has one reading per date. You can change or delete a reading until a faktura has billed it. The list shows **Ufakturert** for readings not billed yet, and the faktura number for billed ones.
+
+## Avregning: the billing round
+
+The treasurer bills the readings about two times a year.
+
+### Settings
+
+- **Påslag (%)**: added to the power cost per kWh. It builds savings for maintenance; the money stays in the club. Default 0.
+- **Minstebeløp per faktura (kr)**: no faktura under this amount. The member's readings wait for the next round. Default 0.
+- **Strømleverandør i banktekst**: for example `Fjordkraft`. Outgoing bank rows that contain this text are offered as the power cost.
+
+### Make a round
+
+1. **Kostnadsperiode.** The first round needs a start date. Later rounds start where the previous round ended. The round bills every unbilled reading up to the end date, also older ones, at this round's price.
+2. **Strømkostnad.** Tick the supplier's bank rows. Brygge shows outgoing rows in the period and one month after it, because bills are paid after the month. A bank row can count in one round only. You can also enter a cost by hand, with a note.
+3. **Innkjøpte kWh.** Enter the kWh the club bought in the period, from Elhub (Min side).
+4. **Forhåndsvisning.** Select **Lagre og oppdater forhåndsvisning**. Brygge shows:
+   - the cost per kWh (cost ÷ purchased kWh) and the price per kWh (plus the markup, in whole øre);
+   - billed kWh against purchased kWh (the difference is the club's own use and losses);
+   - each member's faktura, one line per reading: "Strøm, forbruk til avlesning 14.10.2025: 312 kWh", with the outlet ID when it is a real ID;
+   - the members under the minimum. Their readings wait for the next round.
+5. Pick the due date and select **Lag fakturautkast**. Brygge makes one draft faktura per member. The readings are then billed and cannot change.
+
+Send the drafts from **Faktura**, as other fakturas. They book to 3130 Strøm when you send them. The fakturas show no MVA, because the club is not MVA-registered.
+
+If you delete a draft faktura, its readings become unbilled again and go into the next round.

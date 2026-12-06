@@ -697,6 +697,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/power/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The club's billing rounds, newest first */
+        get: operations["admin-list-power-rounds"];
+        put?: never;
+        /**
+         * Start a draft billing round (treasurer, admin; fresh TOTP)
+         * @description One draft per club. Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
+         */
+        post: operations["admin-create-power-round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/power/rounds/{roundID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A billing round and, once issued, its fakturas */
+        get: operations["admin-get-power-round"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a draft round (treasurer, admin; fresh TOTP)
+         * @description Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
+         */
+        delete: operations["admin-delete-power-round"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a draft round's period, manual cost or purchased kWh (treasurer, admin; fresh TOTP)
+         * @description Moving the period drops ticked bank rows outside the new cost window. Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
+         */
+        patch: operations["admin-update-power-round"];
+        trace?: never;
+    };
+    "/api/v1/admin/power/rounds/{roundID}/bank-rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Outgoing bank rows that match the supplier text in the cost period plus one month */
+        get: operations["admin-list-power-round-bank-rows"];
+        /**
+         * Set the bank rows a draft round counts as cost (treasurer, admin; fresh TOTP)
+         * @description A bank row counts in one round only. Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
+         */
+        put: operations["admin-set-power-round-bank-rows"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/power/rounds/{roundID}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create one draft faktura per member (treasurer, admin; fresh TOTP)
+         * @description One transaction. Members under the minimum are skipped and keep their usage. A second call answers 200 with already_issued. Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
+         */
+        post: operations["admin-issue-power-round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/power/rounds/{roundID}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What issuing the round would bill (an issued round: what it billed) */
+        get: operations["admin-preview-power-round"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/power/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The club's power billing settings */
+        get: operations["admin-get-power-settings"];
+        /**
+         * Set the club's power billing settings (treasurer, admin; fresh TOTP)
+         * @description Refusals carry a `code`: 400 `invalid_settings`, `invalid_period`, `invalid_amount`, `invalid_kwh`, `invalid_date`, `invalid_note`, `bank_row_not_candidate`; 404 `not_found`; 409 `round_exists`, `round_issued`, `bank_row_taken`, `no_cost`, `no_purchased_kwh`, `preview_changed`, `nothing_to_bill`.
+         */
+        put: operations["admin-update-power-settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/power/usage": {
         parameters: {
             query?: never;
@@ -4067,6 +4192,21 @@ export interface components {
             label?: string;
             note?: string;
         };
+        CreatePowerRoundRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreatePowerRoundRequest.json
+             */
+            readonly $schema?: string;
+            /** Format: date */
+            period_end: string;
+            /**
+             * Format: date
+             * @description Only for the club's first round; later rounds start at the previous round's end.
+             */
+            period_start?: string;
+        };
         CreatePowerUsageRequest: {
             /**
              * Format: uri
@@ -4718,6 +4858,25 @@ export interface components {
             status: string;
             /** @description New user UUID when status is created */
             user_id?: string;
+        };
+        IssuePowerRoundRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/IssuePowerRoundRequest.json
+             */
+            readonly $schema?: string;
+            /** Format: date */
+            due_date: string;
+            /** Format: int64 */
+            expected_invoice_count: number;
+            /** Format: double */
+            expected_total: number;
+            /**
+             * Format: double
+             * @description From the preview the treasurer saw.
+             */
+            expected_unit_price: number;
         };
         "Join-waiting-listRequest": {
             /**
@@ -5809,6 +5968,57 @@ export interface components {
             readonly $schema?: string;
             assignments: components["schemas"]["PowerAssignment"][];
         };
+        PowerBankCandidate: {
+            /**
+             * Format: double
+             * @description The cost, a positive number.
+             */
+            amount: number;
+            counterpart: string;
+            description: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            row_date: string;
+            selected: boolean;
+            /**
+             * Format: uuid
+             * @description Another round that counts the row; it cannot be ticked here.
+             */
+            taken_by: string | null;
+        };
+        PowerBankCandidatesResponse: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PowerBankCandidatesResponse.json
+             */
+            readonly $schema?: string;
+            bank_rows: components["schemas"]["PowerBankCandidate"][];
+        };
+        PowerIssueResult: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PowerIssueResult.json
+             */
+            readonly $schema?: string;
+            /** @description The round was issued before this call (a double click). */
+            already_issued: boolean;
+            invoices: components["schemas"]["PowerIssuedInvoice"][];
+            round: components["schemas"]["PowerRound"];
+        };
+        PowerIssuedInvoice: {
+            /** Format: uuid */
+            invoice_id: string;
+            /** Format: int64 */
+            invoice_number: number;
+            member_name: string;
+            /** Format: double */
+            total: number;
+            /** Format: uuid */
+            user_id: string;
+        };
         PowerOutlet: {
             /**
              * Format: uri
@@ -5842,6 +6052,176 @@ export interface components {
             readonly $schema?: string;
             outlets: components["schemas"]["PowerOutlet"][];
         };
+        PowerPreview: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PowerPreview.json
+             */
+            readonly $schema?: string;
+            /** Format: double */
+            base_rate: number | null;
+            /** Format: int64 */
+            billed_kwh: number;
+            /** Format: double */
+            cost_total: number;
+            /** Format: int64 */
+            invoice_count: number;
+            /** Format: double */
+            markup_percent: number;
+            /** @description Billable members first, then skipped ones. */
+            members: components["schemas"]["PowerPreviewMember"][];
+            /** Format: double */
+            min_invoice_amount: number;
+            /** @description What the round needs before it can be issued. */
+            missing: ("cost" | "purchased_kwh")[];
+            /** Format: double */
+            purchased_kwh: number | null;
+            round: components["schemas"]["PowerRound"];
+            /** Format: int64 */
+            skipped_count: number;
+            /** Format: int64 */
+            skipped_kwh: number;
+            /** Format: double */
+            total_amount: number;
+            /** Format: double */
+            unit_price: number | null;
+        };
+        PowerPreviewLine: {
+            /** Format: double */
+            amount: number;
+            /**
+             * Format: int64
+             * @description kWh rounded half up to whole kWh: the line's quantity.
+             */
+            billed_kwh: number;
+            /** @description The faktura line text. */
+            description: string;
+            /** Format: double */
+            kwh: number;
+            outlet_is_placeholder: boolean;
+            outlet_label: string;
+            /** Format: date */
+            reading_date: string;
+            /** Format: uuid */
+            usage_id: string;
+        };
+        PowerPreviewMember: {
+            /** Format: double */
+            amount: number;
+            /** Format: int64 */
+            billed_kwh: number;
+            lines: components["schemas"]["PowerPreviewLine"][];
+            member_name: string;
+            /** @description Under the minimum: no faktura, the usage waits. */
+            skipped: boolean;
+            /** Format: uuid */
+            user_id: string;
+        };
+        PowerRound: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PowerRound.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: double
+             * @description Sum of the ticked bank rows.
+             */
+            bank_cost: number;
+            /** Format: int64 */
+            bank_row_count: number;
+            /**
+             * Format: double
+             * @description Cost ÷ purchased kWh, 5 decimals. Set at issue.
+             */
+            base_rate: number | null;
+            /** Format: int64 */
+            billed_kwh: number | null;
+            /**
+             * Format: double
+             * @description Set at issue.
+             */
+            cost_total: number | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date */
+            due_date: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            invoice_count: number | null;
+            /** Format: date-time */
+            issued_at: string | null;
+            /** Format: double */
+            manual_cost: number;
+            manual_cost_note: string;
+            /**
+             * Format: double
+             * @description Set at issue.
+             */
+            markup_percent: number | null;
+            /**
+             * Format: double
+             * @description Set at issue.
+             */
+            min_invoice_amount: number | null;
+            /** Format: date */
+            period_end: string;
+            /** Format: date */
+            period_start: string;
+            /** Format: double */
+            purchased_kwh: number | null;
+            /** @description The start is the previous issued round's end and cannot change. */
+            start_fixed: boolean;
+            /** @enum {string} */
+            status: "draft" | "issued";
+            /**
+             * Format: double
+             * @description Base rate plus markup, whole øre. Set at issue.
+             */
+            unit_price: number | null;
+        };
+        PowerRoundDetailResponse: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PowerRoundDetailResponse.json
+             */
+            readonly $schema?: string;
+            invoices: components["schemas"]["PowerIssuedInvoice"][];
+            round: components["schemas"]["PowerRound"];
+        };
+        PowerRoundsResponse: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PowerRoundsResponse.json
+             */
+            readonly $schema?: string;
+            rounds: components["schemas"]["PowerRound"][];
+        };
+        PowerSettings: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PowerSettings.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: double
+             * @description Added to cost ÷ purchased kWh. Default 0.
+             */
+            markup_percent: number;
+            /**
+             * Format: double
+             * @description No faktura under this amount (kr); the usage waits for the next round. Default 0.
+             */
+            min_invoice_amount: number;
+            /** @description Outgoing bank rows whose payee or text contains this (case-blind) are offered as cost. Empty offers none. */
+            supplier_match: string;
+        };
         PowerUsage: {
             /**
              * Format: uri
@@ -5849,6 +6229,11 @@ export interface components {
              * @example https://example.com/schemas/PowerUsage.json
              */
             readonly $schema?: string;
+            /**
+             * Format: uuid
+             * @description The round that billed the row.
+             */
+            billing_round_id: string | null;
             /** Format: date-time */
             created_at: string;
             entered_by_name: string | null;
@@ -6252,6 +6637,16 @@ export interface components {
             /** @description The complete item set of the group. */
             price_item_ids: string[] | null;
         };
+        SetPowerRoundBankRowsRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SetPowerRoundBankRowsRequest.json
+             */
+            readonly $schema?: string;
+            /** @description The complete set; [] clears it. */
+            bank_row_ids: string[] | null;
+        };
         Slip: {
             /**
              * Format: uri
@@ -6649,6 +7044,26 @@ export interface components {
             /** @description A new label is a real ID: it clears is_placeholder. */
             label?: string;
             note?: string;
+        };
+        UpdatePowerRoundRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdatePowerRoundRequest.json
+             */
+            readonly $schema?: string;
+            /** Format: double */
+            manual_cost?: number;
+            manual_cost_note?: string;
+            /** Format: date */
+            period_end?: string;
+            /** Format: date */
+            period_start?: string;
+            /**
+             * Format: double
+             * @description 0 clears it.
+             */
+            purchased_kwh?: number;
         };
         UpdatePowerUsageRequest: {
             /**
@@ -8333,6 +8748,357 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PowerAssignment"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-list-power-rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerRoundsResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-create-power-round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePowerRoundRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerRound"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-get-power-round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roundID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerRoundDetailResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-delete-power-round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roundID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-update-power-round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roundID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePowerRoundRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerRound"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-list-power-round-bank-rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roundID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerBankCandidatesResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-set-power-round-bank-rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roundID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPowerRoundBankRowsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerRound"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-issue-power-round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roundID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssuePowerRoundRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerIssueResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-preview-power-round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roundID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerPreview"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-get-power-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerSettings"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-update-power-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PowerSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerSettings"];
                 };
             };
             /** @description Error */

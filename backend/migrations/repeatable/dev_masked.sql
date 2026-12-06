@@ -95,7 +95,10 @@ SELECT
     automatic_booking,                   -- boolean switch
     join_price_item_id,                  -- catalog id
     public_description,                  -- public landing-page text
-    NULL::text AS board_notification_email -- may be a board member's own address
+    NULL::text AS board_notification_email, -- may be a board member's own address
+    power_markup_percent,                -- number
+    power_min_invoice_amount,            -- amount
+    power_supplier_match                 -- the power supplier's name, not a person
 FROM public.clubs;
 
 -- Unconfirmed join requests: the applicant's identity is NULL and so is the
