@@ -2157,7 +2157,9 @@
         "failed": "La lettura di questo PDF è stata fermata (file danneggiato o troppo grande). Compila i campi a mano."
       },
       "voucherFailed": "registrata come documento {number}, ma il PDF non è stato allegato. Allegalo nella pagina Bilag.",
-      "suggestedAccount": "Suggerimento: {code}. Salva per confermarlo; nulla viene registrato prima."
+      "suggestedAccount": "Suggerimento: {code}. Salva per confermarlo; nulla viene registrato prima.",
+      "newSupplierInline": "+ Nuovo fornitore",
+      "missingAccountBeforeBooking": "Scegli e salva un conto di costo per {names} in Fornitori qui sotto prima di registrare."
     }
   },
   "projects": {

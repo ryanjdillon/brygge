@@ -2157,7 +2157,9 @@
         "failed": "Das Lesen dieses PDFs wurde gestoppt (die Datei ist defekt oder zu groß). Füllen Sie die Felder von Hand aus."
       },
       "voucherFailed": "als Beleg {number} gebucht, aber das PDF konnte nicht angehängt werden. Hängen Sie es auf der Seite Bilag an.",
-      "suggestedAccount": "Vorschlag: {code}. Speichern Sie, um ihn zu bestätigen; vorher wird nichts gebucht."
+      "suggestedAccount": "Vorschlag: {code}. Speichern Sie, um ihn zu bestätigen; vorher wird nichts gebucht.",
+      "newSupplierInline": "+ Neuer Lieferant",
+      "missingAccountBeforeBooking": "Wählen und speichern Sie unten unter Lieferanten ein Aufwandskonto für {names}, bevor Sie buchen."
     }
   },
   "projects": {

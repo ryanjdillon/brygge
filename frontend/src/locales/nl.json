@@ -2157,7 +2157,9 @@
         "failed": "Het lezen van deze pdf is gestopt (het bestand is beschadigd of te groot). Vul de velden met de hand in."
       },
       "voucherFailed": "geboekt als boekstuk {number}, maar de pdf kon niet worden bijgevoegd. Voeg hem toe op de pagina Bilag.",
-      "suggestedAccount": "Voorstel: {code}. Sla op om het te bevestigen; tot dan wordt niets geboekt."
+      "suggestedAccount": "Voorstel: {code}. Sla op om het te bevestigen; tot dan wordt niets geboekt.",
+      "newSupplierInline": "+ Nieuwe leverancier",
+      "missingAccountBeforeBooking": "Kies en bewaar hieronder bij Leveranciers een kostenrekening voor {names} voordat u boekt."
     }
   },
   "projects": {

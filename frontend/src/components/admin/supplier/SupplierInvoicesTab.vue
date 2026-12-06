@@ -62,6 +62,23 @@ const counts = computed(() => {
 const matched = computed(() => proposals.value.filter((p) => p.row))
 const unmatched = computed(() => proposals.value.filter((p) => !p.row))
 const pickedProposals = computed(() => matched.value.filter((p) => picked.value.includes(p.invoice.id)))
+// Suppliers of the ticked invoices that have no expense account yet: the
+// confirm would refuse them, so the button says so instead.
+const missingAccount = computed(() => {
+  const names = new Set<string>()
+  for (const p of pickedProposals.value) {
+    const s = suppliers.value.find((x) => x.id === p.invoice.supplier_id)
+    if (!s || !s.account_code) names.add(p.invoice.supplier_name)
+  }
+  return [...names]
+})
+async function reloadSuppliers() {
+  try {
+    suppliers.value = await api.suppliers()
+  } catch {
+    // The panel shows the old list until the next load.
+  }
+}
 const pickedTotal = computed(() => pickedProposals.value.reduce((s, p) => s + (p.invoice.amount ?? 0), 0))
 
 async function load() {
@@ -382,7 +399,8 @@ function amountText(v: number | null | undefined): string {
         v-if="canEdit && matched.length"
         type="button"
         class="min-h-11 w-full rounded-md bg-brand-600 px-4 text-sm font-medium text-white disabled:opacity-50 sm:w-auto"
-        :disabled="busy || pickedProposals.length === 0"
+        :disabled="busy || pickedProposals.length === 0 || missingAccount.length > 0"
+        :aria-describedby="missingAccount.length ? 'supplier-missing-account' : undefined"
         data-testid="supplier-book-button"
         @click="bookPicked"
       >
@@ -392,6 +410,15 @@ function amountText(v: number | null | undefined): string {
           })
         }}
       </button>
+      <p
+        v-if="canEdit && missingAccount.length"
+        id="supplier-missing-account"
+        role="status"
+        class="text-sm text-amber-800"
+        data-testid="supplier-missing-account"
+      >
+        {{ t('admin.supplierInvoices.missingAccountBeforeBooking', { names: missingAccount.join(', ') }) }}
+      </p>
       <ul v-if="refusedConfirms.length" role="alert" class="list-inside list-disc text-sm text-red-700">
         <li v-for="r in refusedConfirms" :key="r.invoice_id">
           {{ invoiceLabel(r.invoice_id) }}:
@@ -568,6 +595,8 @@ function amountText(v: number | null | undefined): string {
       v-if="editing"
       :invoice="editing"
       :suppliers="suppliers"
+      :accounts="expenseAccounts"
+      @supplier-created="reloadSuppliers"
       @close="editing = null"
       @saved="onSaved"
     />

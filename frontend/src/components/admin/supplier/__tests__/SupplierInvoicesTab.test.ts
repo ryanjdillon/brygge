@@ -90,7 +90,7 @@ function routeGET(path: string) {
             id: 's1',
             name: 'Eksempel Kraft AS',
             parser_key: '',
-            account_code: '6300',
+            account_code: supplierAccount,
             account_name: 'Strøm',
             invoice_count: 3,
             suggested_account: '',
@@ -113,7 +113,10 @@ function routeGET(path: string) {
   throw new Error(`unexpected GET ${path}`)
 }
 
+let supplierAccount = '6300'
+
 beforeEach(() => {
+  supplierAccount = '6300'
   vi.clearAllMocks()
   client.GET.mockImplementation(async (path: string) => routeGET(path))
   ensureFreshTotp.mockResolvedValue(true)
@@ -134,6 +137,16 @@ async function mountTab(state = asTreasurer) {
 }
 
 describe('SupplierInvoicesTab', () => {
+  it('says which supplier needs a cost account instead of opening the booking dialog', async () => {
+    supplierAccount = ''
+    const w = await mountTab()
+    const button = w.find('[data-testid="supplier-book-button"]')
+    expect((button.element as HTMLButtonElement).disabled).toBe(true)
+    expect(w.find('[data-testid="supplier-missing-account"]').text()).toContain('missingAccountBeforeBooking')
+    await button.trigger('click')
+    expect(askConfirm).not.toHaveBeenCalled()
+  })
+
   it('ticks the clear proposals and leaves an ambiguous one for the treasurer', async () => {
     const w = await mountTab()
     expect((w.find('[data-testid="pick-a"]').element as HTMLInputElement).checked).toBe(true)
