@@ -60,3 +60,7 @@ The treasurer bills the readings about two times a year.
 Send the drafts from **Faktura**, as other fakturas. They book to 3130 Strøm when you send them. The fakturas show no MVA, because the club is not MVA-registered.
 
 If you delete a draft faktura, its readings become unbilled again and go into the next round.
+
+## VAT and power support
+
+The member faktura shows no MVA, because the club is not MVA-registered; see [vat.md](vat.md). If the club gets frivillig strømstøtte, subtract it from the power cost before the markup: do not tick the supplier's bank rows, and enter the cost minus the support as the cost entered by hand.
