@@ -7,7 +7,7 @@ import { useFreshTotp } from '@/composables/useFreshTotp'
 import { useToast } from '@/composables/useToast'
 import { useConfirm } from '@/stores/confirm'
 import { useAccountsList } from '@/composables/useAccounting'
-import { formatKr, formatDateNo } from '@/composables/usePower'
+import { formatKr, formatKWh, formatDateNo } from '@/composables/usePower'
 import {
   useSupplierInvoices,
   supplierInvoiceErrorKey,
@@ -439,7 +439,7 @@ function amountText(v: number | null | undefined): string {
       </p>
 
       <!-- Cards below md -->
-      <ul class="space-y-2 md:hidden">
+      <ul class="space-y-2 lg:hidden">
         <li v-for="inv in shown" :key="inv.id" class="rounded-lg border border-gray-200 bg-white p-3 text-sm">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
@@ -456,7 +456,7 @@ function amountText(v: number | null | undefined): string {
             </span>
           </div>
           <p class="mt-1 text-gray-700">
-            {{ amountText(inv.amount) }}<template v-if="inv.kwh"> · {{ inv.kwh }} kWh</template>
+            {{ amountText(inv.amount) }}<template v-if="inv.kwh"> · {{ formatKWh(inv.kwh) }} kWh</template>
           </p>
           <p v-if="inv.parse_error" class="mt-1 text-amber-800" :data-testid="`parse-error-${inv.id}`">
             {{ t(`admin.supplierInvoices.parseError.${inv.parse_error}`) }}
@@ -490,7 +490,7 @@ function amountText(v: number | null | undefined): string {
       </ul>
 
       <!-- Table from md -->
-      <div class="hidden overflow-x-auto rounded-lg border border-gray-200 bg-white md:block">
+      <div class="hidden overflow-x-auto rounded-lg border border-gray-200 bg-white lg:block">
         <table class="min-w-full text-sm">
           <thead class="bg-gray-50 text-left text-xs uppercase text-gray-600">
             <tr>
@@ -530,7 +530,7 @@ function amountText(v: number | null | undefined): string {
               </td>
               <td class="px-3 py-2">{{ formatDateNo(inv.due_date) || '—' }}</td>
               <td class="px-3 py-2 text-right">{{ amountText(inv.amount) }}</td>
-              <td class="px-3 py-2 text-right">{{ inv.kwh ?? '' }}</td>
+              <td class="px-3 py-2 text-right">{{ inv.kwh != null ? formatKWh(inv.kwh) : '' }}</td>
               <td class="px-3 py-2">
                 <span class="rounded px-2 py-0.5 text-xs" :class="statusClass[inv.status]">
                   {{ t(`admin.supplierInvoices.status.${inv.status}`) }}

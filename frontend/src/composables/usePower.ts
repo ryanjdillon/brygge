@@ -185,6 +185,11 @@ export function parseAmount(text: string): number | null {
   return Number.isFinite(n) ? n : null
 }
 
+/** kWh as Norwegian text, up to three decimals ("1 234,75"). */
+export function formatKWh(n: number | null | undefined): string {
+  return (n ?? 0).toLocaleString('nb-NO', { maximumFractionDigits: 3 })
+}
+
 /** A krone amount as Norwegian text with two decimals. */
 export function formatKr(n: number | null | undefined): string {
   return (n ?? 0).toLocaleString('nb-NO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
