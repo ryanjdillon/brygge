@@ -303,21 +303,8 @@ func (h *InvoiceHandler) HandleBulkCreateInvoices(w http.ResponseWriter, r *http
 		tiersByCategory[cat] = list
 	}
 
-	var clubName, orgNumber, clubAddress, bankAccount, website, treasurerEmail, logoMIME, kidMethod string
-	var logoData []byte
-	if err := h.db.QueryRow(ctx,
-		`SELECT name, COALESCE(org_number, ''), COALESCE(address, ''),
-		        COALESCE(
-		          (SELECT account_number FROM club_bank_accounts
-		            WHERE club_id = clubs.id AND is_default_for_invoices AND archived_at IS NULL
-		            LIMIT 1),
-		          bank_account, ''),
-		        COALESCE(website_url, ''), COALESCE(treasurer_email, ''),
-		        faktura_logo_data, COALESCE(faktura_logo_mime, ''),
-		        COALESCE(kid_check_method, 'mod11')
-		   FROM clubs WHERE id = $1`,
-		claims.ClubID,
-	).Scan(&clubName, &orgNumber, &clubAddress, &bankAccount, &website, &treasurerEmail, &logoData, &logoMIME, &kidMethod); err != nil {
+	club, err := loadClubInvoiceFields(ctx, h.db, claims.ClubID)
+	if err != nil {
 		h.log.Error().Err(err).Msg("failed to load club for bulk invoices")
 		Error(w, http.StatusInternalServerError, "internal error")
 		return
@@ -525,8 +512,7 @@ func (h *InvoiceHandler) HandleBulkCreateInvoices(w http.ResponseWriter, r *http
 		invID, invNum, total, err := h.createBulkInvoice(ctx,
 			claims.ClubID, claims.UserID, userID, lines,
 			req.FiscalPeriodID, fiscalYear, dueDate,
-			clubName, orgNumber, clubAddress, bankAccount, website, treasurerEmail, logoData, logoMIME, kidMethod,
-			exemptions.expenseAccountID)
+			club, exemptions.expenseAccountID)
 		if err != nil {
 			h.log.Error().Err(err).Str("user_id", userID).Msg("bulk invoice create failed")
 			resp.Skipped = append(resp.Skipped, bulkInvoiceSkipped{UserID: userID, Reason: "create failed: " + err.Error()})
@@ -654,16 +640,15 @@ func (h *InvoiceHandler) createBulkInvoice(
 	fiscalPeriodID string,
 	fiscalYear int,
 	dueDate time.Time,
-	clubName, orgNumber, clubAddress, bankAccount, website, treasurerEmail string,
-	logoData []byte, logoMIME string, kidMethod string,
+	club *clubInvoiceFields,
 	exemptionAccountID string,
 ) (string, int, float64, error) {
-	var memberName, memberEmail, memberAddress string
+	var memberName, memberEmail string
 	if err := h.db.QueryRow(ctx,
-		`SELECT full_name, email, COALESCE(address_line || ', ' || postal_code || ' ' || city, '')
+		`SELECT full_name, email
 		   FROM users WHERE id = $1 AND club_id = $2 AND kind = 'person'`,
 		userID, clubID,
-	).Scan(&memberName, &memberEmail, &memberAddress); err != nil {
+	).Scan(&memberName, &memberEmail); err != nil {
 		return "", 0, 0, err
 	}
 
@@ -679,7 +664,6 @@ func (h *InvoiceHandler) createBulkInvoice(
 		exemptionRole *string
 	}
 	stored := make([]storedLine, 0, len(lines))
-	pdfLines := make([]finance.InvoiceLine, 0, len(lines))
 	var total float64
 	for _, l := range lines {
 		desc := fmt.Sprintf("%s %d", l.tier.desc, fiscalYear)
@@ -722,10 +706,6 @@ func (h *InvoiceHandler) createBulkInvoice(
 			total -= l.tier.amount
 		}
 	}
-	for _, sl := range stored {
-		pdfLines = append(pdfLines, sl.pdf)
-	}
-
 	// invoices.category stays NULL when an invoice covers multiple
 	// categories so the (user, category, period) unique partial index
 	// only constrains single-category invoices. The per-line idempotency
@@ -750,44 +730,23 @@ func (h *InvoiceHandler) createBulkInvoice(
 	defer tx.Rollback(ctx)
 
 	// Numbered under the club's numbering lock, which the transaction holds
-	// until the faktura is committed; the KID and PDF print the number.
+	// until the faktura is committed; the KID prints the number.
 	invoiceSeq, err := accounting.NextInvoiceNumberTx(ctx, tx, clubID)
 	if err != nil {
 		return "", 0, 0, err
 	}
-	kid, err := finance.GenerateKIDMethod("000", invoiceSeq, 1, kidMethod)
+	kid, err := finance.GenerateKIDMethod("000", invoiceSeq, 1, club.KIDMethod)
 	if err != nil {
 		return "", 0, 0, err
 	}
-	pdfData, err := finance.GeneratePDF(finance.Invoice{
-		ClubName:       clubName,
-		OrgNumber:      orgNumber,
-		ClubAddress:    clubAddress,
-		Website:        website,
-		TreasurerEmail: treasurerEmail,
-		LogoData:       logoData,
-		LogoMIME:       logoMIME,
-		MemberName:     memberName,
-		MemberAddress:  memberAddress,
-		InvoiceNumber:  invoiceSeq,
-		IssueDate:      time.Now(),
-		DueDate:        dueDate,
-		KID:            kid,
-		BankAccount:    bankAccount,
-		Lines:          pdfLines,
-	})
-	if err != nil {
-		return "", 0, 0, err
-	}
-
 	var invoiceID string
 	if err := tx.QueryRow(ctx,
 		`INSERT INTO invoices (club_id, user_id, invoice_number, kid_number, due_date,
-		                       total_amount, pdf_data, price_item_id, fiscal_period_id,
+		                       total_amount, price_item_id, fiscal_period_id,
 		                       category, status, member_name, member_email)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'open', $11, $12)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open', $10, $11)
 		 RETURNING id`,
-		clubID, userID, invoiceSeq, kid, dueDate, total, pdfData, invoicePriceItem, fiscalPeriodID, invoiceCategory,
+		clubID, userID, invoiceSeq, kid, dueDate, total, invoicePriceItem, fiscalPeriodID, invoiceCategory,
 		memberName, memberEmail,
 	).Scan(&invoiceID); err != nil {
 		return "", 0, 0, err
@@ -809,9 +768,10 @@ func (h *InvoiceHandler) createBulkInvoice(
 		return "", 0, 0, err
 	}
 
-	// Upload PDF to S3 and wipe pdf_data from DB (non-fatal), after the
-	// commit so the wipe on its own connection sees the faktura.
-	h.uploadInvoicePDFToS3(ctx, invoiceID, clubID, pdfData)
+	// No PDF yet: a bulk run makes hundreds of drafts in one request, and
+	// typst at tens of milliseconds each would push it past the server's
+	// write timeout. The PDF is rendered on first preview or send
+	// (ensureInvoicePDF), never under the numbering lock (invariants.md).
 	_ = actorID
 	return invoiceID, invoiceSeq, total, nil
 }

@@ -260,7 +260,16 @@
             # promtool only: the default output's `migrate` would shadow go-migrate.
             prometheus.cli
             deploy-rs.packages.${system}.default
+            # The faktura PDF renderer (BRY-739) and pdftotext for checking
+            # its output by hand.
+            pkgs.brygge.typst
+            poppler-utils
           ];
+
+          # The same typst and fonts the deployed binary has linked in, for
+          # `go test` and `just up`.
+          BRYGGE_TYPST = "${pkgs.brygge.typst}/bin/typst";
+          BRYGGE_FAKTURA_FONTS = "${pkgs.brygge.fakturaFonts}";
 
           shellHook = ''
             echo "brygge dev shell ready" >&2

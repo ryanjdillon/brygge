@@ -23,6 +23,15 @@ const fakturaLogoUploading = ref(false)
 const loading = ref(true)
 const error = ref<string | null>(null)
 
+// The faktura PDF's accent colour (BRY-741); the server returns Brygge teal
+// when the club has not chosen one, and '' resets to it.
+const DEFAULT_ACCENT = '#0e7c7b'
+const accentColor = ref(DEFAULT_ACCENT)
+const accentSaving = ref(false)
+const accentSaved = ref(false)
+const accentError = ref<string | null>(null)
+const accentValid = computed(() => /^#[0-9a-fA-F]{6}$/.test(accentColor.value.trim()))
+
 const kidCheckMethod = ref<'mod10' | 'mod11'>('mod11')
 const kidSaving = ref(false)
 const kidSaved = ref(false)
@@ -163,6 +172,7 @@ async function load() {
     if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
     const body = await res.json()
     hasFakturaLogo.value = !!body.has_faktura_logo
+    accentColor.value = body.faktura_accent_color || DEFAULT_ACCENT
     kidCheckMethod.value = body.kid_check_method === 'mod10' ? 'mod10' : 'mod11'
     vippsClearingAccount.value = body.vipps_clearing_account || '2900'
     paymentFeeAccount.value = body.payment_fee_account || '7700'
@@ -182,6 +192,40 @@ async function load() {
     error.value = (e as Error).message
   } finally {
     loading.value = false
+  }
+}
+
+async function saveAccentColor(value: string) {
+  accentError.value = null
+  if (value !== '' && !/^#[0-9a-fA-F]{6}$/.test(value.trim())) {
+    accentError.value = t('admin.economySettings.accentColorInvalid')
+    return
+  }
+  if (!(await ensureFreshTotp())) return
+  accentSaving.value = true
+  accentSaved.value = false
+  error.value = null
+  try {
+    const res = await totpAwareFetch('/api/v1/admin/settings/site', {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ faktura_accent_color: value.trim() }),
+    })
+    if (!res.ok) {
+      if (res.status === 400) {
+        accentError.value = t('admin.economySettings.accentColorInvalid')
+        return
+      }
+      const txt = await res.text().catch(() => '')
+      throw new Error(`${res.status} ${txt}`)
+    }
+    accentColor.value = value.trim() === '' ? DEFAULT_ACCENT : value.trim().toLowerCase()
+    accentSaved.value = true
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    accentSaving.value = false
   }
 }
 
@@ -418,6 +462,55 @@ const canEdit = can('money')
           :disabled="fakturaLogoUploading"
           @change="uploadFakturaLogo"
         />
+      </fieldset>
+
+      <fieldset class="rounded-md border border-slate-200 bg-slate-50 p-3 space-y-3" data-testid="accent-color">
+        <legend class="px-1 text-xs font-semibold text-slate-700">
+          {{ t('admin.economySettings.accentColorLabel') }}
+        </legend>
+        <p id="accent-color-hint" class="text-xs text-slate-600">{{ t('admin.economySettings.accentColorHint') }}</p>
+        <div class="flex flex-wrap items-center gap-3">
+          <input
+            v-model="accentColor"
+            type="color"
+            :aria-label="t('admin.economySettings.accentColorLabel')"
+            class="h-11 w-14 cursor-pointer rounded-md border border-slate-300 bg-white p-1"
+            @input="accentSaved = false"
+          />
+          <input
+            v-model="accentColor"
+            type="text"
+            maxlength="7"
+            spellcheck="false"
+            :aria-label="t('admin.economySettings.accentColorLabel')"
+            aria-describedby="accent-color-hint"
+            :aria-invalid="!accentValid"
+            class="min-h-11 w-28 rounded-md border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            @input="accentSaved = false"
+          />
+          <button
+            type="button"
+            class="min-h-11 rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            :disabled="accentSaving || !accentValid"
+            data-testid="accent-color-save"
+            @click="saveAccentColor(accentColor)"
+          >
+            {{ t('common.save') }}
+          </button>
+          <button
+            type="button"
+            class="min-h-11 rounded-md px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+            :disabled="accentSaving"
+            data-testid="accent-color-reset"
+            @click="saveAccentColor('')"
+          >
+            {{ t('admin.economySettings.accentColorReset') }}
+          </button>
+          <span v-if="accentSaved" class="text-sm font-medium text-green-600">
+            {{ t('common.saved') }}
+          </span>
+        </div>
+        <p v-if="accentError" class="text-sm text-red-700" role="alert">{{ accentError }}</p>
       </fieldset>
 
       <fieldset class="rounded-md border border-slate-200 bg-slate-50 p-3 space-y-3">

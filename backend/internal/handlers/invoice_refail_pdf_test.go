@@ -66,12 +66,12 @@ func TestRefailInvoicePDFIsSettled(t *testing.T) {
 	}
 	assertSettledLayout := func(stage string) {
 		text := f.storedPDFText(t, debit.ID)
-		for _, want := range []string{"(Faktura)", "Fakturanummer:", "Status:", "(Betalt)", "Ingen betaling kreves. Fakturaen er allerede betalt."} {
+		for _, want := range []string{"Fakturadato", "Nr. ", "STATUS", "Betalt", "Ingen betaling kreves. Fakturaen er allerede betalt."} {
 			if !strings.Contains(text, want) {
 				t.Errorf("%s: PDF lacks %q", stage, want)
 			}
 		}
-		for _, unwanted := range []string{"Kontonummer", "KID", "Forfallsdato", "Vennligst", "Kreditnota"} {
+		for _, unwanted := range []string{"TIL KONTO", "KID", "Forfallsdato", "Å BETALE", "Kreditnota", "Betal nå"} {
 			if strings.Contains(text, unwanted) {
 				t.Errorf("%s: PDF shows %q", stage, unwanted)
 			}
@@ -98,7 +98,7 @@ func TestRefailInvoicePDFIsSettled(t *testing.T) {
 		t.Fatalf("regenerate ordinary: %v", err)
 	}
 	text := f.storedPDFText(t, paidOrdinary.ID)
-	for _, want := range []string{"Kontonummer:", "Forfallsdato:", "Vennligst betal"} {
+	for _, want := range []string{"TIL KONTO", "Forfallsdato", "Å BETALE"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("ordinary paid faktura PDF lacks %q", want)
 		}

@@ -25,6 +25,14 @@ Brygge does not send eFaktura, EHF or paper post. For a member without email, us
 
 The PDF always shows the club's account number and the KID. The member can also pay in the online bank.
 
+### What the faktura PDF shows
+
+The top of the PDF shows the club's logo, name, org number and address, and the title (**Faktura** or **Kreditnota**) with its number. The member's name and address sit where the window of a standard envelope is, so a printed faktura can go straight into one. A box under them shows what to pay: **Å betale**, **Forfallsdato**, **Til konto** and **KID**, with a short note on what to do if the bank refuses the KID. The lines follow, then the total. Amounts are written the Norwegian way, as "3 000,00 kr". The PDF never mentions MVA.
+
+- **Logo.** The PDF uses the club's website logo (the SVG uploaded in **Site settings**). When the club has none, it uses the **Faktura-logo** (PNG or JPEG) in **Økonomiinnstillinger**. When neither works, the PDF has no logo; a broken upload never stops a faktura.
+- **Aksentfarge på faktura.** The coloured bar beside the payment box uses the club's colour. Set it in **Økonomiinnstillinger → Faktura → Aksentfarge på faktura**: pick a colour or type it as `#rrggbb`, then click **Lagre** (Brygge asks for a fresh TOTP). **Tilbakestill** goes back to Brygge's teal (#0e7c7b). Pick a dark colour, so it shows on white paper. The colour applies to PDFs made after the change; click **Regenerer PDF** to apply it to a faktura already made.
+- **QR code (Betal nå).** When the faktura can be paid online, the payment box has a QR code. It opens the same **Betal nå** page as the button in the email. The code shows only when online payment is on and the amount is at most the club's limit for online payment (**Maksbeløp for nettbetaling**). A credit note, a faktura issued as already paid (**Status: Betalt**) and a faktura of 0 kr never have one.
+
 ### Reminders
 
 Reminders are manual. Brygge does not send them on a schedule. Select fakturas on the **Sendt** tab and click **Send purring**. After the due date the text says "forfalt" instead of "ubetalt". Brygge skips fakturas that are paid. The column **Sist purring** shows when the last reminder went out. Brygge adds no reminder fee.
@@ -250,7 +258,7 @@ Which of them were still unpaid when the club switched to Brygge comes from the 
 
 A credit note is a faktura with a negative amount. It is never a debt: it is never overdue, never reminded, and members see it as **Kreditnota**, not "ubetalt". The **Kreditnotaer** chip in the Sent and Importert lists filters them. A credit note has no due date: the list shows a dash in **Forfall**, and a credit note is never offered for **Send påminnelse** or **Ny KID**.
 
-A credit note asks nothing of the person who gets it. Its PDF is headed **Kreditnota** and shows **Kreditnotanummer**, **Kreditnotadato** and the amount as **Kreditbeløp**, with the line "Ingen betaling kreves." It has no kontonummer, KID, forfallsdato or "Beløp å betale". The email that carries it is **Kreditnota fra <klubb>**, says nothing is to be paid, and has no payment details or pay link; the attachment is named `kreditnota-…`. In `Min side` it shows no due date or KID. Credit notes and fakturas share one number series, so a credit note gets the next free number (a credit note #289 is followed by faktura #290), and the PDF calls that number **Kreditnotanummer**. An existing credit note keeps its stored PDF until **Regenerer PDF** is run on it.
+A credit note asks nothing of the person who gets it. Its PDF is headed **Kreditnota** with its number, and shows **Kreditnotadato**, **Krediterer faktura** (the faktura it credits, when it is linked) and the amount as **Kreditert beløp**, with the line "Ingen betaling kreves." The lines keep their minus signs. It has no account number, KID, forfallsdato, "Å betale" or QR code. The email that carries it is **Kreditnota fra <klubb>**, says nothing is to be paid, and has no payment details or pay link; the attachment is named `kreditnota-…`. In `Min side` it shows no due date or KID. Credit notes and fakturas share one number series, so a credit note gets the next free number (a credit note #289 is followed by faktura #290), and the PDF shows that number as **Nr.** under **Kreditnota**. An existing credit note keeps its stored PDF until **Regenerer PDF** is run on it.
 
 A credit note only settles the faktura it cancels once you link them:
 
@@ -321,7 +329,7 @@ It can be done once per credited faktura: the old row then reads **Ny faktura #N
 
 ### When a refund fails
 
-If Stripe reports that a refund could not be paid out, the money stays with the club. Brygge keeps the credit note, which is never voided, and issues a new faktura for the same amount to the same payer, settled by the money that came back at once. The new faktura is already paid, so nobody is asked to pay it: it is never overdue, never reminded and has no pay link. Its PDF is headed **Faktura** and shows the number and date, but instead of kontonummer, KID, forfallsdato and "Beløp å betale" it shows **Status: Betalt** and the line "Ingen betaling kreves. Fakturaen er allerede betalt." The email that carries it (**Ny faktura fra <klubb>**) says the same, and resending that faktura by hand (it is issued already sent) gives the same email, never the usual one with a KID and a pay link. Other fakturas are not affected: even a paid faktura printed again keeps its payment details.
+If Stripe reports that a refund could not be paid out, the money stays with the club. Brygge keeps the credit note, which is never voided, and issues a new faktura for the same amount to the same payer, settled by the money that came back at once. The new faktura is already paid, so nobody is asked to pay it: it is never overdue, never reminded and has no pay link. Its PDF is headed **Faktura** and shows the number and date, but instead of the account number, KID, forfallsdato, "Å betale" and QR code it shows **Status: Betalt** and the line "Ingen betaling kreves. Fakturaen er allerede betalt." The email that carries it (**Ny faktura fra <klubb>**) says the same, and resending that faktura by hand (it is issued already sent) gives the same email, never the usual one with a KID and a pay link. Other fakturas are not affected: even a paid faktura printed again keeps its payment details.
 
 ### Disputes (innsigelser)
 

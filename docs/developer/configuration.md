@@ -177,6 +177,17 @@ condition, and points at test mode (`/test`) for a test key.
 | `S3_ACCESS_KEY` | For uploads | —        | Access key. A secret: set it in `/etc/brygge/env`, never in the Nix config (BRY-699) |
 | `S3_SECRET_KEY` | For uploads | —        | Secret key. A secret: set it in `/etc/brygge/env`, never in the Nix config (BRY-699) |
 
+## Faktura PDF renderer
+
+The faktura PDF is rendered by the Typst CLI with its own fonts (BRY-739; [`backend/internal/finance/README.md`](../../backend/internal/finance/README.md)). The deployed binary has the store paths of `typst` and the font directory linked in at build time (`nix/package.nix`), so production sets neither variable. Both are non-secret.
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `BRYGGE_TYPST` | Outside the Nix package | the linked store path, else `typst` on `PATH` | Path to the `typst` binary. The nix dev shell and the dev Dockerfile (pinned 0.15.1 release) set it. The API runs `typst --version` at start and stops when it fails |
+| `BRYGGE_FAKTURA_FONTS` | Outside the Nix package | the linked store path | Directory with the Inter faces (`Inter-*.ttf`) and `DejaVuSansMono.ttf`. Typst runs with `--ignore-system-fonts`, so with neither this nor the linked path the API does not start (`finance.CheckRenderer`). The nix dev shell sets it to the package's font directory; the dev Dockerfile to the pinned Inter 4.1 TTFs in `/opt/faktura-fonts` |
+
+Go tests also need `pdftotext` (poppler-utils, in the dev shell) and fail when it is missing; `BRYGGE_PDFTOTEXT` overrides its path.
+
 ## Web Push (VAPID)
 
 | Variable            | Required | Default | Description       |
@@ -228,7 +239,8 @@ Per-club financial settings are stored on `clubs` and edited in **Admin → Øko
 | `stripe_dispute_account` | Expense account a lost card dispute is booked to (the dispute fee goes to `payment_fee_account`); NULL means 7830 Tap på fordringer, which is in the default kontoplan and was added to existing charts by migration 000120. No settings screen yet: set it in the database. An account missing from the chart or inactive holds disputes as `dispute_account_missing` until fixed | — |
 | `stripe_payout_descriptor` | Go regular expression (at most 200 characters) that recognises a Stripe payout in the bank statement text; default `(?i)stripe`. Matched against an incoming bank row's description or counterpart: such a row is matched to a Stripe payout and booked only by its clearing, never by auto-assign or price-item suggestions (once the club uses Stripe) | — |
 | `vipps_per_charge_enabled` | Per-charge Vipps model: charges are booked one by one in Tildel and payouts clear by themselves, instead of one bilag per payout (BRY-228) | [faktura.md](../user/faktura.md#vipps-payouts-clear-by-themselves) |
-| `online_max_amount` | Default amount cap for online payment (see above) | [faktura.md](../user/faktura.md#sent) |
+| `online_max_amount` | Default amount cap for online payment (see above). Also decides the Betal nå QR code on the faktura PDF (BRY-741) | [faktura.md](../user/faktura.md#sent) |
+| `faktura_accent_color` | The faktura PDF's accent colour, lower-case `#rrggbb` (BRY-741); NULL means Brygge teal `#0e7c7b`. `PATCH /admin/settings/site` takes `faktura_accent_color` ("" clears it; anything but a six-digit hex colour is 400), and `GET` returns the stored colour or the default. Økonomiinnstillinger → **Aksentfarge på faktura**. The faktura logo is the website SVG (`site_logo_data`), else `faktura_logo_data` | [faktura.md](../user/faktura.md#what-the-faktura-pdf-shows) |
 | `vipps_auto_assign`, `vipps_auto_assign_tie_category` | Book unambiguous Vipps charges without a human; tie category for same-price categories (BRY-340) | [faktura.md](../user/faktura.md#automatic-vipps-booking-per-charge-tildel) |
 | `bank_auto_assign` | Book unambiguous KID-less bank deposits to a faktura (BRY-366). While off, the KID cascade keeps its older full-name + amount step | [faktura.md](../user/faktura.md#automatic-booking-of-bank-payments-without-a-kid) |
 | `automatic_booking` | Master switch (ACC-13, BRY-554), off by default, "Bokfør og avstem automatisk": the club's system actor books and clears provider payments at API start and nightly, and Stripe also shortly after a Stripe webhook reports a capture, refund, dispute or payout (BRY-570). It also books exact bank matches (KID, or faktura number + amount; never the name + amount guess) and pairs transfers between the club's own accounts as draft bilag (ACC-13 decision O1). Read and written by `GET`/`PATCH /admin/settings/site` (treasurer/admin, fresh TOTP for the write). Read by the automatic booking run (`RunAutomaticBooking`, BRY-567; with it off the run only ingests the Vipps Report API, as before) and the automatic Stripe run (`RunAutomaticStripeBooking`, BRY-570; with it off a webhook-kicked run does nothing and the nightly run only ingests). Toggled in Økonomiinnstillinger → **Automatisk bokføring** (BRY-568; the PATCH audits its old and new value). It does not replace the per-rule switches above, which still gate their own rules | [adr/accounting.md](../adr/accounting.md#acc-13-brygge-books-and-clears-unambiguous-provider-payments-automatically-as-a-system-actor) |

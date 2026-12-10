@@ -283,6 +283,9 @@ type clubFinancialSettings struct {
 	FakturaLogoMIME            string `json:"faktura_logo_mime"`
 	HasSiteLogo                bool   `json:"has_site_logo"`
 	SiteLogoMIME               string `json:"site_logo_mime"`
+	// FakturaAccentColor is the faktura PDF's accent as "#rrggbb" (BRY-741):
+	// the stored colour, or Brygge teal when the club has not chosen one.
+	FakturaAccentColor string `json:"faktura_accent_color"`
 	// Public site content — empty string means "use the frontend's
 	// i18n fallback so the page reads sensibly even before any admin
 	// has visited settings".
@@ -365,6 +368,7 @@ func (h *ClubSettingsHandler) HandleGetFinancialSettings(w http.ResponseWriter, 
 		        COALESCE(secretary_email, ''), COALESCE(harbor_master_email, ''),
 		        (faktura_logo_data IS NOT NULL), COALESCE(faktura_logo_mime, ''),
 		        (site_logo_data IS NOT NULL), COALESCE(site_logo_mime, ''),
+		        COALESCE(faktura_accent_color, $2),
 		        COALESCE(harbor_approach, ''), COALESCE(harbor_depth, ''),
 		        COALESCE(harbor_vhf, ''),
 		        COALESCE(harbor_cta_title, ''), COALESCE(harbor_cta_description, ''),
@@ -379,7 +383,7 @@ func (h *ClubSettingsHandler) HandleGetFinancialSettings(w http.ResponseWriter, 
 		        municipality_codes,
 		        public_description
 		   FROM clubs WHERE id = $1`,
-		claims.ClubID,
+		claims.ClubID, finance.DefaultAccentColor,
 	).Scan(&s.Name, &s.OrgNumber, &s.Address,
 		&s.Phone, &s.VHFChannel,
 		&s.Latitude, &s.Longitude,
@@ -398,6 +402,7 @@ func (h *ClubSettingsHandler) HandleGetFinancialSettings(w http.ResponseWriter, 
 		&s.SecretaryEmail, &s.HarborMasterEmail,
 		&s.HasFakturaLogo, &s.FakturaLogoMIME,
 		&s.HasSiteLogo, &s.SiteLogoMIME,
+		&s.FakturaAccentColor,
 		&s.HarborApproach, &s.HarborDepth,
 		&s.HarborVHF,
 		&s.HarborCTATitle, &s.HarborCTADescription,
@@ -503,6 +508,10 @@ type updateFinancialSettingsRequest struct {
 	// page's default tagline; otherwise one line of plain text, trimmed, at
 	// most maxPublicDescriptionLen characters.
 	PublicDescription *string `json:"public_description,omitempty"`
+
+	// FakturaAccentColor: omitted = keep; "" = Brygge teal; otherwise a
+	// "#rrggbb" hex colour (BRY-741), stored lower-case.
+	FakturaAccentColor *string `json:"faktura_accent_color,omitempty"`
 }
 
 // HandleUpdateFinancialSettings updates org_number, address, and
@@ -629,7 +638,10 @@ func (h *ClubSettingsHandler) HandleUpdateFinancialSettings(w http.ResponseWrite
 		                                 WHEN $45::text IS NULL THEN join_price_item_id
 		                                 ELSE NULLIF($45::text, '')::uuid END,
 		   municipality_codes        = COALESCE($46::text[], municipality_codes),
-		   public_description        = COALESCE($47, public_description)
+		   public_description        = COALESCE($47, public_description),
+		   faktura_accent_color      = CASE
+		                                 WHEN $48::text IS NULL THEN faktura_accent_color
+		                                 ELSE NULLIF(btrim($48::text), '') END
 		 WHERE id = $1`,
 		claims.ClubID, req.OrgNumber, req.Address, req.Phone, req.VHFChannel,
 		req.Latitude, req.Longitude,
@@ -657,6 +669,7 @@ func (h *ClubSettingsHandler) HandleUpdateFinancialSettings(w http.ResponseWrite
 		req.JoinPriceItemID,
 		req.MunicipalityCodes,
 		req.PublicDescription,
+		req.FakturaAccentColor,
 	); err != nil {
 		h.log.Error().Err(err).Msg("update financial settings")
 		Error(w, http.StatusInternalServerError, "internal error")
@@ -813,6 +826,14 @@ func checkTextSettings(w http.ResponseWriter, req *updateFinancialSettingsReques
 		})
 		return false
 	}
+	if p := req.FakturaAccentColor; p != nil && strings.TrimSpace(*p) != "" {
+		c, ok := finance.NormalizeAccentColor(*p)
+		if !ok {
+			Error(w, http.StatusBadRequest, "faktura_accent_color must be a hex colour like #0e7c7b")
+			return false
+		}
+		*p = c
+	}
 	return true
 }
 
@@ -933,9 +954,9 @@ const maxLogoBytes = 2 * 1024 * 1024
 
 // uploadLogo is the shared body of the two upload endpoints. kind
 // drives both the column pair being written and the accepted MIME
-// types — faktura logo is raster-only because the PDF library can't
-// rasterize vector formats; site logo is SVG-only so it scales
-// crisply in the navbar regardless of viewport size.
+// types. The site logo is SVG-only so it scales crisply in the navbar
+// and on the faktura PDF, which prints it first (BRY-741); the faktura
+// logo is PNG or JPEG, the PDF's fallback when the club has no SVG.
 func (h *ClubSettingsHandler) uploadLogo(w http.ResponseWriter, r *http.Request, kind string) {
 	ctx := r.Context()
 	claims := middleware.GetClaims(ctx)

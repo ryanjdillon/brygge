@@ -64,13 +64,13 @@ func TestCreateInvoiceWithNegativeTotalStoresCreditNotePDF(t *testing.T) {
 	if err := f.club.Pool.QueryRow(context.Background(), `SELECT pdf_data FROM invoices WHERE id = $1`, id).Scan(&pdf); err != nil {
 		t.Fatal(err)
 	}
-	text := pdfContentText(pdf)
-	for _, want := range []string{"(Kreditnota)", "Kreditnotanummer:", "Ingen betaling kreves."} {
+	text := pdfContentText(t, pdf)
+	for _, want := range []string{"Kreditnota", "Kreditnotadato", "Ingen betaling kreves."} {
 		if !strings.Contains(text, want) {
 			t.Errorf("credit note PDF lacks %q", want)
 		}
 	}
-	for _, unwanted := range []string{"(Faktura)", "Kontonummer", "KID", "Forfallsdato", "Vennligst"} {
+	for _, unwanted := range []string{"Fakturadato", "TIL KONTO", "KID", "Forfallsdato", "Å BETALE", "Betal nå"} {
 		if strings.Contains(text, unwanted) {
 			t.Errorf("credit note PDF shows %q", unwanted)
 		}

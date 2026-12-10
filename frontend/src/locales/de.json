@@ -1453,7 +1453,13 @@
       "joinLocalUnset": "Die lokale Zugehörigkeit kann erst bestimmt werden, wenn Gemeinden festgelegt sind",
       "automaticBookingLabel": "Automatische Buchung",
       "automaticBooking": "Automatisch buchen und abstimmen",
-      "automaticBookingHint": "Standardmäßig aus. Wenn der Schalter an ist, bucht Brygge selbst als „Automatisk bokføring“ Zahlungen, die sicher zugeordnet werden können: Vipps-Zahlungen mit einer Bestellung und Vipps-Auszahlungen (mit Abrechnung pro Zahlung) sowie Zahlungen mit KID oder mit Rechnungsnummer und passendem Betrag. Zahlungen, die sich nur über den Namen erraten ließen, werden nie gebucht; die eindeutigen Vipps- und Bankregeln auf dieser Seite buchen nur, wenn ihre eigenen Schalter an sind. Überweisungen zwischen den Konten des Vereins werden Belegentwürfe, die Sie selbst buchen. Es läuft bei jedem Start und jede Nacht; eine Änderung gilt ab dem nächsten Lauf. Was Sie rückgängig machen, wird nie wieder automatisch gebucht, und das Geschäftsjahr muss zuerst angelegt sein."
+      "automaticBookingHint": "Standardmäßig aus. Wenn der Schalter an ist, bucht Brygge selbst als „Automatisk bokføring“ Zahlungen, die sicher zugeordnet werden können: Vipps-Zahlungen mit einer Bestellung und Vipps-Auszahlungen (mit Abrechnung pro Zahlung) sowie Zahlungen mit KID oder mit Rechnungsnummer und passendem Betrag. Zahlungen, die sich nur über den Namen erraten ließen, werden nie gebucht; die eindeutigen Vipps- und Bankregeln auf dieser Seite buchen nur, wenn ihre eigenen Schalter an sind. Überweisungen zwischen den Konten des Vereins werden Belegentwürfe, die Sie selbst buchen. Es läuft bei jedem Start und jede Nacht; eine Änderung gilt ab dem nächsten Lauf. Was Sie rückgängig machen, wird nie wieder automatisch gebucht, und das Geschäftsjahr muss zuerst angelegt sein.",
+      "accentColorLabel": "Akzentfarbe der Faktura",
+      "accentColorHint": "Der Balken neben der Zahlungsübersicht im Faktura-PDF. Wählen Sie eine dunkle Farbe, die auf weißem Papier sichtbar ist.",
+      "accentColorReset": "Zurücksetzen",
+      "accentColorInvalid": "Geben Sie die Farbe als #rrggbb ein, zum Beispiel #0e7c7b.",
+      "fakturaLogoLabel": "Faktura-Logo",
+      "fakturaLogoHint": "PNG oder JPEG, max. 2 MB. Das Faktura-PDF verwendet das Website-Logo (SVG), wenn der Verein eines hat, sonst dieses Logo."
     },
     "faktura": {
       "draft": {

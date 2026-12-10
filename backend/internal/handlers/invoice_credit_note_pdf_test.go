@@ -1,41 +1,21 @@
 package handlers
 
 import (
-	"bytes"
-	"compress/zlib"
 	"context"
-	"io"
 	"strings"
 	"testing"
 	"time"
 
 	bcast "github.com/brygge-klubb/brygge/internal/broadcast"
 	"github.com/brygge-klubb/brygge/internal/testutil/fin"
+	"github.com/brygge-klubb/brygge/internal/testutil/pdftext"
 )
 
-// pdfContentText inflates every content stream of a PDF so tests can look for
-// the text drawn on its pages.
-func pdfContentText(pdf []byte) string {
-	var out strings.Builder
-	rest := pdf
-	for {
-		start := bytes.Index(rest, []byte("stream\n"))
-		if start < 0 {
-			return out.String()
-		}
-		rest = rest[start+len("stream\n"):]
-		end := bytes.Index(rest, []byte("endstream"))
-		if end < 0 {
-			return out.String()
-		}
-		if r, err := zlib.NewReader(bytes.NewReader(rest[:end])); err == nil {
-			b, _ := io.ReadAll(r)
-			out.Write(b)
-		} else {
-			out.Write(rest[:end])
-		}
-		rest = rest[end:]
-	}
+// pdfContentText is the text a PDF shows, with plain spaces and "-" (see
+// pdftext.Plain).
+func pdfContentText(t *testing.T, pdf []byte) string {
+	t.Helper()
+	return pdftext.Plain(t, pdf)
 }
 
 func (f *creditFixture) storedPDFText(t *testing.T, id string) string {
@@ -44,7 +24,7 @@ func (f *creditFixture) storedPDFText(t *testing.T, id string) string {
 	if err := f.club.Pool.QueryRow(context.Background(), `SELECT pdf_data FROM invoices WHERE id = $1`, id).Scan(&pdf); err != nil {
 		t.Fatal(err)
 	}
-	return pdfContentText(pdf)
+	return pdfContentText(t, pdf)
 }
 
 // The PDF of a credit note a card refund issued is a Kreditnota that asks for
@@ -60,12 +40,13 @@ func TestRefundCreditNotePDFAsksForNothing(t *testing.T) {
 		t.Fatalf("send: %v", err)
 	}
 	text := f.storedPDFText(t, note.ID)
-	for _, want := range []string{"(Kreditnota)", "Kreditnotanummer:", "Kreditbel", "Ingen betaling kreves.", "refunderes til kortet"} {
+	for _, want := range []string{"Kreditnota", "Kreditnotadato", "KREDITERT BELØP", "Ingen betaling kreves.", "refunderes til kortet",
+		"Krediterer faktura"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("credit note PDF lacks %q", want)
 		}
 	}
-	for _, unwanted := range []string{"(Faktura)", "Kontonummer", "KID", "Forfallsdato", "Vennligst"} {
+	for _, unwanted := range []string{"Fakturadato", "TIL KONTO", "KID", "Forfallsdato", "Å BETALE", "Betal nå"} {
 		if strings.Contains(text, unwanted) {
 			t.Errorf("credit note PDF shows %q", unwanted)
 		}
@@ -79,7 +60,7 @@ func TestRefundCreditNotePDFAsksForNothing(t *testing.T) {
 		t.Fatalf("render faktura: %v", err)
 	}
 	text = f.storedPDFText(t, faktura.ID)
-	for _, want := range []string{"(Faktura)", "Fakturanummer:", "Forfallsdato:"} {
+	for _, want := range []string{"Fakturadato", "Nr. ", "Forfallsdato", "TIL KONTO"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("faktura PDF lacks %q", want)
 		}
@@ -102,14 +83,22 @@ func TestStoredPDFInputsMarkCreditNotes(t *testing.T) {
 	manual := f.club.NewInvoice(t, fin.InvoiceOpts{Member: &f.alice, Cents: -45000})
 	refund := f.refundCreditNote(t, faktura, 9000)
 
+	// A manual full credit links the faktura it credits (credits_invoice_id).
+	linked := f.club.NewInvoice(t, fin.InvoiceOpts{Member: &f.alice, Cents: -45000})
+	if _, err := f.h.db.Exec(ctx, `UPDATE invoices SET credits_invoice_id = $1 WHERE id = $2`, faktura.ID, linked.ID); err != nil {
+		t.Fatal(err)
+	}
+
 	for _, tc := range []struct {
 		name                     string
 		id                       string
 		wantCredit, wantRefunded bool
+		wantCredits              int
 	}{
-		{"faktura", faktura.ID, false, false},
-		{"manual credit note", manual.ID, true, false},
-		{"refund credit note", refund.ID, true, true},
+		{"faktura", faktura.ID, false, false, 0},
+		{"manual credit note", manual.ID, true, false, 0},
+		{"linked credit note", linked.ID, true, false, faktura.Number},
+		{"refund credit note", refund.ID, true, true, faktura.Number},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			st, err := f.h.loadStoredInvoicePDF(ctx, f.club.ID, tc.id, club)
@@ -119,6 +108,9 @@ func TestStoredPDFInputsMarkCreditNotes(t *testing.T) {
 			if st.inv.CreditNote != tc.wantCredit || st.inv.CardRefund != tc.wantRefunded {
 				t.Errorf("CreditNote, CardRefund = %v, %v; want %v, %v",
 					st.inv.CreditNote, st.inv.CardRefund, tc.wantCredit, tc.wantRefunded)
+			}
+			if st.inv.CreditsInvoiceNumber != tc.wantCredits {
+				t.Errorf("CreditsInvoiceNumber = %d, want %d", st.inv.CreditsInvoiceNumber, tc.wantCredits)
 			}
 		})
 	}

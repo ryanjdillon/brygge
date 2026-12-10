@@ -287,7 +287,7 @@ func (h *InvoiceHandler) sendOneReminder(
 	// PDFs live in S3 once regenerated/reissued (pdf_data is nulled on upload),
 	// so pull the bytes S3-first with a DB fallback — reading pdf_data alone
 	// would drop every reissued invoice as "no stored PDF". See BRY-230.
-	pdfData, err = h.fetchInvoicePDFBytes(ctx, s3Key, pdfData)
+	pdfData, err = h.invoicePDF(ctx, clubID, invoiceID, s3Key, pdfData)
 	if err != nil || pdfData == nil {
 		return errors.New("invoice has no stored PDF")
 	}
@@ -473,15 +473,49 @@ type clubInvoiceFields struct {
 	Address        string
 	Website        string
 	TreasurerEmail string
-	LogoData       []byte
-	LogoMIME       string
-	BankAccount    string
+	// SiteLogo* is the club's website logo (SVG only), the faktura's first
+	// choice; FakturaLogo* the PNG or JPEG uploaded for the faktura, its
+	// fallback (BRY-741).
+	SiteLogoData    []byte
+	SiteLogoMIME    string
+	FakturaLogoData []byte
+	FakturaLogoMIME string
+	// AccentColor is clubs.faktura_accent_color ("" = Brygge teal).
+	AccentColor string
+	BankAccount string
+	KIDMethod   string
 }
 
-// loadClubInvoiceFields resolves the same seller-side fields the
-// create-invoice handler uses, including the bank account (which now
-// prefers club_bank_accounts default-for-invoices, falling back to the
-// legacy clubs.bank_account column for one release).
+// logos lists the club's logos in the order the faktura tries them.
+func (f *clubInvoiceFields) logos() []finance.Logo {
+	var out []finance.Logo
+	if len(f.SiteLogoData) > 0 {
+		out = append(out, finance.Logo{Data: f.SiteLogoData, MIME: f.SiteLogoMIME})
+	}
+	if len(f.FakturaLogoData) > 0 {
+		out = append(out, finance.Logo{Data: f.FakturaLogoData, MIME: f.FakturaLogoMIME})
+	}
+	return out
+}
+
+// sellerInvoice is a finance.Invoice with the club's seller fields set; the
+// caller adds the buyer, the dates and the lines.
+func (f *clubInvoiceFields) sellerInvoice() finance.Invoice {
+	return finance.Invoice{
+		ClubName:       f.Name,
+		OrgNumber:      f.OrgNumber,
+		ClubAddress:    f.Address,
+		Website:        f.Website,
+		TreasurerEmail: f.TreasurerEmail,
+		Logos:          f.logos(),
+		AccentColor:    f.AccentColor,
+		BankAccount:    f.BankAccount,
+	}
+}
+
+// loadClubInvoiceFields resolves the seller-side fields of every faktura
+// PDF. The bank account prefers club_bank_accounts default-for-invoices,
+// falling back to the legacy clubs.bank_account column for one release.
 func loadClubInvoiceFields(ctx context.Context, db pgxQuerier, clubID string) (*clubInvoiceFields, error) {
 	var f clubInvoiceFields
 	err := db.QueryRow(ctx,
@@ -492,10 +526,14 @@ func loadClubInvoiceFields(ctx context.Context, db pgxQuerier, clubID string) (*
 		            LIMIT 1),
 		          bank_account, ''),
 		        COALESCE(website_url, ''), COALESCE(treasurer_email, ''),
-		        faktura_logo_data, COALESCE(faktura_logo_mime, '')
+		        site_logo_data, COALESCE(site_logo_mime, ''),
+		        faktura_logo_data, COALESCE(faktura_logo_mime, ''),
+		        COALESCE(faktura_accent_color, ''),
+		        COALESCE(kid_check_method, 'mod11')
 		   FROM clubs WHERE id = $1`,
 		clubID,
-	).Scan(&f.Name, &f.OrgNumber, &f.Address, &f.BankAccount, &f.Website, &f.TreasurerEmail, &f.LogoData, &f.LogoMIME)
+	).Scan(&f.Name, &f.OrgNumber, &f.Address, &f.BankAccount, &f.Website, &f.TreasurerEmail,
+		&f.SiteLogoData, &f.SiteLogoMIME, &f.FakturaLogoData, &f.FakturaLogoMIME, &f.AccentColor, &f.KIDMethod)
 	if err != nil {
 		return nil, err
 	}
@@ -524,7 +562,9 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 		invoiceNumber int
 		userID        *string
 		memberName    string
-		memberAddress string
+		street        string
+		postalCode    string
+		city          string
 		recipientKind string
 		orgName       string
 		orgNumber     string
@@ -534,15 +574,21 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 		issueDate     time.Time
 		dueDate       time.Time
 		kid           string
+		total         float64
 		creditNote    bool
+		creditsNumber int
 		cardRefund    bool
 		settled       bool
+		voided        bool
 		st            storedInvoicePDF
 	)
+	// The faktura a credit note credits: the manual full credit link
+	// (credits_invoice_id, BRY-342), else the faktura a card refund's credit
+	// note was issued for (refund_documents, kind credit).
 	err := h.db.QueryRow(ctx,
 		`SELECT i.invoice_number, i.user_id,
 		        COALESCE(NULLIF(i.member_name, ''), u.full_name, ''),
-		        COALESCE(u.address_line || ', ' || u.postal_code || ' ' || u.city, ''),
+		        COALESCE(u.address_line, ''), COALESCE(u.postal_code, ''), COALESCE(u.city, ''),
 		        i.recipient_kind,
 		        COALESCE(i.recipient_org_name, ''),
 		        COALESCE(i.recipient_org_number, ''),
@@ -550,15 +596,22 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 		        COALESCE(i.recipient_contact_person, ''),
 		        COALESCE(i.recipient_their_ref, ''),
 		        i.issue_date, i.due_date, COALESCE(i.kid_number, ''),
-		        i.pdf_data, i.import_source IS NOT NULL,
-		        i.total_amount < 0, `+refundCreditNoteSQL("i")+`, `+refundRefailInvoiceSQL("i")+`
+		        i.pdf_data, i.import_source IS NOT NULL, i.status = 'voided',
+		        i.total_amount, i.total_amount < 0,
+		        COALESCE(
+		          (SELECT o.invoice_number FROM invoices o WHERE o.id = i.credits_invoice_id),
+		          (SELECT o.invoice_number FROM refund_documents rd JOIN invoices o ON o.id = rd.invoice_id
+		            WHERE rd.credit_invoice_id = i.id AND rd.kind = 'credit'
+		            ORDER BY rd.created_at LIMIT 1),
+		          0),
+		        `+refundCreditNoteSQL("i")+`, `+refundRefailInvoiceSQL("i")+`
 		   FROM invoices i
 		   LEFT JOIN users u ON u.id = i.user_id
 		  WHERE i.id = $1 AND i.club_id = $2`,
 		invoiceID, clubID,
-	).Scan(&invoiceNumber, &userID, &memberName, &memberAddress,
+	).Scan(&invoiceNumber, &userID, &memberName, &street, &postalCode, &city,
 		&recipientKind, &orgName, &orgNumber, &orgAddress, &orgContact, &orgTheirRef,
-		&issueDate, &dueDate, &kid, &st.existingPDF, &st.imported, &creditNote, &cardRefund, &settled)
+		&issueDate, &dueDate, &kid, &st.existingPDF, &st.imported, &voided, &total, &creditNote, &creditsNumber, &cardRefund, &settled)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, errors.New("not found")
@@ -566,24 +619,26 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 		return nil, err
 	}
 
-	// Build the buyer/recipient block exactly as it was on issue: an
-	// orgName non-empty implies org-recipient; otherwise the linked
-	// user's name + address (or the previously-stored override on the
-	// invoice row — which we don't currently keep, so the user link is
-	// the source of truth here).
-	pdfMemberName := memberName
-	pdfMemberAddress := memberAddress
-	var orgRecipient *finance.OrgRecipient
+	// Build the buyer block as it was on issue: an organisation recipient
+	// prints its own block; a private faktura prints the stored address
+	// and name override when the form had them (recipient_org_address and
+	// recipient_org_name double as them), else the linked member's.
+	inv := club.sellerInvoice()
+	inv.MemberName = memberName
+	if orgName != "" {
+		inv.MemberName = orgName
+	}
+	inv.MemberAddress = finance.AddressLines(street, postalCode, city)
+	if override := finance.SplitAddress(orgAddress); len(override) > 0 {
+		inv.MemberAddress = override
+	}
 	if recipientKind == "organization" && orgName != "" {
-		orgRecipient = &finance.OrgRecipient{
+		inv.OrgRecipient = &finance.OrgRecipient{
 			Name:          orgName,
 			OrgNumber:     orgNumber,
-			Address:       orgAddress,
+			Address:       finance.SplitAddress(orgAddress),
 			ContactPerson: orgContact,
 			TheirRef:      orgTheirRef,
-		}
-		if orgRecipient.Address != "" {
-			pdfMemberAddress = orgRecipient.Address
 		}
 	}
 
@@ -591,27 +646,22 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 	if err != nil {
 		return nil, err
 	}
-	st.inv = finance.Invoice{
-		ClubName:       club.Name,
-		OrgNumber:      club.OrgNumber,
-		ClubAddress:    club.Address,
-		Website:        club.Website,
-		TreasurerEmail: club.TreasurerEmail,
-		LogoData:       club.LogoData,
-		LogoMIME:       club.LogoMIME,
-		MemberName:     pdfMemberName,
-		MemberAddress:  pdfMemberAddress,
-		OrgRecipient:   orgRecipient,
-		InvoiceNumber:  invoiceNumber,
-		IssueDate:      issueDate,
-		DueDate:        dueDate,
-		KID:            kid,
-		BankAccount:    club.BankAccount,
-		CreditNote:     creditNote,
-		CardRefund:     creditNote && cardRefund,
-		Settled:        !creditNote && settled,
-		Lines:          lines,
+	inv.InvoiceNumber = invoiceNumber
+	inv.IssueDate, inv.DueDate = issueDate, dueDate
+	inv.KID = kid
+	inv.CreditNote = creditNote
+	inv.CreditsInvoiceNumber = creditsNumber
+	inv.CardRefund = creditNote && cardRefund
+	inv.Settled = !creditNote && settled
+	inv.Lines = lines
+	// The QR code links to the same Betal nå page as the faktura email, so
+	// it follows the same rules: within the club's online_max_amount, a
+	// provider configured. Nothing that asks for no payment gets one, and
+	// neither does a voided faktura (no order is made for it).
+	if !inv.CreditNote && !inv.Settled && !st.imported && !voided && toOre(total) > 0 {
+		inv.PayURL = h.orderPayURL(h.ensureFakturaOrderToken(ctx, clubID, invoiceID, true))
 	}
+	st.inv = inv
 	return &st, nil
 }
 
@@ -642,7 +692,7 @@ func (h *InvoiceHandler) regenerateOnePDF( //nolint:gocognit,cyclop // archives 
 	if newKID != "" {
 		inv.KID = newKID
 	}
-	pdfData, err := finance.GeneratePDF(inv)
+	pdfData, err := finance.GeneratePDF(ctx, inv)
 	if err != nil {
 		return err
 	}
