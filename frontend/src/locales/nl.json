@@ -1274,7 +1274,7 @@
         "vippsDraftsReleased": "{ref} teruggezet in de Vipps-wachtrij.",
         "voidStripeEntry": "Deze boeking komt uit een Stripe-transactie en kan hier niet worden geannuleerd. Gebruik \"Ongedaan maken\" bij de transactie onder Bank & Vipps → Stripe-transacties (tabblad Geboekt); dat heropent ook de facturen.",
         "voidStripeEntryLink": "Naar de Stripe-transacties",
-        "voidBankEntry": "Deze boeking komt uit een bankregel of een Stripe-uitbetaling en kan hier niet worden geannuleerd. Gebruik \"Ongedaan maken\" bij de regel onder Bank & Vipps → Tildel; de regel gaat terug in de wachtrij en de factuur of uitbetaling wordt heropend.",
+        "voidBankEntry": "Deze boeking komt uit een bankregel of een Stripe-uitbetaling en wordt niet los geannuleerd. Gebruik \"Boeking terugdraaien\": de boeking wordt tegengeboekt, de regel gaat terug naar Tildel en de factuur, leveranciersfactuur of uitbetaling komt vrij.",
         "voidBankEntryLink": "Naar Tildel",
         "createPeriodConfirmTitle": "Boekjaar {year} aanmaken?",
         "createPeriodConfirmBody": "Betalingen gedateerd in {year} worden bij de volgende synchronisatie in dit jaar geboekt. Sluit het oude jaar pas als het nieuwe bestaat.",
@@ -1382,6 +1382,25 @@
       "reports": {
         "referenceBanner": "Referentiejaar: {year} is in Brygge niet de boekhouding van de club. De cijfers worden getoond ter vergelijking en tellen niet mee in latere jaren.",
         "referenceMomskomp": "De momskompensasjon voor een referentiejaar wordt berekend uit de hier geboekte kosten."
+      },
+      "bankUndo": {
+        "action": "Boeking terugdraaien",
+        "hint": "Deze boeking komt uit een bankregel. Terugdraaien boekt hem tegen en zet de regel terug in Tildel.",
+        "title": "Boeking {number} terugdraaien?",
+        "body": "De oorspronkelijke boeking blijft staan en een tegenboeking heft hem op in hetzelfde jaar. Dit gebeurt:",
+        "confirm": "Boeking terugdraaien",
+        "refusedTitle": "Boeking {number} kan niet worden teruggedraaid",
+        "done": "Boeking {number} is teruggedraaid. De regel staat weer in Tildel.",
+        "reverse": "Boeking {number} ({date}, {amount}) wordt tegengeboekt",
+        "deleteDraft": "Concept {number} ({amount}) wordt verwijderd; het is nooit geboekt",
+        "alreadyVoided": "Boeking {number} is al geannuleerd",
+        "rowBack": "Bankregel {date} {amount} \"{text}\" gaat terug naar Tildel",
+        "rowRefund": "Betaling {date} {amount} \"{text}\" wacht weer onder Terugbetalingen",
+        "faktura": "Factuur {number} is weer onbetaald",
+        "supplierInvoice": "Leveranciersfactuur {supplier} {number} kan opnieuw worden gekoppeld (de pdf blijft)",
+        "unknownSupplier": "geen leverancier",
+        "vippsRows": "{n} Vipps-regels gaan terug in de wachtrij",
+        "stripePayout": "De Stripe-uitbetaling wordt opnieuw afgestemd"
       }
     },
     "groupEconomy": "Economy",

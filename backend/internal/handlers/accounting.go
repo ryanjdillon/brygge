@@ -637,8 +637,8 @@ func (h *AccountingHandler) HandleVoidJournalEntry(w http.ResponseWriter, r *htt
 			JSON(w, http.StatusConflict, map[string]string{
 				"error": err.Error(),
 				"code":  "bank_entry",
-				"reason": "Bilaget er bokført fra en bankrad. Angre det i Bank og Vipps → Tildel → Angre, " +
-					"så legges raden tilbake i køen og fakturaen eller utbetalingen åpnes igjen.",
+				"reason": "Bilaget er bokført fra en bankrad og annulleres ikke alene. Bruk «Angre bilag» på bilaget: " +
+					"bilaget reverseres, raden legges tilbake i Tildel, og fakturaen, leverandørfakturaen eller utbetalingen frigjøres.",
 			})
 		case errors.Is(err, accounting.ErrReversalEntry):
 			h.log.Info().Err(err).Str("entry_id", entryID).Msg("journal void refused: reversal entry")

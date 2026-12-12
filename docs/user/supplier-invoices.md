@@ -35,14 +35,7 @@ Brygge posts the bilag at once, dated the bank date: debit the cost account, cre
 
 Book supplier invoices one row at a time. If you select several rows, the one **Beskrivelse** goes on every bilag.
 
-**There is no undo in the app today** (BRY-735). The row has no **Angre** once it leaves **Tildel**. The **Bilag** page refuses to annul a bilag that is linked to a bank row. If you picked the wrong account, correct it with a new bilag:
-
-1. On the **Bilag** page, click **Nytt bilag**.
-2. Use the same date. Debit the right account and credit the wrong account, with the same amount.
-3. In **Beskrivelse**, name the bilag you correct, for example "Retting av bilag 412: feil konto".
-4. Click **Poster**.
-
-To book the row again from scratch, ask the developer.
+If you picked the wrong account, undo the bilag with **Angre bilag** and book the row again; see [Undo a booking](#undo-a-booking-angre-bilag).
 
 Rules that apply:
 
@@ -132,7 +125,7 @@ A proposal that can no longer be booked is listed with the reason, for example a
 
 An invoice with no proposal waits. Import the next bank statement, and Brygge tries again when you open the tab.
 
-There is no undo in the app (BRY-735). Correct a wrong account with a new bilag, as in [Book the payment in Tildel](#3-book-the-payment-in-tildel).
+To undo a booking, or a link to the wrong payment, use **Angre bilag**; see [Undo a booking](#undo-a-booking-angre-bilag).
 
 ### Statuses
 
@@ -141,7 +134,27 @@ There is no undo in the app (BRY-735). Correct a wrong account with a new bilag,
 | **Må fylles ut** | A field the booking needs is missing: supplier, invoice number, invoice date, due date or amount. |
 | **Venter på bank** | Complete. It waits for its bank payment and your confirm. |
 | **Referanseår** | The invoice date is in a reference year. Brygge keeps the PDF and the data for cost analysis, but does not book it. Book that year's costs in **Tildel** as before. |
-| **Bokført** | A posted bilag books it. The list shows the bilag number. It cannot change or be deleted. |
+| **Bokført** | A posted bilag books it. The list shows the bilag number. It cannot change or be deleted until you undo the bilag with **Angre bilag**. |
+
+## Undo a booking (Angre bilag)
+
+A booked bank row has left **Tildel**. To undo its booking (a wrong account, or an invoice linked to the wrong payment):
+
+1. Open the **Bilag** page (**Admin → Accounting → Journal entries**) and find the bilag by its number or text.
+2. Click **Angre bilag**: the undo icon in the row, or the button when you open the bilag. Brygge asks for your authenticator code.
+3. Read the dialog. It lists the bilag that will be reversed (number, date, amount), the bank rows that go back to **Tildel**, and the supplier invoices that can be matched again.
+4. Click **Angre bilaget**.
+
+Brygge never deletes a posted bilag. It adds a reversing bilag in the same year, and both stay in the books. The bank row goes back to **Tildel**. A supplier invoice linked to the bilag goes back to **Venter på bank**, with its PDF, and the match proposals offer it again. Book the row again in **Tildel**, or confirm the invoice's proposal on **Inngående fakturaer**. Brygge's automatic booking does not book the row again by itself.
+
+If the payment was booked as a refund pair (the outgoing side of a refund for a payment that came in), both bilag of the pair are reversed. The incoming payment waits under **Refusjoner** again.
+
+The undo is refused, with the reason in the dialog, in a closed year, when a power billing round counts the payment (remove it from the draft round first), and in the other cases listed in [faktura.md](faktura.md#undo-a-booked-bank-row-angre-bilag). Then correct the booking with a new bilag:
+
+1. On the **Bilag** page, click **Nytt bilag**.
+2. Debit the right account and credit the wrong account, with the same amount, in an open year.
+3. In **Beskrivelse**, name the bilag you correct, for example "Retting av bilag 412: feil konto".
+4. Click **Poster**.
 
 ## Getting PDFs from a supplier portal: Fjordkraft Min Bedrift
 

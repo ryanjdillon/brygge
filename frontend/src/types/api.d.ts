@@ -4,6 +4,46 @@
  */
 
 export interface paths {
+    "/api/v1/admin/accounting/bank-rows/{rowID}/unassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * «Angre bilag»: reverse a booked bank row's bilag and put the row back in Tildel (treasurer/admin, fresh TOTP)
+         * @description One transaction: each posted bilag gets a reversing bilag in its own (open) period and stays in the ledger; a draft is deleted. The row, its faktura siblings, rows on the same bilag and the other row of a refund pair are released and declined for the automatic booking. Fakturas the bilag settled read as unpaid, supplier invoices linked to it wait for a payment again, and a Stripe payout clearing is released. 200 what was undone; 404 no such row; 409 with a `code`: `not_booked`, `period_closed`, `reference_period`, `power_round`, `faktura_credit`, `faktura_refund`, `provider_entry` (nothing changed).
+         */
+        post: operations["admin-undo-bank-row"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/accounting/bank-rows/{rowID}/unassign-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What «Angre bilag» on a booked bank row would reverse and release (treasurer/admin, fresh TOTP)
+         * @description A dry run of the undo: it runs in a transaction that is rolled back. 200 the preview, with `refusal_code` set when the undo would be refused; 404 no such row; 409 `not_booked` when the row has no bilag.
+         */
+        get: operations["admin-preview-bank-row-undo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/accounting/supplier-invoices": {
         parameters: {
             query?: never;
@@ -3756,6 +3796,102 @@ export interface components {
             readonly $schema?: string;
             /** @description Availability per date */
             dates: components["schemas"]["DayAvailability"][] | null;
+        };
+        BankUndoEntry: {
+            /**
+             * Format: double
+             * @description The bilag's total debit
+             */
+            amount: number;
+            description: string;
+            /** Format: date */
+            entry_date: string;
+            /** Format: int64 */
+            entry_number: number;
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description posted: reversed by a new bilag; draft: deleted (never in the ledger); voided: already reversed, skipped
+             * @enum {string}
+             */
+            status: "draft" | "posted" | "voided";
+        };
+        BankUndoFaktura: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            invoice_number: number;
+        };
+        BankUndoPreview: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/BankUndoPreview.json
+             */
+            readonly $schema?: string;
+            entries: components["schemas"]["BankUndoEntry"][] | null;
+            /** @description Fakturas whose bank payment is removed, so they read as unpaid */
+            fakturas: components["schemas"]["BankUndoFaktura"][] | null;
+            /** @description Why, as a Norwegian sentence */
+            refusal?: string;
+            /**
+             * @description Set when the undo would be refused; nothing can be undone then
+             * @enum {string}
+             */
+            refusal_code?: "period_closed" | "reference_period" | "power_round" | "faktura_credit" | "faktura_refund" | "provider_entry";
+            rows: components["schemas"]["BankUndoRow"][] | null;
+            /** @description A Stripe payout clearing is released */
+            stripe_payout: boolean;
+            /** @description Supplier invoices unlinked from the bilag; they wait for a bank payment again and keep their PDF */
+            supplier_invoices: components["schemas"]["BankUndoSupplierInvoice"][] | null;
+            /**
+             * Format: int64
+             * @description Vipps rows of a legacy settlement released with the row
+             */
+            vipps_rows: number;
+        };
+        BankUndoRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/BankUndoRequest.json
+             */
+            readonly $schema?: string;
+            /** @description Must be true */
+            confirm: boolean;
+        };
+        BankUndoResult: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/BankUndoResult.json
+             */
+            readonly $schema?: string;
+            entries: components["schemas"]["BankUndoEntry"][] | null;
+            fakturas: components["schemas"]["BankUndoFaktura"][] | null;
+            rows: components["schemas"]["BankUndoRow"][] | null;
+            /** @enum {string} */
+            status: "unassigned";
+            supplier_invoices: components["schemas"]["BankUndoSupplierInvoice"][] | null;
+        };
+        BankUndoRow: {
+            /** Format: double */
+            amount: number;
+            description: string;
+            /** @description The incoming side of a refund pair: it keeps its dismissal and goes back to the Refusjoner list, not Tildel */
+            dismissed: boolean;
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            row_date: string;
+        };
+        BankUndoSupplierInvoice: {
+            /** Format: double */
+            amount: number | null;
+            /** Format: uuid */
+            id: string;
+            invoice_number: string;
+            supplier: string;
         };
         Boat: {
             /**
@@ -8056,6 +8192,72 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "admin-undo-bank-row": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rowID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankUndoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankUndoResult"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-preview-bank-row-undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rowID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankUndoPreview"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "admin-list-supplier-invoices": {
         parameters: {
             query?: {

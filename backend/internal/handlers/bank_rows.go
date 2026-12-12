@@ -693,10 +693,55 @@ type unassignReq struct {
 	Confirm bool `json:"confirm"`
 }
 
-// HandleUnassign is a person's Angre of a bank row booking (including "Angre
-// innbetalingen" on a Vipps payout deposit): every row it releases is declined
-// for the automatic passes (ACC-13(b)) until a person books it.
-// UnassignBankRowReported is person-only.
+// writeUnassignError answers an undo (or its preview) that failed. A
+// refusal (BRY-735) is 409 with its code and Norwegian text.
+func writeUnassignError(w http.ResponseWriter, err error) {
+	var refusal *accounting.BankUndoRefusal
+	switch {
+	case errors.As(err, &refusal):
+		JSON(w, http.StatusConflict, map[string]string{"error": refusal.Msg, "code": refusal.Code})
+	case errors.Is(err, accounting.ErrBankRowNotFound):
+		Error(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, accounting.ErrBankRowNotAssigned):
+		JSON(w, http.StatusConflict, map[string]string{
+			"error": "Raden er ikke bokført, så det er ingen bilag å angre.",
+			"code":  "not_booked",
+		})
+	case errors.Is(err, accounting.ErrReferencePeriod):
+		writeReferencePeriod(w)
+	case errors.Is(err, accounting.ErrPeriodClosed):
+		writePeriodClosed(w, err)
+	default:
+		Error(w, http.StatusBadRequest, err.Error())
+	}
+}
+
+// HandleUnassignPreview is the dry run behind the "Angre bilag" confirm
+// dialog (BRY-735): the bilag the undo reverses, the rows it puts back in
+// Tildel, the fakturas and supplier invoices it releases, or why it would be
+// refused (200 with refusal_code). It writes nothing.
+func (h *BankRowsHandler) HandleUnassignPreview(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	claims := middleware.GetClaims(ctx)
+	if claims == nil {
+		Error(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	rowID := chi.URLParam(r, "rowID")
+	preview, err := h.svc.PreviewUnassignBankRow(ctx, claims.ClubID, claims.UserID, rowID)
+	if err != nil {
+		h.log.Info().Err(err).Str("row_id", rowID).Msg("bank row undo preview failed")
+		writeUnassignError(w, err)
+		return
+	}
+	JSON(w, http.StatusOK, preview)
+}
+
+// HandleUnassign is a person's Angre of a bank row booking: "Angre bilag" on
+// the Bilag page (BRY-735) and "Angre innbetalingen" on a Vipps payout
+// deposit. Every row it releases is declined for the automatic passes
+// (ACC-13(b)) until a person books it. UnassignBankRowReported is
+// person-only.
 func (h *BankRowsHandler) HandleUnassign(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	claims := middleware.GetClaims(ctx)
@@ -712,30 +757,54 @@ func (h *BankRowsHandler) HandleUnassign(w http.ResponseWriter, r *http.Request)
 	}
 	res, err := h.svc.UnassignBankRowReported(ctx, claims.ClubID, claims.UserID, rowID)
 	if err != nil {
-		switch {
-		case errors.Is(err, accounting.ErrBankRowNotFound):
-			Error(w, http.StatusNotFound, err.Error())
-		case errors.Is(err, accounting.ErrReferencePeriod):
-			writeReferencePeriod(w)
-		case errors.Is(err, accounting.ErrPeriodClosed):
-			writePeriodClosed(w, err)
-		default:
-			Error(w, http.StatusBadRequest, err.Error())
-		}
+		h.log.Info().Err(err).Str("row_id", rowID).Msg("bank row undo failed")
+		writeUnassignError(w, err)
 		return
 	}
 	if h.audit != nil {
+		reversed, deleted := []string{}, []string{}
+		for _, e := range res.Entries {
+			if e.Status == "draft" {
+				deleted = append(deleted, e.ID)
+			} else {
+				reversed = append(reversed, e.ID)
+			}
+		}
+		supplierIDs := []string{}
+		for _, si := range res.SupplierInvoices {
+			supplierIDs = append(supplierIDs, si.ID)
+		}
 		h.audit.LogAction(ctx, claims.ClubID, claims.UserID, r.RemoteAddr,
 			audit.ActionBankRowUnassigned, "bank_import_row", rowID,
 			map[string]any{
-				"prior_journal_entry_id": res.PriorJournalID,
-				"prior_invoice_id":       res.PriorInvoiceID,
-				"sibling_row_ids":        res.SiblingRowIDs,
-				"reopened_invoice_ids":   res.ReopenedInvoiceIDs,
-				"released_vipps_row_ids": res.ReleasedVippsRowIDs,
+				"prior_journal_entry_id":        res.PriorJournalID,
+				"prior_invoice_id":              res.PriorInvoiceID,
+				"sibling_row_ids":               res.SiblingRowIDs,
+				"reopened_invoice_ids":          res.ReopenedInvoiceIDs,
+				"released_vipps_row_ids":        res.ReleasedVippsRowIDs,
+				"reversed_entry_ids":            reversed,
+				"deleted_draft_ids":             deleted,
+				"released_supplier_invoice_ids": supplierIDs,
+				"released_stripe_payout":        res.StripePayoutReleased,
 			})
+		for _, si := range res.SupplierInvoices {
+			h.audit.LogAction(ctx, claims.ClubID, claims.UserID, r.RemoteAddr,
+				audit.ActionSupplierInvoiceReleased, "supplier_invoice", si.ID,
+				map[string]any{
+					"bank_row_id":            rowID,
+					"prior_journal_entry_id": res.PriorJournalID,
+					"invoice_number":         si.InvoiceNumber,
+					"amount":                 si.Amount,
+				})
+		}
 	}
-	JSON(w, http.StatusOK, map[string]string{"status": "unassigned"})
+	JSON(w, http.StatusOK, map[string]any{
+		"status":            "unassigned",
+		"entries":           res.Entries,
+		"rows":              res.Rows,
+		"fakturas":          res.Fakturas,
+		"supplier_invoices": res.SupplierInvoices,
+	})
 }
 
 func (h *BankRowsHandler) HandleListPendingRefunds(w http.ResponseWriter, r *http.Request) {

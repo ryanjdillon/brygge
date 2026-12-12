@@ -2035,7 +2035,7 @@
         "vippsDraftsReleased": "{ref} released to the Vipps queue.",
         "voidStripeEntry": "This entry was booked from a Stripe transaction and cannot be voided here. Use \"Undo\" on the transaction under Bank & Vipps → Stripe transactions (Booked tab), which also reopens its invoices.",
         "voidStripeEntryLink": "Go to the Stripe transactions",
-        "voidBankEntry": "This entry was booked from a bank row or a Stripe payout and cannot be voided here. Use \"Undo\" on the row under Bank & Vipps → Tildel, which puts the row back in the queue and reopens the invoice or payout.",
+        "voidBankEntry": "This entry was booked from a bank row or a Stripe payout and is not voided on its own. Use \"Undo bilag\": the entry is reversed, the row goes back to Tildel, and the invoice, supplier invoice or payout is released.",
         "voidBankEntryLink": "Go to Tildel",
         "createPeriodConfirmTitle": "Create the fiscal year {year}?",
         "createPeriodConfirmBody": "Payments dated in {year} are booked in this year at the next sync. Close the old year only once the new one exists.",
@@ -2147,7 +2147,26 @@
         "detailFee": "The Vipps fee stays booked",
         "noDeposit": "This matching cannot be undone from here. Undo the deposit under Bank & Vipps."
       },
-      "referencePeriod": "This year is a reference year. Only costs can be booked in it (outgoing bank rows to a cost account)."
+      "referencePeriod": "This year is a reference year. Only costs can be booked in it (outgoing bank rows to a cost account).",
+      "bankUndo": {
+        "action": "Undo bilag",
+        "hint": "This entry was booked from a bank row. Undo bilag reverses it and puts the row back in Tildel.",
+        "title": "Undo entry {number}?",
+        "body": "The original entry stays, and a reversing entry cancels it in the same year. This will happen:",
+        "confirm": "Undo the entry",
+        "refusedTitle": "Entry {number} cannot be undone",
+        "done": "Entry {number} is undone. The row is back in Tildel.",
+        "reverse": "Entry {number} ({date}, {amount}) is reversed by a new entry",
+        "deleteDraft": "Draft entry {number} ({amount}) is deleted; it was never posted",
+        "alreadyVoided": "Entry {number} is already voided",
+        "rowBack": "Bank row {date} {amount} \"{text}\" goes back to Tildel",
+        "rowRefund": "Payment {date} {amount} \"{text}\" waits under Refunds again",
+        "faktura": "Invoice {number} is unpaid again",
+        "supplierInvoice": "Supplier invoice {supplier} {number} can be matched again (the PDF is kept)",
+        "unknownSupplier": "no supplier",
+        "vippsRows": "{n} Vipps rows go back to the queue",
+        "stripePayout": "The Stripe payout is cleared again"
+      }
     },
     "groupEconomy": "Economy",
     "groupShop": "Shop",

@@ -952,12 +952,24 @@ var ErrBankRowNotAssigned = errors.New("bank row not assigned")
 // close a period between the check and the reversal. Entries already voided
 // (an earlier run, or a manual void) are skipped.
 //
+// A refund pair (PairRefund: two rows, two entries, refund_paired_with on
+// both) is undone as one: both entries are reversed and both rows released,
+// so 1500 is never left with one side of the pair (BRY-735, ACC-22). The
+// supplier invoices booked on the entries or paid by the rows are unlinked
+// so they can be matched again (their PDF stays). The undo is refused with a
+// *BankUndoRefusal, before anything is written, when the bilag is in a
+// closed year or a reference year (a cost bilag excepted, ACC-12), when a
+// power billing round counts the payment, when the bilag also books a card
+// refund or Stripe transaction, or when a faktura it would reopen has a
+// credit note or a card refund.
+//
 // Person-only (ACC-13(b)): every row it releases (the row, its siblings, a
-// transfer's other row, a legacy settlement's charges) is marked
-// auto_declined_at, so no automatic pass books it again until a person does.
-// Its caller is the Tildel Angre (BankRowsHandler.HandleUnassign), which includes
-// "Angre innbetalingen" on a Vipps payout deposit; an automatic pass must
-// never call it (BRY-567).
+// transfer's or refund pair's other row, a legacy settlement's charges) is
+// marked auto_declined_at, so no automatic pass books it again until a
+// person does. Its callers are the Bilag page's "Angre bilag" and Tildel's
+// Angre (BankRowsHandler.HandleUnassign), which includes "Angre
+// innbetalingen" on a Vipps payout deposit; an automatic pass must never
+// call it (BRY-567).
 //
 // Returns the prior journal entry ID and invoice ID (if any) for the audit
 // row.
@@ -980,6 +992,15 @@ type UnassignResult struct {
 	// ReleasedVippsRowIDs the Vipps rows of a legacy settlement it released.
 	ReopenedInvoiceIDs  []string
 	ReleasedVippsRowIDs []string
+	// What the undo touched, for the confirm dialog and the audit row: the
+	// bilag reversed or deleted, the rows released, the fakturas reopened
+	// (with numbers), the supplier invoices unlinked, and whether a Stripe
+	// payout clearing was released.
+	Entries              []UndoEntry
+	Rows                 []UndoRow
+	Fakturas             []UndoFaktura
+	SupplierInvoices     []UndoSupplierInvoice
+	StripePayoutReleased bool
 }
 
 // UnassignBankRowReported is UnassignBankRow, also reporting the sibling
@@ -987,11 +1008,13 @@ type UnassignResult struct {
 func (s *Service) UnassignBankRowReported(
 	ctx context.Context, clubID, actorID, bankRowID string,
 ) (UnassignResult, error) {
-	return s.unassignBankRow(ctx, clubID, actorID, bankRowID)
+	return s.unassignBankRow(ctx, clubID, actorID, bankRowID, false)
 }
 
-func (s *Service) unassignBankRow( //nolint:gocognit,cyclop // reverses each posting kind inside one transaction; split tracked in BRY-424
-	ctx context.Context, clubID, actorID, bankRowID string,
+// unassignBankRow is the undo; with dryRun it runs it all and rolls back
+// (PreviewUnassignBankRow).
+func (s *Service) unassignBankRow( //nolint:gocognit,cyclop,funlen // reverses each posting kind inside one transaction; split tracked in BRY-424
+	ctx context.Context, clubID, actorID, bankRowID string, dryRun bool,
 ) (res UnassignResult, err error) {
 	var priorJournalID, priorInvoiceID string
 	var invoiceIDPtr *string
@@ -1057,89 +1080,92 @@ func (s *Service) unassignBankRow( //nolint:gocognit,cyclop // reverses each pos
 		return UnassignResult{}, err
 	}
 
-	// Every entry booked for this assignment: this row's, its invoice
-	// siblings', and any other row pointing at the same entry.
-	type involved struct {
-		id, status string
-	}
-	rows, err := tx.Query(ctx,
-		// FOR UPDATE (in id order) waits out a concurrent post of the same
-		// entry, so a draft read here can't be posted behind our back and
-		// leave a posted entry with its row already unlinked.
-		`SELECT je.id, je.status
-		   FROM journal_entries je
-		  WHERE je.club_id = $1
-		    AND je.id IN (
-		        SELECT b.journal_entry_id
-		          FROM bank_import_rows b
-		         WHERE b.club_id = $1
-		           AND b.journal_entry_id IS NOT NULL
-		           AND (b.id = $2
-		                OR ($3 <> '' AND b.invoice_id::text = $3)
-		                OR b.journal_entry_id::text = $4))
-		  ORDER BY je.id
-		  FOR UPDATE`,
-		clubID, bankRowID, priorInvoiceID, priorJournalID,
-	)
+	// Every row and entry the undo releases: this row's, its faktura
+	// siblings', any other row on the same entry, and the other side of a
+	// refund pair (BRY-735: both bilag of a pair are reversed together).
+	undoRows, entryIDs, rowInvoiceIDs, err := undoRowsTx(ctx, tx, clubID, bankRowID, priorInvoiceID, priorJournalID)
 	if err != nil {
-		return UnassignResult{}, fmt.Errorf("load bookings: %w", err)
+		return UnassignResult{}, err
 	}
-	var entries []involved
-	for rows.Next() {
-		var e involved
-		if err := rows.Scan(&e.id, &e.status); err != nil {
-			rows.Close()
-			return UnassignResult{}, fmt.Errorf("scan booking: %w", err)
-		}
-		entries = append(entries, e)
+	rowIDs := make([]string, 0, len(undoRows))
+	for _, r := range undoRows {
+		rowIDs = append(rowIDs, r.ID)
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return UnassignResult{}, fmt.Errorf("bookings: %w", err)
+	entries, err := lockUndoEntriesTx(ctx, tx, clubID, entryIDs)
+	if err != nil {
+		return UnassignResult{}, err
+	}
+	res.Entries, res.Rows = entries, undoRows
+
+	// The fakturas the undo reopens: the row's (and its siblings') and every
+	// faktura a released Vipps charge recorded. Read before the release
+	// clears the charges' invoice_id.
+	var chargeInvoiceIDs []string
+	if err := tx.QueryRow(ctx,
+		`SELECT ARRAY(SELECT DISTINCT invoice_id::text FROM vipps_import_rows
+		               WHERE club_id = $1 AND journal_entry_id = ANY($2::uuid[]) AND invoice_id IS NOT NULL)`,
+		clubID, entryIDs,
+	).Scan(&chargeInvoiceIDs); err != nil {
+		return UnassignResult{}, fmt.Errorf("charge fakturas: %w", err)
+	}
+	fakturaIDs := slices.Concat(rowInvoiceIDs, chargeInvoiceIDs)
+	if priorInvoiceID != "" {
+		fakturaIDs = append(fakturaIDs, priorInvoiceID)
+	}
+	if err := refuseBankUndoTx(ctx, tx, clubID, rowIDs, entries, fakturaIDs); err != nil {
+		return res, err
 	}
 
 	var drafts []string
 	for _, e := range entries {
-		switch e.status {
+		switch e.Status {
 		case "posted":
-			if _, err := voidJournalEntryTx(ctx, tx, clubID, e.id, actorID); err != nil {
+			if _, err := voidJournalEntryTx(ctx, tx, clubID, e.ID, actorID); err != nil {
 				// A concurrent unassign of a sibling row voided it first
 				// (the status above was read before the row lock).
 				if errors.Is(err, ErrEntryNotPosted) {
 					continue
 				}
-				if errors.Is(err, ErrPeriodClosed) {
-					return UnassignResult{}, fmt.Errorf("bank row is booked in a closed fiscal period; reopen it or correct with a new entry: %w", ErrPeriodClosed)
+				if errors.Is(err, ErrReferencePeriod) {
+					return res, &BankUndoRefusal{Code: BankUndoReferencePeriod, base: ErrReferencePeriod, Msg: fmt.Sprintf(
+						"Bilag %d er i et referanseår, der bare kostnader bokføres. Det kan ikke reverseres her.", e.EntryNumber)}
 				}
-				return UnassignResult{}, fmt.Errorf("voiding bilag: %w", err)
+				if errors.Is(err, ErrPeriodClosed) {
+					return res, &BankUndoRefusal{Code: BankUndoPeriodClosed, base: ErrPeriodClosed, Msg: fmt.Sprintf(
+						"Bilag %d er bokført i et lukket år. Et lukket år endres ikke: rett feilen med et nytt bilag i et åpent år.", e.EntryNumber)}
+				}
+				return res, fmt.Errorf("voiding bilag: %w", err)
 			}
 		case "draft":
-			drafts = append(drafts, e.id)
+			drafts = append(drafts, e.ID)
 		}
 	}
 
-	entryIDs := make([]string, 0, len(entries))
-	for _, e := range entries {
-		entryIDs = append(entryIDs, e.id)
-	}
 	// A person's undo is final for the automatic passes (ACC-13(b)): every
-	// released row is declined, siblings included.
+	// released row is declined, siblings and a refund pair's other row
+	// included. A refund pair's incoming row keeps its dismissal, so it is
+	// back on the Refusjoner list waiting for its real refund.
 	cleared, err := tx.Query(ctx,
 		`UPDATE bank_import_rows
-		    SET journal_entry_id = NULL, invoice_id = NULL, auto_matched = false, auto_declined_at = now()
+		    SET journal_entry_id = NULL, invoice_id = NULL, auto_matched = false, refund_paired_with = NULL,
+		        auto_declined_at = now()
 		  WHERE club_id = $1
-		    AND (id = $2
-		         OR ($3 <> '' AND invoice_id::text = $3)
-		         OR journal_entry_id = ANY($4::uuid[]))
+		    AND (id = ANY($2::uuid[]) OR journal_entry_id = ANY($3::uuid[]))
 		RETURNING id::text`,
-		clubID, bankRowID, priorInvoiceID, entryIDs,
+		clubID, rowIDs, entryIDs,
 	)
 	if err != nil {
-		return UnassignResult{}, fmt.Errorf("clear rows: %w", err)
+		return res, fmt.Errorf("clear rows: %w", err)
 	}
 	siblings, err := otherRowIDs(cleared, bankRowID)
 	if err != nil {
-		return UnassignResult{}, fmt.Errorf("clear rows: %w", err)
+		return res, fmt.Errorf("clear rows: %w", err)
+	}
+	res.SiblingRowIDs = siblings
+	// A supplier invoice booked on the bilag (or linked to it from the
+	// Inngående fakturaer tab) waits for its payment again.
+	if res.SupplierInvoices, err = releaseSupplierInvoicesTx(ctx, tx, clubID, entryIDs, rowIDs); err != nil {
+		return res, err
 	}
 	// A legacy Vipps settlement books one entry for the bank row and every
 	// Vipps row it pays (charges, payouts, fees). Those go back to Tildel
@@ -1149,21 +1175,22 @@ func (s *Service) unassignBankRow( //nolint:gocognit,cyclop // reverses each pos
 	// which the rows can no longer be found by their entry.
 	released, err := releaseVippsRowsTx(ctx, tx, clubID, entryIDs)
 	if err != nil {
-		return UnassignResult{}, err
+		return res, err
 	}
+	res.ReleasedVippsRowIDs = released.rowIDs
 	if len(drafts) > 0 {
 		if _, err := tx.Exec(ctx,
 			`DELETE FROM journal_entries
 			  WHERE club_id = $1 AND status = 'draft' AND id = ANY($2::uuid[])`,
 			clubID, drafts,
 		); err != nil {
-			return UnassignResult{}, fmt.Errorf("delete draft bilag: %w", err)
+			return res, fmt.Errorf("delete draft bilag: %w", err)
 		}
 	}
-	if err := releaseStripePayoutTx(ctx, tx, clubID, entryIDs); err != nil {
-		return UnassignResult{}, err
+	if res.StripePayoutReleased, err = releaseStripePayoutTx(ctx, tx, clubID, entryIDs); err != nil {
+		return res, err
 	}
-	reopen := slices.Clone(released.invoiceIDs)
+	reopen := slices.Concat(released.invoiceIDs, rowInvoiceIDs)
 	if priorInvoiceID != "" {
 		reopen = append(reopen, priorInvoiceID)
 	} else if len(released.invoiceIDs) > 0 {
@@ -1174,22 +1201,24 @@ func (s *Service) unassignBankRow( //nolint:gocognit,cyclop // reverses each pos
 	for _, id := range slices.Compact(reopen) {
 		ok, err := reopenInvoicePaymentTx(ctx, tx, clubID, id)
 		if err != nil {
-			return UnassignResult{}, err
+			return res, err
 		}
 		if ok {
 			reopened = append(reopened, id)
 		}
 	}
+	res.PriorJournalID, res.PriorInvoiceID, res.ReopenedInvoiceIDs = priorJournalID, priorInvoiceID, reopened
+	if res.Fakturas, err = fakturaNumbersTx(ctx, tx, clubID, reopened); err != nil {
+		return res, err
+	}
+	if dryRun {
+		// The preview: everything above is rolled back.
+		return res, nil
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return UnassignResult{}, fmt.Errorf("commit: %w", err)
 	}
-	return UnassignResult{
-		PriorJournalID:      priorJournalID,
-		PriorInvoiceID:      priorInvoiceID,
-		SiblingRowIDs:       siblings,
-		ReopenedInvoiceIDs:  reopened,
-		ReleasedVippsRowIDs: released.rowIDs,
-	}, nil
+	return res, nil
 }
 
 // releasedVippsRows is what releaseVippsRowsTx unlinked: the Vipps rows and
@@ -1286,23 +1315,24 @@ func reopenInvoicePaymentTx(ctx context.Context, tx pgx.Tx, clubID, invoiceID st
 // (or reports why not). Without this the payout would look cleared for ever
 // and its deposit would come back to Tildel as a Stripe deposit no payout
 // explains.
-func releaseStripePayoutTx(ctx context.Context, tx pgx.Tx, clubID string, entryIDs []string) error {
+func releaseStripePayoutTx(ctx context.Context, tx pgx.Tx, clubID string, entryIDs []string) (released bool, err error) {
 	if len(entryIDs) == 0 {
-		return nil
+		return false, nil
 	}
-	if _, err := tx.Exec(ctx,
+	tag, err := tx.Exec(ctx,
 		`UPDATE stripe_payouts SET bank_row_id = NULL, journal_entry_id = NULL, updated_at = now()
 		  WHERE club_id = $1 AND journal_entry_id = ANY($2::uuid[])`,
-		clubID, entryIDs); err != nil {
-		return fmt.Errorf("release stripe payout: %w", err)
+		clubID, entryIDs)
+	if err != nil {
+		return false, fmt.Errorf("release stripe payout: %w", err)
 	}
 	if _, err := tx.Exec(ctx,
 		`UPDATE stripe_balance_transactions SET status = 'unbooked', journal_entry_id = NULL, updated_at = now()
 		  WHERE club_id = $1 AND reporting_category = 'payout' AND journal_entry_id = ANY($2::uuid[])`,
 		clubID, entryIDs); err != nil {
-		return fmt.Errorf("release stripe payout transaction: %w", err)
+		return false, fmt.Errorf("release stripe payout transaction: %w", err)
 	}
-	return nil
+	return tag.RowsAffected() > 0, nil
 }
 
 // otherRowIDs collects the row ids a query returned, except self.

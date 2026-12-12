@@ -1929,7 +1929,7 @@
         "vippsDraftsReleased": "{ref} er frigjord til Vipps-køen.",
         "voidStripeEntry": "Bilaget er bokført frå ein Stripe-transaksjon og kan ikkje annullerast her. Bruk «Angre» på transaksjonen under Bank og Vipps → Stripe-transaksjonar (fana Bokført), så blir fakturaene opna igjen.",
         "voidStripeEntryLink": "Gå til Stripe-transaksjonane",
-        "voidBankEntry": "Bilaget er bokført frå ei bankrad eller ei Stripe-utbetaling og kan ikkje annullerast her. Bruk «Angre» på rada under Bank og Vipps → Tildel, så blir rada lagd tilbake i køen og fakturaen eller utbetalinga opna igjen.",
+        "voidBankEntry": "Bilaget er bokført frå ei bankrad eller ei Stripe-utbetaling og blir ikkje annullert åleine. Bruk «Angre bilag»: bilaget blir reversert, rada blir lagd tilbake i Tildel, og fakturaen, leverandørfakturaen eller utbetalinga blir frigjord.",
         "voidBankEntryLink": "Gå til Tildel",
         "createPeriodConfirmTitle": "Opprette rekneskapsåret {year}?",
         "createPeriodConfirmBody": "Betalingar datert i {year} blir bokførte i dette året ved neste synkronisering. Lukk det gamle året først når det nye finst.",
@@ -2037,6 +2037,25 @@
       "reports": {
         "referenceBanner": "Referanseår: {year} er ikkje rekneskapen til klubben i Brygge. Tala blir viste til samanlikning og blir ikkje tekne med i seinare år.",
         "referenceMomskomp": "Momskompensasjon for eit referanseår blir rekna av kostnadene førte her."
+      },
+      "bankUndo": {
+        "action": "Angre bilag",
+        "hint": "Bilaget er bokført frå ei bankrad. Angre bilag reverserer det og legg rada tilbake i Tildel.",
+        "title": "Angre bilag {number}?",
+        "body": "Det opphavlege bilaget blir ståande, og eit motbilag reverserer det i same år. Dette skjer:",
+        "confirm": "Angre bilaget",
+        "refusedTitle": "Bilag {number} kan ikkje angrast",
+        "done": "Bilag {number} er angra. Rada er tilbake i Tildel.",
+        "reverse": "Bilag {number} ({date}, {amount}) blir reversert med eit motbilag",
+        "deleteDraft": "Kladden bilag {number} ({amount}) blir sletta; han er aldri bokført",
+        "alreadyVoided": "Bilag {number} er alt annullert",
+        "rowBack": "Bankrada {date} {amount} «{text}» blir lagd tilbake i Tildel",
+        "rowRefund": "Innbetalinga {date} {amount} «{text}» ventar igjen under Refusjonar",
+        "faktura": "Faktura {number} blir ubetalt igjen",
+        "supplierInvoice": "Leverandørfakturaen {supplier} {number} kan avstemmast på nytt (PDF-en blir halden på)",
+        "unknownSupplier": "utan leverandør",
+        "vippsRows": "{n} Vipps-rader blir lagde tilbake i køen",
+        "stripePayout": "Stripe-utbetalinga blir avstemd på nytt"
       }
     },
     "groupEconomy": "Økonomi",

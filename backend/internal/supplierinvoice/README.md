@@ -44,6 +44,7 @@ One file per supplier; each file's comment shows the layout with made-up numbers
 
 - `Proposals` lists every unmatched invoice with the best free bank row (`candidateSQL`; ranked by `score`: KID in the row 4, invoice number in its text 2, an unbooked row 1, then the date nearest the due date). `assign` gives each row to one invoice, best pairs first. `Ambiguous` marks an equal free alternative. Nothing is stored.
 - `Confirm` books one pair; see the invariant "A supplier invoice books only on confirm, through the Tildel path, once". The bilag text is `bookingText`: "Supplier faktura Number, dd.mm.yyyy–dd.mm.yyyy".
+- **Undo (BRY-735, ACC-22).** «Angre bilag» on the bilag (`accounting.UnassignBankRow`) unlinks every invoice booked on the bilag or paid by its row (`journal_entry_id`, `bank_import_row_id`, `booked_at`, `booked_by` back to NULL; PDF and fields kept), in the undo's transaction, so the invoice is a proposal again. It is audited `supplier_invoice.released`. The undo is refused while a power billing round counts the invoice or its row. This package never unbooks on its own.
 - A reference-year invoice (by its invoice date) or bank row is never proposed or booked. The issue asked for the record and PDF to be kept but not booked; the year's costs are still booked in Tildel's Referanseår mode.
 
 ## Common misses

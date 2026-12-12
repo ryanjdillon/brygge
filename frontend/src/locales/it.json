@@ -1274,7 +1274,7 @@
         "vippsDraftsReleased": "{ref} rimandato alla coda Vipps.",
         "voidStripeEntry": "Questa registrazione proviene da una transazione Stripe e non può essere annullata qui. Usa «Annulla» sulla transazione in Banca & Vipps → Transazioni Stripe (scheda Registrate), che riapre anche le sue fatture.",
         "voidStripeEntryLink": "Vai alle transazioni Stripe",
-        "voidBankEntry": "Questa registrazione proviene da una riga bancaria o da un versamento Stripe e non può essere annullata qui. Usa «Annulla» sulla riga in Banca & Vipps → Tildel, che rimette la riga in coda e riapre la fattura o il versamento.",
+        "voidBankEntry": "Questa registrazione proviene da una riga bancaria o da un versamento Stripe e non si annulla da sola. Usa «Annulla registrazione»: viene stornata, la riga torna in Tildel e la fattura, la fattura fornitore o il versamento viene liberato.",
         "voidBankEntryLink": "Vai a Tildel",
         "createPeriodConfirmTitle": "Creare l'esercizio {year}?",
         "createPeriodConfirmBody": "I pagamenti datati {year} verranno registrati in questo esercizio alla prossima sincronizzazione. Chiudi il vecchio esercizio solo dopo aver creato il nuovo.",
@@ -1382,6 +1382,25 @@
       "reports": {
         "referenceBanner": "Anno di riferimento: {year} non è la contabilità del club in Brygge. Le cifre sono mostrate per confronto e non confluiscono negli anni successivi.",
         "referenceMomskomp": "La compensazione IVA (momskompensasjon) di un anno di riferimento si calcola dai costi registrati qui."
+      },
+      "bankUndo": {
+        "action": "Annulla registrazione",
+        "hint": "Questa registrazione proviene da una riga bancaria. L’annullamento la storna e rimette la riga in Tildel.",
+        "title": "Annullare la registrazione {number}?",
+        "body": "La registrazione originale resta e uno storno la annulla nello stesso esercizio. Ecco cosa succede:",
+        "confirm": "Annulla la registrazione",
+        "refusedTitle": "La registrazione {number} non può essere annullata",
+        "done": "La registrazione {number} è annullata. La riga è di nuovo in Tildel.",
+        "reverse": "La registrazione {number} ({date}, {amount}) viene stornata",
+        "deleteDraft": "La bozza {number} ({amount}) viene eliminata; non è mai stata contabilizzata",
+        "alreadyVoided": "La registrazione {number} è già annullata",
+        "rowBack": "La riga bancaria {date} {amount} «{text}» torna in Tildel",
+        "rowRefund": "Il pagamento {date} {amount} «{text}» torna in attesa sotto Rimborsi",
+        "faktura": "La fattura {number} torna non pagata",
+        "supplierInvoice": "La fattura fornitore {supplier} {number} può essere riconciliata di nuovo (il PDF resta)",
+        "unknownSupplier": "senza fornitore",
+        "vippsRows": "{n} righe Vipps tornano in coda",
+        "stripePayout": "Il versamento Stripe viene riconciliato di nuovo"
       }
     },
     "groupEconomy": "Economy",
