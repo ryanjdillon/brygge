@@ -40,6 +40,7 @@ func RegisterAllOperations(api huma.API) {
 	registerPowerOps(api)
 	registerPowerBillingOps(api)
 	registerSupplierInvoiceOps(api)
+	registerCreditNoteOps(api)
 }
 
 func registerHealthOps(api huma.API) {

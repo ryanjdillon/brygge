@@ -442,6 +442,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/financials/invoices/{invoiceID}/credit-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A sent faktura's lines with what is left to credit (treasurer/admin) */
+        get: operations["admin-get-creditable-invoice"];
+        put?: never;
+        /**
+         * Make a credit note for part or all of a sent faktura (treasurer/admin, fresh TOTP)
+         * @description Numbers the credit note in the faktura series, dated today, names the faktura on its PDF ("Krediterer faktura NN") and books it in today's open fiscal year: DR the revenue accounts of the credited lines / CR 1500. What all credit notes credit of a faktura can never be more than its total; the database refuses it too. When the faktura is unpaid the credit is deducted from it; when it is paid the credit is owed to the member. 201 the credit note; 404 no such faktura; 409 refused with a `code`: `voided`, `not_debt`, `refund_document`, `imported`, `not_issued`, `not_booked`, `nothing_left`, `over_remaining`, `bad_line`, `no_lines`, `reason_required`, `period_closed`, `reference_period`.
+         */
+        post: operations["admin-issue-credit-note"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/financials/invoices/{invoiceID}/credit-note/paid-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a credit note's remaining credit as paid back from the bank (treasurer/admin, fresh TOTP)
+         * @description Closes the credit owed to the member, so it is never deducted from a faktura again, and stores when, by whom and how much. Books nothing: book the outgoing bank row in Tildel to 1500. 200 the closed credit; 404 no such credit note; 409 refused with a `code`: `already_paid_back`, `credit_not_usable` (not a credit note made from a paid faktura), `nothing_left`.
+         */
+        post: operations["admin-mark-credit-paid-back"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/financials/invoices/{invoiceID}/reissue-after-refund": {
         parameters: {
             query?: never;
@@ -522,6 +563,26 @@ export interface paths {
         };
         /** Get financial summary */
         get: operations["admin-financial-summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/financials/users/{userID}/credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A member's credit notes with credit left to deduct from a new faktura (treasurer/admin)
+         * @description Send their ids as `apply_credit_note_ids` when creating the faktura; the credit is deducted oldest first until the faktura is covered.
+         */
+        get: operations["admin-list-member-credit"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4412,6 +4473,80 @@ export interface components {
             /** Format: uuid */
             user_id: string;
         };
+        CreditPaidBack: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreditPaidBack.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: double
+             * @description The credit that was left and is now closed
+             */
+            amount: number;
+            /** Format: int64 */
+            credit_note_number: number;
+        };
+        CreditableInvoice: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreditableInvoice.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: double
+             * @description Total less the credit applied to it
+             */
+            amount_due: number;
+            /**
+             * Format: double
+             * @description What all live credit notes credit of the faktura, card refunds included
+             */
+            credited: number;
+            /** Format: uuid */
+            invoice_id: string;
+            /** Format: int64 */
+            invoice_number: number;
+            lines: components["schemas"]["CreditableLine"][] | null;
+            /** @description A payment is linked or captured online. A credit note made from a paid faktura is credit owed to the member; one made from an unpaid faktura is deducted from it. */
+            paid: boolean;
+            refusal?: string;
+            /**
+             * @description Set when no credit note can be made from the faktura now
+             * @enum {string}
+             */
+            refusal_code?: "voided" | "not_debt" | "refund_document" | "imported" | "not_issued" | "not_booked" | "nothing_left";
+            /**
+             * Format: double
+             * @description What is left to credit of the faktura
+             */
+            remaining: number;
+            /** Format: double */
+            total: number;
+        };
+        CreditableLine: {
+            /**
+             * Format: double
+             * @description The line net of its role exemptions
+             */
+            amount: number;
+            /**
+             * Format: double
+             * @description What credit notes made from the faktura credited of this line
+             */
+            credited: number;
+            description: string;
+            /** Format: uuid */
+            line_id: string;
+            /**
+             * Format: double
+             * @description What is left to credit of this line, also capped by what is left of the faktura
+             */
+            remaining: number;
+            sub_description: string;
+        };
         DashboardResponse: {
             /**
              * Format: uri
@@ -5044,6 +5179,31 @@ export interface components {
             /** @description New user UUID when status is created */
             user_id?: string;
         };
+        IssueCreditNoteLine: {
+            /**
+             * Format: double
+             * @description Kr to credit of the line, at most two decimals and at most its remaining amount
+             */
+            amount: number;
+            /**
+             * Format: uuid
+             * @description A line from the creditable lines
+             */
+            line_id: string;
+        };
+        IssueCreditNoteRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/IssueCreditNoteRequest.json
+             */
+            readonly $schema?: string;
+            lines: components["schemas"]["IssueCreditNoteLine"][] | null;
+            /** @description Printed on each line of the credit note */
+            reason: string;
+            /** @description Email the credit note to the payer once it is made */
+            send_email: boolean;
+        };
         IssuePowerRoundRequest: {
             /**
              * Format: uri
@@ -5064,6 +5224,41 @@ export interface components {
              * @description From the preview the treasurer saw.
              */
             expected_unit_price: number;
+        };
+        IssuedCreditNote: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/IssuedCreditNote.json
+             */
+            readonly $schema?: string;
+            /** Format: double */
+            amount: number;
+            /**
+             * Format: double
+             * @description What of it settles the faktura itself, which was unpaid
+             */
+            applied_to_invoice: number;
+            /** Format: uuid */
+            credit_note_id: string;
+            /**
+             * Format: int64
+             * @description Its number in the faktura series
+             */
+            credit_note_number: number;
+            /**
+             * Format: double
+             * @description The rest: credit the club owes the member, to deduct from a new faktura or pay back
+             */
+            credit_owed: number;
+            emailed: boolean;
+            /**
+             * Format: int64
+             * @description The faktura it credits
+             */
+            invoice_number: number;
+            /** @description The credit note is booked but its PDF was not made; Regenerer PDF makes it */
+            pdf_error?: string;
         };
         "Join-waiting-listRequest": {
             /**
@@ -5394,6 +5589,11 @@ export interface components {
             unit?: string;
         };
         MemberInvoice: {
+            /**
+             * Format: double
+             * @description What is left to pay: the total less credit from credit notes deducted from it
+             */
+            amount_due?: number;
             /** @description A credit note (negative total): money the club owes back, never a bill */
             credit_note: boolean;
             /** @description Settled by a linked credit note */
@@ -7633,6 +7833,37 @@ export interface components {
             /** Format: date */
             reading_date?: string;
         };
+        UsableCredit: {
+            /**
+             * Format: double
+             * @description Credit left to deduct from a new faktura
+             */
+            available: number;
+            /**
+             * Format: int64
+             * @description The faktura it credits
+             */
+            credits_invoice_number: number;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int64
+             * @description The credit note's number
+             */
+            invoice_number: number;
+            /** Format: date */
+            issue_date: string;
+            reason: string;
+        };
+        UsableCreditsResponse: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UsableCreditsResponse.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["UsableCredit"][] | null;
+        };
         UserProfile: {
             /**
              * Format: uri
@@ -8792,6 +9023,103 @@ export interface operations {
             };
         };
     };
+    "admin-get-creditable-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditableInvoice"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-issue-credit-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueCreditNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedCreditNote"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-mark-credit-paid-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditPaidBack"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "admin-reissue-invoice-after-refund": {
         parameters: {
             query?: never;
@@ -8934,6 +9262,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinancialSummary"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-list-member-credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsableCreditsResponse"];
                 };
             };
             /** @description Error */

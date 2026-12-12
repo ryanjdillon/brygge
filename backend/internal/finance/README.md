@@ -15,7 +15,7 @@ Pure helpers, no DB, no HTTP. Two main responsibilities: the `Invoice` data stru
 | `format.go` | `formatNOK`, `formatDate`, `AddressLines`, `SplitAddress`, `NormalizeAccentColor`, `DefaultAccentColor` |
 | `kid.go` | `GenerateKID(prefix, sequenceNumber, padding) string` + Luhn (mod-10) check digit |
 | `line_category.go` | `LineCategorySQL` — the one expression for an issued invoice line's category: the line's stored category, then its price item's (see invariants) |
-| `settled.go` | `SettledForMemberSQL` / `OwedByMemberSQL` / `IsDebtSQL` / `CreditedSQL` / `SettledForGLSQL` — the single definition of "is this invoice settled / still owed?", credit notes included (see invariants) |
+| `settled.go` | `SettledForMemberSQL` / `OwedByMemberSQL` / `IsDebtSQL` / `CreditedSQL` / `SettledForGLSQL` — the single definition of "is this invoice settled / still owed?", credit notes included (see invariants). Credit (BRY-749): `CreditedOreSQL` (what live credit notes credit of a faktura), `AppliedCreditOreSQL` / `AmountDueOreSQL` / `AmountDueSQL` (what is left to pay after applied credit), `CoveredByCreditsSQL`, and for a credit note `CreditUsableSQL` / `CreditAvailableOreSQL` (credit owed to the member that can still be applied) |
 
 ## Invoice data contract
 
@@ -53,12 +53,20 @@ type Invoice struct {
     // A settled faktura asks for nothing either: see "Settled fakturas" below.
     Settled bool
 
+    // Credit deducted from a faktura: see "Applied credit" below.
+    AppliedCredits []AppliedCredit
+
     Lines []InvoiceLine
 }
 
 type Logo struct {
     Data []byte
     MIME string  // image/svg+xml, image/png or image/jpeg
+}
+
+type AppliedCredit struct {
+    CreditNoteNumber int
+    Amount           float64 // kr, positive
 }
 
 type OrgRecipient struct {
@@ -123,6 +131,7 @@ The handler builds an `Invoice` from:
 5. Lines — `invoice_lines.description`, `sub_description`, `quantity`, `unit_price`
 6. Document kind — `CreditNote` from `invoices.total_amount < 0`, `CreditsInvoiceNumber` from `credits_invoice_id` or else the faktura of the credit note's `refund_documents` row of kind `credit`, `CardRefund` from such a row (`refundCreditNoteSQL`), `Settled` from a `refund_documents` row of kind `refail_invoice` pointing at it (`refundRefailInvoiceSQL`)
 7. Pay link — `PayURL` from `ensureFakturaOrderToken` (see "QR code" below), only for a faktura that is not voided
+8. Credit — `CreditsInvoiceNumber` as above; for a credit note made from a faktura (`credit_reason` set) that is its faktura. `AppliedCredits` from `invoice_credit_applications` (`accounting.LoadAppliedCredits`)
 
 See `handlers/invoices_bulk_actions.go:loadStoredInvoicePDF` for the canonical "rebuild Invoice from DB row" pattern.
 
@@ -151,6 +160,12 @@ The debit faktura a failed card refund issues is a Faktura (it is a debt on pape
 `Settled` is explicit and comes from the refund document, not from the invoice having a payment: an ordinary faktura that has been paid and is printed again as a copy keeps its payment block, because that PDF is the record of what was asked of the payer. A credit note and a zero-total faktura keep their own layouts whatever `Settled` says. `loadStoredInvoicePDF` sets it for regenerate, KID reissue and the refund delivery's `ensureInvoicePDF`; `HandleCreateInvoice` and bulk creation only make ordinary fakturas. A manual resend of such a faktura (it is issued already sent, so Send answers 409) goes through `invoiceMessage`, which is handed the marker read with the faktura and sends `email.RefundDocumentBody` instead of the usual email with a KID and pay link. Reminders, overdue lists, payables and pay-link totals already skip it, because its linked payment keeps it out of `finance.OwedByMemberSQL`.
 
 The email that carries a credit note is `email.CreditNoteSubject` / `CreditNoteBody` (no KID, account, due date or pay link), chosen by `InvoiceHandler.invoiceMessage` for the send, resend and create-and-send paths, and by `RefundDocumentSender` for a refund's credit note.
+
+## Applied credit
+
+Credit from credit notes can be deducted from a faktura (BRY-749, `invoice_credit_applications`). `Invoice.AppliedCredits` lists it, oldest credit note first. The lines keep their full prices and the total row reads **Sum**; under it `buildView` adds one row per credit, "Fratrekk kreditnota NN" with the negative amount (`fakturaView.Deductions`, laid out by `faktura.typ`), then **Å betale** with the net (`DueLabel`, `Due`). The summary's "Å betale", the KID and the QR code ask for the net. When the credit covers the whole faktura, the summary is "Å betale 0,00 kr" with "Ingen betaling kreves. Kreditnotaen dekker hele fakturaen.", with no account, KID, KID note, forfallsdato or QR code (`coveredByCredit`, `showsQR`). A credit note ignores `AppliedCredits`.
+
+`loadStoredInvoicePDF` reads it with `accounting.LoadAppliedCredits`, and checks the QR code against the amount due, so the PDF rendered after the commit (`HandleCreateInvoice`, `ensureInvoicePDF`), a regenerated PDF and the refund delivery all show it. When a credit note made from an unpaid faktura is applied to that faktura, `HandleIssueCreditNote` regenerates the faktura's PDF after its commit (the old one archived). The faktura and reminder emails list the same deductions under the lines and ask for the net (`InvoiceHandler.appliedCredits`).
 
 ## KID generation
 

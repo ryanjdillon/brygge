@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/brygge-klubb/brygge/internal/finance"
 	"github.com/brygge-klubb/brygge/internal/membership"
 	"github.com/brygge-klubb/brygge/internal/middleware"
 )
@@ -82,7 +83,7 @@ func (h *InvoiceHandler) joinMe(ctx context.Context, clubID, userID string) (joi
 		payTok *string
 	)
 	err := h.db.QueryRow(ctx,
-		`SELECT i.id, i.invoice_number, i.kid_number, i.total_amount::float8, i.due_date,
+		`SELECT i.id, i.invoice_number, i.kid_number, `+finance.AmountDueSQL("i")+`::float8, i.due_date,
 		        (SELECT o.token FROM order_sources s JOIN orders o ON o.id = s.order_id
 		          WHERE s.invoice_id = i.id AND o.token IS NOT NULL
 		          ORDER BY o.created_at DESC LIMIT 1)

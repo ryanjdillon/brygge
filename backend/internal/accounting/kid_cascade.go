@@ -89,7 +89,7 @@ func (s *Service) findCascadeInvoiceErr(ctx context.Context, clubID string, row 
 		note(s.db.QueryRow(ctx,
 			`SELECT i.id FROM invoices i
 			 WHERE i.club_id = $1 AND i.invoice_number::text = $2
-			   AND ABS(i.total_amount - $3) < 0.005
+			   AND ABS(`+finance.AmountDueSQL("i")+` - $3) < 0.005
 			   AND `+finance.OwedByMemberSQL("i")+`
 			   AND NOT EXISTS (
 			     SELECT 1 FROM bank_import_rows bir

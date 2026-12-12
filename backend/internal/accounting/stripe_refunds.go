@@ -564,10 +564,13 @@ func loadRefundTargetsTx(ctx context.Context, tx pgx.Tx, clubID string, charge *
 	for _, id := range ids {
 		t := &refundTarget{invoiceID: &id, orderID: charge.orderID}
 		if err := tx.QueryRow(ctx,
-			`SELECT i.invoice_number, round(i.total_amount * 100)::bigint, i.status,
-			        EXISTS (SELECT 1 FROM invoices cn WHERE cn.credits_invoice_id = i.id AND cn.status <> 'voided'),
+			`SELECT i.invoice_number, `+finance.AmountDueOreSQL("i")+`, i.status,
+			        EXISTS (SELECT 1 FROM invoices cn WHERE cn.credits_invoice_id = i.id AND cn.status <> 'voided'
+			                   AND cn.credit_reason IS NULL),
 			        (SELECT COALESCE(SUM(rd.amount_ore), 0) FROM refund_documents rd
 			          WHERE rd.invoice_id = i.id AND rd.kind = 'credit')
+			        + (SELECT COALESCE(SUM(round(-pcn.total_amount * 100)), 0)::bigint FROM invoices pcn
+			            WHERE pcn.credits_invoice_id = i.id AND pcn.status <> 'voided' AND pcn.credit_reason IS NOT NULL)
 			   FROM invoices i WHERE i.id = $1 AND i.club_id = $2`, id, clubID,
 		).Scan(&t.number, &t.shareOre, &t.status, &t.manuallyCredited, &t.creditedOre); err != nil {
 			return nil, fmt.Errorf("reading faktura: %w", err)

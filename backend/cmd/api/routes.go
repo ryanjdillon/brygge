@@ -797,6 +797,20 @@ func newRouter(d routeDeps) *chi.Mux {
 						r.With(middleware.RequireRole("treasurer", "admin"),
 							middleware.RequireFreshTOTPDefault()).
 							Delete("/invoices/{invoiceID}/credit-link", invoiceHandler.HandleUnlinkCreditNote)
+						// Credit notes made from a sent faktura (BRY-749): issuing one
+						// books it and changes what the member owes, so it takes a
+						// fresh step-up; reading the lines and the member's unused
+						// credit are reads.
+						r.With(middleware.RequireRole("treasurer", "admin")).
+							Get("/invoices/{invoiceID}/credit-note", invoiceHandler.HandleGetCreditable)
+						r.With(middleware.RequireRole("treasurer", "admin"),
+							middleware.RequireFreshTOTPDefault()).
+							Post("/invoices/{invoiceID}/credit-note", invoiceHandler.HandleIssueCreditNote)
+						r.With(middleware.RequireRole("treasurer", "admin"),
+							middleware.RequireFreshTOTPDefault()).
+							Post("/invoices/{invoiceID}/credit-note/paid-back", invoiceHandler.HandleMarkCreditPaidBack)
+						r.With(middleware.RequireRole("treasurer", "admin")).
+							Get("/users/{userID}/credit-notes", invoiceHandler.HandleListUsableCredits)
 						// "Ny faktura" after a card refund credited a faktura in
 						// full (BRY-498): collects the money again, so it takes
 						// the same step-up as creating a faktura.

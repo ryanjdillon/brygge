@@ -11,7 +11,8 @@ func TestSettledPredicates(t *testing.T) {
 		"i.payment_id IS NOT NULL",
 		"i.online_paid_at IS NOT NULL",
 		"i.status = 'voided'",
-		"cn.credits_invoice_id = i.id AND cn.status <> 'voided'",
+		"lcn.credits_invoice_id = i.id AND lcn.status <> 'voided'",
+		"ica.invoice_id = i.id",
 	} {
 		if !strings.Contains(member, part) {
 			t.Errorf("SettledForMemberSQL(i) = %s, missing %q", member, part)
@@ -19,7 +20,7 @@ func TestSettledPredicates(t *testing.T) {
 	}
 	// Unaliased callers (UPDATE invoices ... WHERE) need the outer table named
 	// inside the credit-note subquery.
-	if got := SettledForMemberSQL(""); !strings.Contains(got, "cn.credits_invoice_id = invoices.id") {
+	if got := SettledForMemberSQL(""); !strings.Contains(got, "lcn.credits_invoice_id = invoices.id") {
 		t.Errorf("SettledForMemberSQL() = %s, want the subquery to reference invoices.id", got)
 	}
 	if got := SettledForGLSQL(""); got != "(payment_id IS NOT NULL)" {
@@ -36,8 +37,9 @@ func TestOpenReceivablePredicate(t *testing.T) {
 		"i.total_amount > 0",
 		"i.status <> 'voided'",
 		"i.payment_id IS NULL",
-		"NOT (EXISTS (SELECT 1 FROM invoices cn WHERE cn.credits_invoice_id = i.id",
-		"rd.invoice_id = i.id AND rd.kind = 'credit') = round(i.total_amount * 100)",
+		"lcn.credits_invoice_id = i.id AND lcn.status <> 'voided'",
+		"rd.invoice_id = i.id AND rd.kind = 'credit'))::bigint >= round(i.total_amount * 100)",
+		"ica.invoice_id = i.id",
 	} {
 		if !strings.Contains(got, part) {
 			t.Errorf("OpenReceivableSQL(i) = %s, missing %q", got, part)

@@ -1564,7 +1564,21 @@
         "statePaid": "pagata → a credito del socio",
         "differentPayerTitle": "La nota di credito e la fattura hanno pagatori diversi",
         "differentPayerBody": "La nota di credito #{credit} riguarda un pagatore diverso dalla fattura #{number} ({payer}). Compensare comunque?",
-        "differentPayerAction": "Compensa comunque"
+        "differentPayerAction": "Compensa comunque",
+        "state": {
+          "settled_pair": "Compensata con #{number}",
+          "credit_owed": "Credito del socio (#{number} è pagata)",
+          "unlinked": "Nota di credito – non collegata",
+          "refund": "Nota di credito per il rimborso di #{number}",
+          "refund_order": "Nota di credito per un rimborso con carta",
+          "issued": "Accredita #{number}"
+        },
+        "error": {
+          "partly_credited": "Note di credito accreditano già parte di questa fattura. Crea invece una nota di credito per il resto dalla fattura.",
+          "credit_applied": "L'importo della nota di credito è detratto da una fattura, quindi il collegamento resta.",
+          "credit_note_issued": "Una nota di credito creata da una fattura la nomina e non viene mai scollegata.",
+          "partial_credit": "La nota di credito non copre tutta la fattura. Per accreditare parte di una fattura, crea la nota di credito dalla fattura stessa (Nota di credito)."
+        }
       },
       "importedReadOnly": "Le fatture importate sono documenti del sistema precedente e non possono essere modificate in Brygge."
     },
@@ -2166,6 +2180,67 @@
       "suggestedAccount": "Suggerimento: {code}. Salva per confermarlo; nulla viene registrato prima.",
       "newSupplierInline": "+ Nuovo fornitore",
       "missingAccountBeforeBooking": "Scegli e salva un conto di costo per {names} in Fornitori qui sotto prima di registrare."
+    },
+    "creditNote": {
+      "action": "Nota di credito",
+      "title": "Nota di credito per la fattura #{number}",
+      "loadFailed": "Impossibile caricare la fattura.",
+      "summary": "La fattura è di {total}. Ancora da accreditare: {remaining}.",
+      "outcomePaid": "La fattura è pagata. La nota di credito diventa un credito del socio. Detraila dalla prossima fattura o rimborsala.",
+      "outcomeOpen": "La fattura non è pagata. La nota di credito viene detratta da essa e il socio paga il resto.",
+      "lines": "Righe da accreditare",
+      "lineLeft": "La riga è di {amount}. Ancora da accreditare: {remaining}.",
+      "amount": "Importo da accreditare (NOK)",
+      "reason": "Motivo",
+      "reasonPlaceholder": "Per esempio: Prezzo errato dell'ormeggio",
+      "reasonHint": "Questo testo è stampato sulla nota di credito che riceve il socio.",
+      "sendEmail": "Invia la nota di credito per e-mail al pagatore",
+      "total": "Nota di credito di {amount}",
+      "submit": "Crea nota di credito",
+      "done": "La nota di credito #{number} è creata per la fattura #{invoice}.",
+      "doneOwed": "Il socio ha un credito di {amount}.",
+      "doneApplied": "{amount} è detratto dalla fattura.",
+      "doneEmailed": "È stata inviata per e-mail.",
+      "donePdfError": "Il PDF non è stato creato. Usa «Rigenera PDF».",
+      "available": "Credito {amount}",
+      "partlyCredited": "Accreditato {amount} ({numbers})",
+      "applied": "Detratto {amount} ({numbers}), da pagare {due}",
+      "voidIssued": "Una nota di credito creata da una fattura non viene mai annullata. Crea invece una nuova fattura per l’importo.",
+      "errors": {
+        "amountRequired": "Inserisci un importo superiore a 0.",
+        "amountTooHigh": "Su questa riga si possono accreditare al massimo {max}.",
+        "totalTooHigh": "Sulla fattura si possono accreditare al massimo {max}.",
+        "noLines": "Scegli almeno una riga.",
+        "reasonRequired": "Inserisci un motivo.",
+        "reasonTooLong": "Il motivo può avere al massimo {max} caratteri.",
+        "voided": "La fattura è annullata.",
+        "not_debt": "Solo una fattura con importo positivo può essere accreditata.",
+        "refund_document": "Un documento da un rimborso con carta si corregge con un nuovo documento.",
+        "imported": "La fattura è stata importata dal sistema precedente. Accreditala lì o collegale una nota di credito.",
+        "not_issued": "La fattura non è stata inviata. Modifica o elimina invece la bozza.",
+        "not_booked": "La fattura non è registrata. Esegui prima la riconciliazione in Registrazioni.",
+        "nothing_left": "La fattura è già interamente accreditata.",
+        "over_remaining": "L'importo supera quanto resta da accreditare.",
+        "bad_line": "Una riga scelta non può essere accreditata.",
+        "no_lines": "Scegli almeno una riga e un importo.",
+        "reason_required": "Inserisci un motivo di al massimo 200 caratteri.",
+        "period_closed": "L'esercizio di oggi è chiuso. La nota di credito è datata oggi e richiede un esercizio aperto.",
+        "reference_period": "L'esercizio è un anno di riferimento, che registra solo costi.",
+        "already_paid_back": "Il credito è già registrato come rimborsato.",
+        "credit_not_usable": "Una nota di credito scelta non è più un credito di questo socio. Ricarica e riprova."
+      },
+      "paidBack": "Rimborsato {amount}",
+      "paidBackAction": "Rimborsato",
+      "paidBackTitle": "Il credito della nota di credito #{number} è rimborsato?",
+      "paidBackBody": "Conferma solo se {amount} è stato pagato dalla banca al socio. Registra il pagamento in Tildel sul conto 1500. La nota di credito non verrà più detratta da alcuna fattura.",
+      "paidBackDone": "Nota di credito #{number}: {amount} è registrato come rimborsato."
+    },
+    "singleFaktura": {
+      "creditTitle": "Il socio ha un credito",
+      "creditOption": "Detrai la nota di credito #{number}: {amount} di credito (dalla fattura #{invoice})",
+      "creditDeduction": "Detrazione nota di credito #{number}",
+      "amountDue": "Da pagare",
+      "creditNotUsable": "Una nota di credito scelta non è più un credito di questo socio. Ricarica e riprova."
     }
   },
   "projects": {

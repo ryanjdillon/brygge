@@ -4,12 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/brygge-klubb/brygge/internal/accounting"
+	"github.com/brygge-klubb/brygge/internal/finance"
 	"github.com/brygge-klubb/brygge/internal/payments"
 )
 
@@ -276,7 +279,7 @@ func (h *InvoiceHandler) checkoutInvoice(ctx context.Context, orderID string) (*
 		kid           string
 	)
 	err := h.db.QueryRow(ctx,
-		`SELECT i.id, i.invoice_number, i.total_amount, COALESCE(i.kid_number, '')
+		`SELECT i.id, i.invoice_number, `+finance.AmountDueSQL("i")+`, COALESCE(i.kid_number, '')
 		   FROM order_sources os
 		   JOIN invoices i ON i.id = os.invoice_id
 		  WHERE os.order_id = $1
@@ -309,6 +312,20 @@ func (h *InvoiceHandler) checkoutInvoice(ctx context.Context, orderID string) (*
 	}
 	if err := rows.Err(); err != nil {
 		return nil, "", err
+	}
+	// Credit deducted from the faktura (BRY-749) is a line of its own, so
+	// the lines add up to the amount asked for.
+	credits, err := accounting.LoadAppliedCredits(ctx, h.db, invoiceID)
+	if err != nil {
+		return nil, "", err
+	}
+	for _, c := range credits {
+		inv.Lines = append(inv.Lines, checkoutLineResp{
+			Name:       fmt.Sprintf("Fratrekk kreditnota %d", c.CreditNoteNumber),
+			Quantity:   1,
+			UnitAmount: -c.Amount,
+			Total:      -c.Amount,
+		})
 	}
 	return inv, kid, nil
 }

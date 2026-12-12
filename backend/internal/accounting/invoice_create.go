@@ -34,6 +34,9 @@ type InvoiceDraftLine struct {
 	Category      *string
 	ExemptionRole *string
 	BoatID        *string
+	// CreditsLineID is the faktura line a credit note line credits
+	// (BRY-749); nil on every other line.
+	CreditsLineID *string
 }
 
 // InvoiceDraft is a faktura to create: who it bills, its dates and lines.
@@ -151,11 +154,11 @@ func CreateInvoiceTx(ctx context.Context, tx pgx.Tx, clubID string, d InvoiceDra
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO invoice_lines (invoice_id, description, sub_description, quantity,
 			                            unit_price, line_total, account_id, price_item_id, category,
-			                            exemption_role, boat_id)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+			                            exemption_role, boat_id, credits_line_id)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
 			out.ID, l.Description, l.SubDescription, l.Quantity,
 			l.UnitPrice, float64(l.Quantity)*l.UnitPrice, l.AccountID, l.PriceItemID, l.Category,
-			l.ExemptionRole, l.BoatID,
+			l.ExemptionRole, l.BoatID, l.CreditsLineID,
 		); err != nil {
 			return nil, fmt.Errorf("storing faktura line %q: %w", l.Description, err)
 		}

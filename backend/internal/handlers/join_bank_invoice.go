@@ -296,7 +296,7 @@ func (h *InvoiceHandler) issueJoinBankInvoice(ctx context.Context, clubID, userI
 	}
 
 	err = tx.QueryRow(ctx,
-		`SELECT i.id, i.invoice_number, i.kid_number, i.total_amount::float8, i.due_date
+		`SELECT i.id, i.invoice_number, i.kid_number, `+finance.AmountDueSQL("i")+`::float8, i.due_date
 		   FROM invoices i WHERE i.id = (`+openJoinInvoiceSQL+`)`,
 		clubID, userID,
 	).Scan(&inv.id, &inv.number, &inv.kid, &inv.total, &inv.due)

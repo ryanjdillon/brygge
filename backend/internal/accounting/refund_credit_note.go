@@ -33,13 +33,18 @@ type refundTarget struct {
 	invoiceID *string // nil for an order's catalogue lines
 	orderID   *string
 	number    int // the faktura number; 0 for an order target
-	// shareOre is what the charge paid for this target: the faktura total,
-	// or the order's catalogue lines.
+	// shareOre is what the charge paid for this target: what was due on the
+	// faktura (its total less applied credit, BRY-749), or the order's
+	// catalogue lines.
 	shareOre int64
-	// creditedOre is what earlier refunds of it credited already.
+	// creditedOre is what earlier refunds of it credited already, plus what
+	// credit notes made from the faktura credited (BRY-749), so a refund
+	// never credits more than is left.
 	creditedOre int64
 	status      string
-	// manuallyCredited: a live credit note is linked to it by hand.
+	// manuallyCredited: a live credit note is linked to it by hand as a full
+	// credit (BRY-342). A credit note made from the faktura for part of it
+	// is not one; it counts in creditedOre.
 	manuallyCredited bool
 	recipient        documentRecipient
 }
@@ -69,6 +74,8 @@ type documentRecipient struct {
 
 // documentLine is a line a document copies, in øre.
 type documentLine struct {
+	// id is the faktura line's id; empty for an order's line.
+	id                          string
 	description, subDescription string
 	amountOre                   int64
 	// quantity and unitPriceOre are the line as it was issued; a line that
@@ -168,9 +175,9 @@ func loadTargetLinesTx(ctx context.Context, tx pgx.Tx, t *refundTarget) ([]docum
 
 // loadInvoiceLinesTx reads a faktura's lines with the category each books
 // by (finance.LineCategorySQL).
-func loadInvoiceLinesTx(ctx context.Context, tx pgx.Tx, invoiceID string) ([]documentLine, error) {
+func loadInvoiceLinesTx(ctx context.Context, tx dbtx, invoiceID string) ([]documentLine, error) {
 	rows, err := tx.Query(ctx,
-		`SELECT il.description, COALESCE(il.sub_description, ''), round(il.line_total * 100)::bigint,
+		`SELECT il.id::text, il.description, COALESCE(il.sub_description, ''), round(il.line_total * 100)::bigint,
 		        il.quantity, round(il.unit_price * 100)::bigint,
 		        il.account_id::text, il.price_item_id::text, `+finance.LineCategorySQL("il", "pi")+`,
 		        il.exemption_role, il.boat_id::text
@@ -184,7 +191,7 @@ func loadInvoiceLinesTx(ctx context.Context, tx pgx.Tx, invoiceID string) ([]doc
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (documentLine, error) {
 		var l documentLine
-		err := r.Scan(&l.description, &l.subDescription, &l.amountOre, &l.quantity, &l.unitPriceOre,
+		err := r.Scan(&l.id, &l.description, &l.subDescription, &l.amountOre, &l.quantity, &l.unitPriceOre,
 			&l.accountID, &l.priceItemID, &l.category, &l.exemptionRole, &l.boatID)
 		return l, err
 	})

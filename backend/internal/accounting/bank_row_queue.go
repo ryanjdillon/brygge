@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/brygge-klubb/brygge/internal/finance"
 )
 
 // ErrInvalidBankRowKind is a Tildel kind filter the queue does not know.
@@ -176,7 +178,7 @@ func (s *Service) ListUnmatchedBankRows(
 		          SELECT count(*) FROM invoices i
 		           WHERE i.club_id = bir.club_id
 		             AND ` + assignableInvoiceSQL("i") + `
-		             AND ABS(i.total_amount - bir.amount) < 0.005
+		             AND ABS(` + finance.AmountDueSQL("i") + ` - bir.amount) < 0.005
 		        ) ELSE 0 END) AS suggestion_count,
 		       (` + vippsPayoutRowSQL("bir") + `) AS vipps_payout,
 		       (` + provisionalRowSQL("bir") + `) AS provisional,
@@ -537,7 +539,7 @@ func (s *Service) rankIncomingInvoices(
 		        COALESCE(u.full_name, ''),
 		        COALESCE(u.email, ''),
 		        COALESCE(pi.name, ''),
-		        i.issue_date, i.due_date, i.total_amount, i.kid_number,
+		        i.issue_date, i.due_date, `+finance.AmountDueSQL("i")+`, i.kid_number,
 		        COALESCE(u.full_name, ''),
 		        COALESCE(u.first_name, ''),
 		        COALESCE(u.last_name, '')
@@ -546,7 +548,7 @@ func (s *Service) rankIncomingInvoices(
 		   LEFT JOIN price_items pi ON pi.id = i.price_item_id
 		  WHERE i.club_id = $1
 		    AND `+assignableInvoiceSQL("i")+`
-		    AND ABS(i.total_amount - $2) < 0.005
+		    AND ABS(`+finance.AmountDueSQL("i")+` - $2) < 0.005
 		  ORDER BY i.issue_date DESC
 		  LIMIT 50`,
 		clubID, amount,
@@ -792,7 +794,7 @@ func (s *Service) potentialInvoicesByAmount(ctx context.Context, clubID, q strin
 	where := []string{
 		"i.club_id = $1",
 		assignableInvoiceSQL("i"),
-		"ABS(i.total_amount - $2) < 0.005",
+		"ABS(" + finance.AmountDueSQL("i") + " - $2) < 0.005",
 	}
 	args := []any{clubID, amount}
 	if q := strings.TrimSpace(q); q != "" {
@@ -807,7 +809,7 @@ func (s *Service) potentialInvoicesByAmount(ctx context.Context, clubID, q strin
 		       COALESCE(u.full_name, ''),
 		       COALESCE(u.email, ''),
 		       COALESCE(pi.name, ''),
-		       i.issue_date, i.due_date, i.total_amount, i.kid_number
+		       i.issue_date, i.due_date, ` + finance.AmountDueSQL("i") + `, i.kid_number
 		  FROM invoices i
 		  LEFT JOIN users u ON u.id = i.user_id
 		  LEFT JOIN price_items pi ON pi.id = i.price_item_id

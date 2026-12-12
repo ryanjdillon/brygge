@@ -72,8 +72,21 @@ type Invoice struct {
 	// that nets to zero is rendered as such whether or not it is set.
 	Settled bool
 
+	// AppliedCredits are credit notes whose credit is deducted from this
+	// faktura (BRY-749), oldest first. The lines and "Sum" keep the full
+	// prices; under them each credit is a "Fratrekk kreditnota NN" row and
+	// "Å betale" is the net, which the summary, KID and QR code ask for. A
+	// credit note ignores them.
+	AppliedCredits []AppliedCredit
+
 	// Line items
 	Lines []InvoiceLine
+}
+
+// AppliedCredit is credit from one credit note deducted from a faktura.
+type AppliedCredit struct {
+	CreditNoteNumber int
+	Amount           float64 // kr, positive
 }
 
 // Logo is one club logo: SVG, PNG or JPEG bytes and their MIME type.

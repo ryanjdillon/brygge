@@ -35,6 +35,9 @@ const (
 	// creditOwed: the faktura was already paid, so the club owes the member
 	// the credit (refund or carry-forward).
 	creditOwed = "credit_owed"
+	// creditIssued: a credit note made from a faktura for part or all of it
+	// (BRY-749). It names its faktura from the start and is never unlinked.
+	creditIssued = "issued"
 )
 
 type creditInvoiceRow struct {
@@ -58,6 +61,11 @@ type creditInvoiceRow struct {
 	// refundCredited: card refunds issued credit notes for part of it, so a
 	// manual credit of its whole total would credit it twice.
 	refundCredited bool
+	// creditedOre is what live credit notes credit of it (BRY-749), and
+	// appliedOre the credit deducted from it; a full credit link needs
+	// both to be 0.
+	creditedOre int64
+	appliedOre  int64
 }
 
 func loadCreditInvoice(ctx context.Context, q interface {
@@ -72,7 +80,9 @@ func loadCreditInvoice(ctx context.Context, q interface {
 	                          AND je.source_id = i.id::text AND je.status = 'posted'),
 	               ` + finance.CreditedSQL("i") + `,
 	               ` + refundDocumentSQL("i") + `,
-	               ` + refundCreditedSQL("i") + `
+	               ` + refundCreditedSQL("i") + `,
+	               CASE WHEN i.total_amount > 0 THEN ` + finance.CreditedOreSQL("i") + ` ELSE 0 END,
+	               CASE WHEN i.total_amount > 0 THEN ` + finance.AppliedCreditOreSQL("i") + ` ELSE 0 END
 	          FROM invoices i
 	         WHERE i.id = $1 AND i.club_id = $2`
 	if forUpdate {
@@ -82,6 +92,7 @@ func loadCreditInvoice(ctx context.Context, q interface {
 	err := q.QueryRow(ctx, sql, invoiceID, clubID).Scan(
 		&r.id, &r.number, &r.total, &r.status, &r.userID, &r.recipientID,
 		&r.sent, &r.imported, &r.creditsID, &r.settled, &r.paid, &r.booked, &r.credited, &r.refundDocument, &r.refundCredited,
+		&r.creditedOre, &r.appliedOre,
 	)
 	if err != nil {
 		return nil, err
@@ -151,9 +162,11 @@ func isDefaultCandidate(cn, target *creditInvoiceRow) bool {
 	return samePayer(cn, target) && amountsCancel(cn.total, target.total)
 }
 
-func isUniqueViolation(err error) bool {
+// isCreditOverTotal is the invoices_credit_within_total trigger refusing a
+// credit note that would credit more than its faktura's total.
+func isCreditOverTotal(err error) bool {
 	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+	return errors.As(err, &pgErr) && pgErr.Code == "23514" && pgErr.ConstraintName == "invoices_credit_within_total"
 }
 
 func amountsCancel(credit, invoice float64) bool {
@@ -412,6 +425,17 @@ func (h *InvoiceHandler) HandleLinkCreditNote(w http.ResponseWriter, r *http.Req
 	case target.credited:
 		creditConflict(w, "already_credited", "the faktura is already credited by another credit note")
 		return
+	case target.creditedOre > 0:
+		// Credit notes were made from it for part of it (BRY-749): a full
+		// credit on top would credit it twice. The rest is credited from
+		// the faktura itself.
+		creditConflict(w, "partly_credited",
+			"credit notes already credit part of this faktura; make a credit note for the rest from the faktura instead")
+		return
+	case target.appliedOre > 0:
+		creditConflict(w, "credit_applied",
+			"credit from another credit note is deducted from this faktura; a full credit would leave that credit unused")
+		return
 	case payerConfirmMissing(cn, memberMismatch, req.ConfirmOtherMember):
 		creditConflict(w, "different_payer",
 			"the credit note and the faktura are for different payers; send confirm_other_member to link them anyway")
@@ -442,7 +466,7 @@ func (h *InvoiceHandler) HandleLinkCreditNote(w http.ResponseWriter, r *http.Req
 	// committed while we waited is seen.
 	var nowCredited bool
 	if err := tx.QueryRow(ctx,
-		`SELECT `+finance.CreditedSQL("i")+` FROM invoices i WHERE i.id = $1 AND i.club_id = $2`,
+		`SELECT `+finance.CreditedOreSQL("i")+` > 0 FROM invoices i WHERE i.id = $1 AND i.club_id = $2`,
 		target.id, claims.ClubID,
 	).Scan(&nowCredited); err != nil {
 		h.log.Error().Err(err).Msg("link credit: re-check credited")
@@ -463,9 +487,9 @@ func (h *InvoiceHandler) HandleLinkCreditNote(w http.ResponseWriter, r *http.Req
 		`UPDATE invoices SET credits_invoice_id = $1 WHERE id = $2 AND club_id = $3`,
 		target.id, cn.id, claims.ClubID,
 	); err != nil {
-		// idx_invoices_credits_once is the last line of defence against two
-		// credit notes linking the same faktura at once.
-		if isUniqueViolation(err) {
+		// The invoices_credit_within_total trigger is the last line of
+		// defence against two credit notes crediting the same faktura.
+		if isCreditOverTotal(err) {
 			creditConflict(w, "already_credited", "the faktura is already credited by another credit note")
 			return
 		}
@@ -474,7 +498,7 @@ func (h *InvoiceHandler) HandleLinkCreditNote(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if err := tx.Commit(ctx); err != nil {
-		if isUniqueViolation(err) {
+		if isCreditOverTotal(err) {
 			creditConflict(w, "already_credited", "the faktura is already credited by another credit note")
 			return
 		}
@@ -527,13 +551,42 @@ func (h *InvoiceHandler) HandleUnlinkCreditNote(w http.ResponseWriter, r *http.R
 		return
 	}
 	creditID := chi.URLParam(r, "invoiceID")
+	// A credit note made from a faktura names it on its PDF and is never
+	// unlinked (BRY-749), and a credit note whose credit was deducted from
+	// another faktura keeps the link that made the credit usable.
+	var issuedAgainst, applied bool
+	err := h.db.QueryRow(ctx,
+		`SELECT cn.credit_reason IS NOT NULL,
+		        EXISTS (SELECT 1 FROM invoice_credit_applications a WHERE a.credit_note_id = cn.id)
+		   FROM invoices cn WHERE cn.id = $1 AND cn.club_id = $2`,
+		creditID, claims.ClubID,
+	).Scan(&issuedAgainst, &applied)
+	if errors.Is(err, pgx.ErrNoRows) {
+		Error(w, http.StatusNotFound, "linked credit note not found")
+		return
+	}
+	if err != nil {
+		h.log.Error().Err(err).Msg("unlink credit: load")
+		Error(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	switch {
+	case issuedAgainst:
+		creditConflict(w, "credit_note_issued", "a credit note made from a faktura names it and is never unlinked")
+		return
+	case applied:
+		creditConflict(w, "credit_applied", "the credit note's credit is deducted from a faktura, so its link stays")
+		return
+	}
 	var number int
 	var targetID string
-	err := h.db.QueryRow(ctx,
+	err = h.db.QueryRow(ctx,
 		`UPDATE invoices cn SET credits_invoice_id = NULL
 		   FROM invoices orig
 		  WHERE cn.id = $1 AND cn.club_id = $2
 		    AND orig.id = cn.credits_invoice_id
+		    AND cn.credit_reason IS NULL
+		    AND NOT EXISTS (SELECT 1 FROM invoice_credit_applications a WHERE a.credit_note_id = cn.id)
 		 RETURNING cn.invoice_number, orig.id`,
 		creditID, claims.ClubID,
 	).Scan(&number, &targetID)

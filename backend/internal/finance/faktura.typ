@@ -168,6 +168,28 @@
   align: (right, right),
   text(weight: 600, fill: ink, d.total_label), text(size: 11pt, weight: 700, fill: ink, tab(d.total)),
 )
+// ---- Credit deducted from the faktura (BRY-749): one row per credit
+// note, then the net to pay.
+#let deductions = d.at("deductions", default: ())
+#if deductions.len() > 0 {
+  v(1.5mm)
+  grid(
+    columns: (1fr, auto),
+    column-gutter: 7mm,
+    row-gutter: 2mm,
+    align: (right, right),
+    ..deductions.map(x => (text(fill: ink, x.label), text(fill: ink, tab(x.amount)))).flatten(),
+  )
+  v(1mm)
+  line(length: 100%, stroke: 0.8pt + ink)
+  v(-1mm)
+  grid(
+    columns: (1fr, auto),
+    column-gutter: 7mm,
+    align: (right, right),
+    text(weight: 600, fill: ink, d.due_label), text(size: 11pt, weight: 700, fill: ink, tab(d.due)),
+  )
+}
 
 #v(1fr)
 #if d.at("closing", default: "") != "" {

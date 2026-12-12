@@ -1564,7 +1564,21 @@
         "statePaid": "betaald → tegoed voor lid",
         "differentPayerTitle": "Creditnota en factuur hebben verschillende betalers",
         "differentPayerBody": "Creditnota #{credit} is voor een andere betaler dan factuur #{number} ({payer}). Toch verrekenen?",
-        "differentPayerAction": "Toch verrekenen"
+        "differentPayerAction": "Toch verrekenen",
+        "state": {
+          "settled_pair": "Verrekend met #{number}",
+          "credit_owed": "Tegoed van het lid (#{number} is betaald)",
+          "unlinked": "Creditnota – niet gekoppeld",
+          "refund": "Creditnota voor de terugbetaling van #{number}",
+          "refund_order": "Creditnota voor een kaartterugbetaling",
+          "issued": "Crediteert #{number}"
+        },
+        "error": {
+          "partly_credited": "Creditnota’s crediteren al een deel van deze factuur. Maak in plaats daarvan een creditnota voor de rest vanuit de factuur.",
+          "credit_applied": "Het bedrag van de creditnota is van een factuur afgetrokken, dus de koppeling blijft.",
+          "credit_note_issued": "Een creditnota gemaakt vanuit een factuur noemt die en wordt nooit ontkoppeld.",
+          "partial_credit": "De creditnota dekt niet de hele factuur. Om een deel van een factuur te crediteren, maak je de creditnota vanuit de factuur zelf (Creditnota)."
+        }
       },
       "importedReadOnly": "Geïmporteerde facturen zijn stukken uit het vorige systeem en kunnen in Brygge niet worden gewijzigd."
     },
@@ -2166,6 +2180,67 @@
       "suggestedAccount": "Voorstel: {code}. Sla op om het te bevestigen; tot dan wordt niets geboekt.",
       "newSupplierInline": "+ Nieuwe leverancier",
       "missingAccountBeforeBooking": "Kies en bewaar hieronder bij Leveranciers een kostenrekening voor {names} voordat u boekt."
+    },
+    "creditNote": {
+      "action": "Creditnota",
+      "title": "Creditnota voor factuur #{number}",
+      "loadFailed": "De factuur kon niet worden geladen.",
+      "summary": "De factuur is {total}. Nog te crediteren: {remaining}.",
+      "outcomePaid": "De factuur is betaald. De creditnota wordt een tegoed van het lid. Trek het af van de volgende factuur of betaal het terug.",
+      "outcomeOpen": "De factuur is niet betaald. De creditnota wordt ervan afgetrokken en het lid betaalt de rest.",
+      "lines": "Te crediteren regels",
+      "lineLeft": "De regel is {amount}. Nog te crediteren: {remaining}.",
+      "amount": "Te crediteren bedrag (NOK)",
+      "reason": "Reden",
+      "reasonPlaceholder": "Bijvoorbeeld: Verkeerde prijs voor de ligplaats",
+      "reasonHint": "Deze tekst staat op de creditnota die het lid krijgt.",
+      "sendEmail": "Creditnota per e-mail naar de betaler sturen",
+      "total": "Creditnota van {amount}",
+      "submit": "Creditnota maken",
+      "done": "Creditnota #{number} is gemaakt voor factuur #{invoice}.",
+      "doneOwed": "Het lid heeft {amount} tegoed.",
+      "doneApplied": "{amount} is van de factuur afgetrokken.",
+      "doneEmailed": "Hij is per e-mail verstuurd.",
+      "donePdfError": "De pdf is niet gemaakt. Gebruik \"Pdf opnieuw maken\".",
+      "available": "Tegoed {amount}",
+      "partlyCredited": "Gecrediteerd {amount} ({numbers})",
+      "applied": "Aftrek {amount} ({numbers}), te betalen {due}",
+      "voidIssued": "Een creditnota gemaakt vanuit een factuur wordt nooit geannuleerd. Maak in plaats daarvan een nieuwe factuur voor het bedrag.",
+      "errors": {
+        "amountRequired": "Voer een bedrag boven 0 in.",
+        "amountTooHigh": "Op deze regel kan hoogstens {max} worden gecrediteerd.",
+        "totalTooHigh": "Op de factuur kan hoogstens {max} worden gecrediteerd.",
+        "noLines": "Kies minstens één regel.",
+        "reasonRequired": "Voer een reden in.",
+        "reasonTooLong": "De reden mag hoogstens {max} tekens hebben.",
+        "voided": "De factuur is geannuleerd.",
+        "not_debt": "Alleen een factuur met een positief bedrag kan worden gecrediteerd.",
+        "refund_document": "Een document van een kaartterugbetaling wordt met een nieuw document gecorrigeerd.",
+        "imported": "De factuur is geïmporteerd uit het vorige systeem. Crediteer hem daar of koppel er een creditnota aan.",
+        "not_issued": "De factuur is niet verstuurd. Wijzig of verwijder in plaats daarvan het concept.",
+        "not_booked": "De factuur is niet geboekt. Voer eerst de afstemming uit bij Boekingen.",
+        "nothing_left": "De factuur is al volledig gecrediteerd.",
+        "over_remaining": "Het bedrag is meer dan wat nog te crediteren is.",
+        "bad_line": "Een gekozen regel kan niet worden gecrediteerd.",
+        "no_lines": "Kies minstens één regel en een bedrag.",
+        "reason_required": "Voer een reden in van hoogstens 200 tekens.",
+        "period_closed": "Het boekjaar van vandaag is afgesloten. De creditnota krijgt de datum van vandaag en heeft een open jaar nodig.",
+        "reference_period": "Het boekjaar is een referentiejaar, dat alleen kosten boekt.",
+        "already_paid_back": "Het tegoed is al als terugbetaald geregistreerd.",
+        "credit_not_usable": "Een gekozen creditnota is geen tegoed van dit lid meer. Laad opnieuw en probeer het nog eens."
+      },
+      "paidBack": "Terugbetaald {amount}",
+      "paidBackAction": "Terugbetaald",
+      "paidBackTitle": "Is het tegoed van creditnota #{number} terugbetaald?",
+      "paidBackBody": "Bevestig alleen als {amount} van de bank aan het lid is betaald. Boek de betaling in Tildel op rekening 1500. De creditnota wordt dan van geen enkele factuur meer afgetrokken.",
+      "paidBackDone": "Creditnota #{number}: {amount} is als terugbetaald geregistreerd."
+    },
+    "singleFaktura": {
+      "creditTitle": "Het lid heeft tegoed",
+      "creditOption": "Creditnota #{number} aftrekken: {amount} tegoed (van factuur #{invoice})",
+      "creditDeduction": "Aftrek creditnota #{number}",
+      "amountDue": "Te betalen",
+      "creditNotUsable": "Een gekozen creditnota is geen tegoed van dit lid meer. Laad opnieuw en probeer het nog eens."
     }
   },
   "projects": {
