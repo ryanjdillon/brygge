@@ -265,6 +265,34 @@ function brregSubtitle(hit: BrregEntity): string {
   return parts.join(' · ')
 }
 
+// The member's unused credit (BRY-749): credit notes the club owes them,
+// offered for deduction from this faktura and ticked by default. The server
+// deducts them oldest first until the faktura is covered.
+interface MemberCredit {
+  id: string
+  invoice_number: number
+  credits_invoice_number: number
+  reason: string
+  available: number
+}
+const credits = ref<MemberCredit[]>([])
+const applyCredit = ref<Record<string, boolean>>({})
+
+watch(member, async (m) => {
+  credits.value = []
+  applyCredit.value = {}
+  if (!m) return
+  try {
+    const res = await fetch(`/api/v1/admin/financials/users/${m.id}/credit-notes`, { credentials: 'include' })
+    if (!res.ok) return
+    const body = await res.json()
+    credits.value = (body.items ?? []) as MemberCredit[]
+    for (const c of credits.value) applyCredit.value[c.id] = true
+  } catch {
+    // Best effort: without the list no credit is offered.
+  }
+})
+
 const showPicker = ref(false)
 const pickerFlatIds = ref<string[]>([])
 const pickerTierCategories = ref<string[]>([])
@@ -378,6 +406,22 @@ const total = computed(() =>
   }, 0),
 )
 
+// The credit the server will deduct, oldest credit note first, as a
+// preview. A tier line's price is resolved by the server, so with one the
+// preview is a guess and says so.
+const creditPreview = computed(() => {
+  let left = total.value
+  const out: { number: number; amount: number }[] = []
+  for (const c of credits.value) {
+    if (!applyCredit.value[c.id] || left <= 0) continue
+    const amount = Math.min(c.available, left)
+    out.push({ number: c.invoice_number, amount })
+    left -= amount
+  }
+  return out
+})
+const amountDue = computed(() => total.value - creditPreview.value.reduce((s, c) => s + c.amount, 0))
+
 function reset() {
   member.value = null
   dueDate.value = defaultDueDate()
@@ -394,6 +438,8 @@ function reset() {
   contactPerson.value = ''
   theirRef.value = ''
   recipientEmail.value = ''
+  credits.value = []
+  applyCredit.value = {}
   brregHits.value = []
   brregHitsOpen.value = false
   brregWarning.value = null
@@ -472,6 +518,9 @@ async function submit() {
         recipient_contact_person: recipientKind.value === 'organization' && contactPerson.value.trim() ? contactPerson.value.trim() : undefined,
         recipient_their_ref: recipientKind.value === 'organization' && theirRef.value.trim() ? theirRef.value.trim() : undefined,
         recipient_email: recipientEmail.value.trim() || undefined,
+        apply_credit_note_ids: member.value
+          ? credits.value.filter((c) => applyCredit.value[c.id]).map((c) => c.id)
+          : undefined,
         lines: lines.value.map((l) => ({
           description: l.description.trim(),
           sub_description: l.sub_description.trim() || undefined,
@@ -486,7 +535,13 @@ async function submit() {
     })
     if (!res.ok) {
       const txt = await res.text().catch(() => '')
-      error.value = `${res.status} ${txt}`
+      let code = ''
+      try {
+        code = JSON.parse(txt)?.code ?? ''
+      } catch {
+        // not JSON
+      }
+      error.value = code === 'credit_not_usable' ? t('admin.singleFaktura.creditNotUsable') : `${res.status} ${txt}`
       return
     }
     const body = await res.json().catch(() => ({}))
@@ -863,6 +918,42 @@ function boatLabel(b: Boat): string {
               ({{ t('admin.singleFaktura.tierExcluded') }})
             </span>
           </p>
+
+          <div
+            v-if="credits.length > 0"
+            class="mt-3 space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3"
+            data-testid="member-credit"
+          >
+            <p class="text-sm font-medium text-amber-900">{{ t('admin.singleFaktura.creditTitle') }}</p>
+            <label
+              v-for="c in credits"
+              :key="c.id"
+              class="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-amber-900"
+            >
+              <input
+                v-model="applyCredit[c.id]"
+                type="checkbox"
+                class="mt-0.5 h-5 w-5 shrink-0 rounded border-amber-300 accent-brand-600"
+                :data-testid="`apply-credit-${c.invoice_number}`"
+              />
+              <span class="min-w-0">
+                {{ t('admin.singleFaktura.creditOption', { number: c.invoice_number, amount: formatNOK(c.available), invoice: c.credits_invoice_number }) }}
+                <span v-if="c.reason" class="block text-xs text-amber-800">{{ c.reason }}</span>
+              </span>
+            </label>
+            <template v-if="creditPreview.length > 0">
+              <p
+                v-for="c in creditPreview"
+                :key="c.number"
+                class="text-right text-sm text-slate-700"
+              >
+                {{ t('admin.singleFaktura.creditDeduction', { number: c.number }) }}: {{ formatNOK(-c.amount) }}
+              </p>
+              <p class="text-right text-sm font-semibold text-slate-900" data-testid="amount-due">
+                {{ t('admin.singleFaktura.amountDue') }}: {{ formatNOK(Math.max(amountDue, 0)) }}
+              </p>
+            </template>
+          </div>
         </div>
 
         <p v-if="error" class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p>

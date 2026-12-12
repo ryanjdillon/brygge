@@ -2,11 +2,12 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { FileDown, Send, Trash2, Ban, Bell, RefreshCw, KeyRound, Copy, Check, ChevronUp, ChevronDown, X, Link2, Scale, Undo2 } from 'lucide-vue-next'
+import { FileDown, FileMinus, Send, Trash2, Ban, Bell, RefreshCw, KeyRound, Copy, Check, ChevronUp, ChevronDown, X, Link2, Scale, Undo2 } from 'lucide-vue-next'
 import FakturaArchiveButton from '@/components/admin/FakturaArchiveButton.vue'
 import DeliveryLogButton from '@/components/admin/DeliveryLogButton.vue'
 import DeliveryStatusBadge from '@/components/admin/DeliveryStatusBadge.vue'
 import CreditNoteSearchModal, { type CreditSearchHit } from '@/components/admin/CreditNoteSearchModal.vue'
+import CreditNoteDialog from '@/components/admin/CreditNoteDialog.vue'
 import InvoiceNumberChip from '@/components/ui/InvoiceNumberChip.vue'
 import RefundOrderButton from '@/components/admin/RefundOrderButton.vue'
 import ReissueAfterRefundButton from '@/components/admin/ReissueAfterRefundButton.vue'
@@ -48,8 +49,22 @@ interface Row {
   // (credits_invoice_number; none for an order with no faktura) through
   // the refund. It is never linked, unlinked or voided by hand.
   // 'refunded': a faktura that card refunds credited in full.
-  credit_state: 'settled_pair' | 'credit_owed' | 'unlinked' | 'refund' | 'refunded' | null
+  // 'issued': a credit note made from a faktura (BRY-749); it names its
+  // faktura from the start and is never unlinked or voided.
+  credit_state: 'settled_pair' | 'credit_owed' | 'unlinked' | 'refund' | 'refunded' | 'issued' | null
   credited_by_invoice_number: number | null
+  // BRY-749. On a credit note: credit the member is owed and can still be
+  // deducted from a new faktura. On a faktura: what credit notes credited
+  // of it and their numbers, credit deducted from it and from which credit
+  // notes, what is left to pay, and whether a credit note can be made.
+  credit_available?: number
+  credit_paid_back?: number
+  credited_amount?: number
+  partial_credit_numbers?: number[] | null
+  applied_credit?: number
+  applied_credit_numbers?: number[] | null
+  amount_due?: number
+  can_credit?: boolean
   // A document a card refund issued (its credit note, or the faktura after
   // a failed refund): corrected by a new document, never voided.
   refund_document?: boolean
@@ -135,6 +150,8 @@ function isCreditNote(d: Row): boolean {
 function rowPaidStatus(d: Row): PaidStatus {
   if (isCreditNote(d)) return 'credit'
   if (d.paid || d.credited_by_invoice_number != null) return 'paid'
+  // Credit deducted from it covers all of it (BRY-749).
+  if (Number(d.total_amount) > 0 && d.amount_due != null && d.amount_due <= 0) return 'paid'
   return new Date(d.due_date) < new Date(new Date().toDateString()) ? 'past_due' : 'waiting'
 }
 function paidStatusTitle(d: Row): string {
@@ -430,6 +447,8 @@ async function doVoid(id: string) {
           ? t('admin.faktura.importedReadOnly')
           : body?.code === 'period_closed'
           ? t('admin.invoiceDrafts.voidPeriodClosed')
+          : body?.code === 'credit_note_issued'
+            ? t('admin.creditNote.voidIssued')
           : body?.code === 'credit_linked'
             ? t('admin.faktura.credit.voidLinked')
             : body?.code === 'credited'
@@ -590,7 +609,10 @@ async function unlinkCredit(d: Row) {
   try {
     const res = await totpAwareFetch(`/api/v1/admin/financials/invoices/${d.id}/credit-link`, { method: 'DELETE' })
     if (!res.ok && res.status !== 204) {
-      error.value = `${res.status} ${await res.text().catch(() => '')}`
+      const body = await res.json().catch(() => null)
+      error.value = body?.code
+        ? t(`admin.faktura.credit.error.${body.code}`, body?.error ?? '')
+        : `${res.status} ${body?.error ?? ''}`
       return
     }
     await load()
@@ -636,6 +658,66 @@ async function deleteOne(d: Row) {
   if (!ok) return
   await doDelete(d.id)
 }
+// A credit note for part or all of a sent faktura (BRY-749). The step-up
+// is asked for at the click, before the dialog opens, as the server gates
+// the issue behind a fresh TOTP.
+const creditNoteFor = ref<Row | null>(null)
+const creditNoteOpen = computed({
+  get: () => creditNoteFor.value != null,
+  set: (open: boolean) => {
+    if (!open) creditNoteFor.value = null
+  },
+})
+async function openCreditNote(d: Row) {
+  if (!(await ensureFreshTotp())) return
+  creditNoteFor.value = d
+}
+async function onCreditNoteIssued(res: {
+  credit_note_number: number
+  invoice_number: number
+  credit_owed: number
+  applied_to_invoice: number
+  emailed: boolean
+  pdf_error?: string
+}) {
+  const parts = [t('admin.creditNote.done', { number: res.credit_note_number, invoice: res.invoice_number })]
+  if (res.credit_owed > 0) parts.push(t('admin.creditNote.doneOwed', { amount: formatNOK(res.credit_owed) }))
+  if (res.applied_to_invoice > 0) parts.push(t('admin.creditNote.doneApplied', { amount: formatNOK(res.applied_to_invoice) }))
+  if (res.emailed) parts.push(t('admin.creditNote.doneEmailed'))
+  if (res.pdf_error) parts.push(t('admin.creditNote.donePdfError'))
+  flash(parts.join(' '))
+  await load()
+}
+
+// The club paid a credit note's remaining credit back from the bank
+// (BRY-749): close it so it is never deducted again. Step-up at the click,
+// then a confirm naming the amount.
+async function markPaidBack(d: Row) {
+  if (!(await ensureFreshTotp())) return
+  const ok = await confirm({
+    title: t('admin.creditNote.paidBackTitle', { number: d.invoice_number }),
+    body: t('admin.creditNote.paidBackBody', { amount: formatNOK(d.credit_available ?? 0) }),
+    confirmLabel: t('admin.creditNote.paidBackAction'),
+    tone: 'warning',
+  })
+  if (!ok) return
+  busyIds.value.add(d.id)
+  try {
+    const res = await totpAwareFetch(`/api/v1/admin/financials/invoices/${d.id}/credit-note/paid-back`, { method: 'POST' })
+    const body = await res.json().catch(() => null)
+    if (!res.ok) {
+      error.value = body?.code
+        ? t(`admin.creditNote.errors.${body.code}`, body?.error ?? '')
+        : `${res.status} ${body?.error ?? ''}`
+      return
+    }
+    flash(t('admin.creditNote.paidBackDone', { number: body?.credit_note_number, amount: formatNOK(body?.amount ?? 0) }))
+    await load()
+  } finally {
+    busyIds.value.delete(d.id)
+  }
+}
+
 // The badge label of a credit note's state; a refund's credit note for an
 // order with no faktura has no number to name.
 function creditStateKey(d: Row): string {
@@ -1122,6 +1204,59 @@ defineExpose({ load })
                 >
                   {{ t('admin.faktura.credit.creditedBy', { number: d.credited_by_invoice_number }) }}
                 </span>
+                <span
+                  v-if="isCreditNote(d) && (d.credit_available ?? 0) > 0"
+                  class="mt-1 ml-1 inline-flex items-center rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 ring-1 ring-amber-200"
+                  data-testid="credit-available"
+                >
+                  {{ t('admin.creditNote.available', { amount: formatNOK(d.credit_available ?? 0) }) }}
+                </span>
+                <span
+                  v-if="isCreditNote(d) && (d.credit_paid_back ?? 0) > 0"
+                  class="mt-1 ml-1 inline-flex items-center rounded-full bg-gray-50 px-1.5 py-0.5 text-[10px] font-medium text-gray-700 ring-1 ring-gray-200"
+                  data-testid="credit-paid-back"
+                >
+                  {{ t('admin.creditNote.paidBack', { amount: formatNOK(d.credit_paid_back ?? 0) }) }}
+                </span>
+                <div v-if="canAct && d.credit_state === 'issued' && (d.credit_available ?? 0) > 0" class="mt-1">
+                  <button
+                    type="button"
+                    class="inline-flex min-h-11 items-center rounded-md border border-gray-300 bg-white px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                    :disabled="busyIds.has(d.id)"
+                    data-testid="credit-paid-back-open"
+                    @click="markPaidBack(d)"
+                  >
+                    {{ t('admin.creditNote.paidBackAction') }}
+                  </button>
+                </div>
+                <span
+                  v-if="!isCreditNote(d) && d.credited_by_invoice_number == null && (d.partial_credit_numbers?.length ?? 0) > 0"
+                  class="mt-1 inline-flex items-center rounded-full bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-800 ring-1 ring-sky-200"
+                  data-testid="partly-credited"
+                >
+                  {{ t('admin.creditNote.partlyCredited', { amount: formatNOK(d.credited_amount ?? 0), numbers: (d.partial_credit_numbers ?? []).map((n) => '#' + n).join(', ') }) }}
+                </span>
+                <span
+                  v-if="!isCreditNote(d) && (d.applied_credit ?? 0) > 0"
+                  class="mt-1 inline-flex items-center rounded-full bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-800 ring-1 ring-sky-200"
+                  data-testid="applied-credit"
+                >
+                  {{ t('admin.creditNote.applied', { amount: formatNOK(d.applied_credit ?? 0), numbers: (d.applied_credit_numbers ?? []).map((n) => '#' + n).join(', '), due: formatNOK(d.amount_due ?? 0) }) }}
+                </span>
+                <!-- The actions column is off-screen on a phone or tablet (the
+                     table scrolls sideways), so the credit note action also
+                     sits here below lg. -->
+                <div v-if="canAct && status === 'sent' && d.can_credit" class="mt-1 lg:hidden">
+                  <button
+                    type="button"
+                    class="inline-flex min-h-11 items-center gap-1 rounded-md border border-sky-200 bg-white px-3 text-xs font-medium text-sky-700 hover:bg-sky-50 disabled:opacity-50"
+                    :disabled="busyIds.has(d.id)"
+                    data-testid="credit-note-open-mobile"
+                    @click="openCreditNote(d)"
+                  >
+                    <FileMinus class="h-4 w-4" /> {{ t('admin.creditNote.action') }}
+                  </button>
+                </div>
                 <div
                   v-if="refundChipKind(d.refund_state) || disputeChipKind(d.dispute_status) || d.reissued_invoice_number != null || d.reissue_of_invoice_number != null"
                   class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1"
@@ -1242,6 +1377,16 @@ defineExpose({ load })
                     />
                   </div>
                   <button
+                    v-if="canAct && status === 'sent' && d.can_credit"
+                    class="hidden text-sky-600 hover:text-sky-800 disabled:opacity-50 lg:inline"
+                    :disabled="busyIds.has(d.id)"
+                    :title="t('admin.creditNote.action')"
+                    data-testid="credit-note-open"
+                    @click="openCreditNote(d)"
+                  >
+                    <FileMinus class="h-4 w-4" />
+                  </button>
+                  <button
                     v-if="canAct && props.status !== 'draft' && d.credit_state === 'unlinked'"
                     class="text-sky-600 hover:text-sky-800 disabled:opacity-50"
                     :disabled="busyIds.has(d.id)"
@@ -1262,7 +1407,7 @@ defineExpose({ load })
                     <Undo2 class="h-4 w-4" />
                   </button>
                   <button
-                    v-if="showVoid && !d.refund_document"
+                    v-if="showVoid && !d.refund_document && d.credit_state !== 'issued' && !(d.partial_credit_numbers?.length)"
                     class="text-amber-600 hover:text-amber-800 disabled:opacity-50"
                     :disabled="busyIds.has(d.id)"
                     :title="t('admin.invoiceDrafts.void')"
@@ -1288,6 +1433,14 @@ defineExpose({ load })
     </template>
 
     <p v-else class="mt-6 text-sm text-gray-500">{{ t(`admin.faktura.${status}.empty`) }}</p>
+
+    <CreditNoteDialog
+      v-if="creditNoteFor"
+      v-model:open="creditNoteOpen"
+      :invoice-id="creditNoteFor.id"
+      :invoice-number="creditNoteFor.invoice_number"
+      @issued="onCreditNoteIssued"
+    />
 
     <CreditNoteSearchModal
       v-model:open="creditSearchOpen"

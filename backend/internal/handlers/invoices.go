@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog"
@@ -134,6 +135,10 @@ type createInvoiceFullRequest struct {
 	// SkipExemptions bills the member in full even when one of their board
 	// roles is configured as exempt for a line's price item (BRY-351).
 	SkipExemptions bool `json:"skip_exemptions,omitempty"`
+	// ApplyCreditNoteIDs are the member's credit notes whose unused credit
+	// is deducted from this faktura (BRY-749), oldest first, until it is
+	// covered. Each must be credit owed to the same member.
+	ApplyCreditNoteIDs []string `json:"apply_credit_note_ids,omitempty"`
 
 	// Optional organisation recipient. When RecipientKind is "organization"
 	// the OrgName is required and the rest are optional overrides; the
@@ -188,8 +193,20 @@ type invoiceResponse struct {
 	GLBooking     *glBooking `json:"gl_booking,omitempty"`
 	// Exemptions lists the role exemptions applied to this faktura.
 	Exemptions []string `json:"exemptions,omitempty"`
+	// AppliedCredits is the credit deducted from it (BRY-749); AmountDue is
+	// what is left to pay.
+	AppliedCredits []appliedCreditResponse `json:"applied_credits,omitempty"`
+	AmountDue      float64                 `json:"amount_due"`
 	// Warnings are problems that changed the outcome without failing it.
 	Warnings []string `json:"warnings,omitempty"`
+}
+
+// appliedCreditResponse is credit from one credit note deducted from a
+// faktura.
+type appliedCreditResponse struct {
+	CreditNoteID     string  `json:"credit_note_id"`
+	CreditNoteNumber int     `json:"credit_note_number"`
+	Amount           float64 `json:"amount"`
 }
 
 // HandleCreateInvoice generates a full invoice with KID, PDF, and optional email delivery.
@@ -209,6 +226,16 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 
 	if req.DueDate == "" || len(req.Lines) == 0 {
 		Error(w, http.StatusBadRequest, "due_date and at least one line item are required")
+		return
+	}
+	for _, id := range req.ApplyCreditNoteIDs {
+		if _, err := uuid.Parse(id); err != nil {
+			Error(w, http.StatusBadRequest, "apply_credit_note_ids must be credit note ids")
+			return
+		}
+	}
+	if len(req.ApplyCreditNoteIDs) > 0 && req.UserID == "" {
+		Error(w, http.StatusBadRequest, "credit can only be applied to a faktura for a member")
 		return
 	}
 
@@ -498,9 +525,34 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	defer tx.Rollback(ctx)
+	var creditPlan []accounting.CreditToApply
+	if len(req.ApplyCreditNoteIDs) > 0 {
+		totalOre := int64(math.Round(total * 100))
+		if totalOre <= 0 {
+			creditConflict(w, accounting.CreditCodeNotUsable, "credit can only be deducted from a faktura with something to pay")
+			return
+		}
+		creditPlan, err = accounting.PlanCreditApplicationsTx(ctx, tx, claims.ClubID, req.UserID, req.ApplyCreditNoteIDs, totalOre)
+		if writeCreditRefusal(w, err) {
+			return
+		}
+		if err != nil {
+			h.log.Error().Err(err).Msg("failed to plan credit for invoice")
+			Error(w, http.StatusInternalServerError, "internal error")
+			return
+		}
+	}
 	created, err := accounting.CreateInvoiceTx(ctx, tx, claims.ClubID, draft)
 	if err != nil {
 		h.log.Error().Err(err).Msg("failed to store invoice")
+		Error(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	if err := accounting.InsertCreditApplicationsTx(ctx, tx, claims.ClubID, claims.UserID, created.ID, creditPlan); err != nil {
+		if writeCreditRefusal(w, err) {
+			return
+		}
+		h.log.Error().Err(err).Msg("failed to apply credit to invoice")
 		Error(w, http.StatusInternalServerError, "internal error")
 		return
 	}
@@ -552,6 +604,20 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 			audit.ActionInvoiceCreated, "invoice", invoiceID,
 			map[string]any{"invoice_number": invoiceSeq, "kid": kid, "total": total, "user_id": req.UserID,
 				"exemptions": appliedExemptions})
+		for _, p := range creditPlan {
+			h.audit.LogAction(ctx, claims.ClubID, claims.UserID, r.RemoteAddr,
+				audit.ActionInvoiceCreditApplied, "invoice", invoiceID,
+				map[string]any{"invoice_number": invoiceSeq, "credit_note_id": p.CreditNoteID,
+					"credit_note_number": p.CreditNoteNumber, "amount": float64(p.AmountOre) / 100})
+		}
+	}
+	appliedResp := make([]appliedCreditResponse, 0, len(creditPlan))
+	amountDue := total
+	for _, p := range creditPlan {
+		appliedResp = append(appliedResp, appliedCreditResponse{
+			CreditNoteID: p.CreditNoteID, CreditNoteNumber: p.CreditNoteNumber, Amount: float64(p.AmountOre) / 100,
+		})
+		amountDue -= float64(p.AmountOre) / 100
 	}
 
 	JSON(w, http.StatusCreated, invoiceResponse{
@@ -564,9 +630,11 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 		DueDate:       req.DueDate,
 		SentAt:        sentAt,
 		CreatedAt:     createdAt,
-		GLBooking:     gl,
-		Exemptions:    appliedExemptions,
-		Warnings:      warnings,
+		GLBooking:      gl,
+		Exemptions:     appliedExemptions,
+		Warnings:       warnings,
+		AppliedCredits: appliedResp,
+		AmountDue:      math.Round(amountDue*100) / 100,
 	})
 }
 
@@ -630,6 +698,13 @@ func (h *InvoiceHandler) invoiceMessage(ctx context.Context, locale, clubID, inv
 	if isCreditTotal(total) {
 		return email.CreditNoteSubject(clubName, number), email.CreditNoteBody(memberName, clubName, number, total)
 	}
+	// Credit deducted from the faktura (BRY-749): the email asks for what is
+	// due, as the PDF does, and lists the deduction under the lines.
+	credits := h.appliedCredits(ctx, invoiceID)
+	for _, c := range credits {
+		total -= c.Amount
+	}
+	total = math.Round(total*100) / 100
 	// The faktura a failed refund issued is paid already: it is told as such,
 	// with no KID, account or pay link to act on.
 	if settled {
@@ -644,6 +719,21 @@ func (h *InvoiceHandler) invoiceMessage(ctx context.Context, locale, clubID, inv
 	return email.InvoiceSubject(locale, clubName, number),
 		email.InvoiceBody(locale, memberName, clubName, number, dueDate, total, kid, bankAccount, payURL, h.emailPayMethods(payURL, total),
 			h.invoiceEmailLines(ctx, invoiceID))
+}
+
+// appliedCredits is the credit deducted from a faktura. Best effort: a
+// failed read is logged and the email asks for the faktura total, as it did
+// before credit could be applied; the PDF still shows the deduction.
+func (h *InvoiceHandler) appliedCredits(ctx context.Context, invoiceID string) []finance.AppliedCredit {
+	if h.db == nil {
+		return nil
+	}
+	credits, err := accounting.LoadAppliedCredits(ctx, h.db, invoiceID)
+	if err != nil {
+		h.log.Warn().Err(err).Str("invoice_id", invoiceID).Msg("applied credit not loaded for email")
+		return nil
+	}
+	return credits
 }
 
 // invoiceEmailLines is a faktura's lines for the "Gjelder" list of its email.
@@ -666,6 +756,12 @@ func (h *InvoiceHandler) invoiceEmailLines(ctx context.Context, invoiceID string
 			SubDescription: l.SubDescription,
 			Amount:         float64(l.Quantity) * l.UnitPrice,
 		}
+	}
+	for _, c := range h.appliedCredits(ctx, invoiceID) {
+		out = append(out, email.InvoiceLine{
+			Description: fmt.Sprintf("Fratrekk kreditnota %d", c.CreditNoteNumber),
+			Amount:      -c.Amount,
+		})
 	}
 	return out
 }
@@ -1080,6 +1176,24 @@ type invoiceListRow struct {
 	CreditState          *string `json:"credit_state"`
 	CreditedByNumber     *int    `json:"credited_by_invoice_number"`
 	RefundDocument       bool    `json:"refund_document"`
+	// Credit notes made from a faktura (BRY-749). On such a credit note
+	// CreditState is "issued": it was issued against its faktura and is
+	// never unlinked or voided. CreditAvailable is the credit of a credit
+	// note the member is owed and that can still be applied to a new
+	// faktura. On a faktura: CreditedAmount is what credit notes credited
+	// of it, PartialCreditNumbers the credit notes made from it,
+	// AppliedCredit the credit deducted from it (AppliedCreditNumbers the
+	// credit notes), AmountDue what is left to pay, and CanCredit whether a
+	// credit note can be made from it.
+	CreditAvailable      float64 `json:"credit_available"`
+	// CreditPaidBack is the credit the club marked as paid back (BRY-749).
+	CreditPaidBack float64 `json:"credit_paid_back"`
+	CreditedAmount       float64 `json:"credited_amount"`
+	PartialCreditNumbers []int64 `json:"partial_credit_numbers"`
+	AppliedCredit        float64 `json:"applied_credit"`
+	AppliedCreditNumbers []int64 `json:"applied_credit_numbers"`
+	AmountDue            float64 `json:"amount_due"`
+	CanCredit            bool    `json:"can_credit"`
 	// RefundOrderID is the order to open the refund dialog for: set on a
 	// faktura paid by card that the caller may refund, with money left.
 	RefundOrderID *string `json:"refund_order_id"`
@@ -1104,6 +1218,36 @@ type invoiceListRow struct {
 	// Stripe Dashboard links, for the treasurer and admin only.
 	DisputeURL string `json:"dispute_url,omitempty"`
 	PaymentURL string `json:"payment_url,omitempty"`
+}
+
+// setCredit fills the row's credit amounts (BRY-749) from what the list
+// query read, in øre.
+func (d *invoiceListRow) setCredit(availableOre, creditedOre, appliedOre int64, imported bool) {
+	d.CreditAvailable = float64(availableOre) / 100
+	d.CreditedAmount = float64(creditedOre) / 100
+	d.AppliedCredit = float64(appliedOre) / 100
+	d.AmountDue = math.Round((d.TotalAmount-d.AppliedCredit)*100) / 100
+	d.CanCredit = d.Status == "open" && d.SentAt != nil && !imported && !d.RefundDocument &&
+		d.TotalAmount > 0 && creditedOre < int64(math.Round(d.TotalAmount*100))
+}
+
+// setCreditState says what a credit note is for the list: issued by a card
+// refund, made from a faktura, linked to a paid or an open faktura, or not
+// linked.
+func (d *invoiceListRow) setCreditState(issuedAgainst bool, creditTargetPaid *bool, refundTargetNumber *int) {
+	state := "unlinked"
+	switch {
+	case d.RefundDocument:
+		state = creditRefund
+		d.CreditsInvoiceNumber = refundTargetNumber
+	case issuedAgainst:
+		state = creditIssued
+	case d.CreditsInvoiceNumber != nil && creditTargetPaid != nil && *creditTargetPaid:
+		state = creditOwed
+	case d.CreditsInvoiceNumber != nil:
+		state = creditSettledPair
+	}
+	d.CreditState = &state
 }
 
 // HandleListInvoices returns invoices for the club filtered by a
@@ -1174,14 +1318,26 @@ func (h *InvoiceHandler) HandleListInvoices(w http.ResponseWriter, r *http.Reque
 		        (SELECT o.invoice_number FROM invoices o WHERE o.id = i.credits_invoice_id),
 		        (SELECT o.payment_id IS NOT NULL OR o.online_paid_at IS NOT NULL
 		           FROM invoices o WHERE o.id = i.credits_invoice_id),
-		        (SELECT cn.invoice_number FROM invoices cn
-		          WHERE cn.credits_invoice_id = i.id AND cn.status <> 'voided'),
+		        CASE WHEN `+finance.CreditedSQL("i")+` THEN
+		          (SELECT MIN(cn.invoice_number) FROM invoices cn
+		            WHERE cn.credits_invoice_id = i.id AND cn.status <> 'voided') END,
 		        `+refundDocumentSQL("i")+`,
 		        (SELECT o.invoice_number FROM refund_documents rd JOIN invoices o ON o.id = rd.invoice_id
 		          WHERE rd.credit_invoice_id = i.id LIMIT 1),
 		        (SELECT n.id::text FROM invoices n WHERE n.id = i.reissued_as_invoice_id AND n.status <> 'voided'),
 		        (SELECT n.invoice_number FROM invoices n WHERE n.id = i.reissued_as_invoice_id AND n.status <> 'voided'),
-		        (SELECT o.invoice_number FROM invoices o WHERE o.reissued_as_invoice_id = i.id)
+		        (SELECT o.invoice_number FROM invoices o WHERE o.reissued_as_invoice_id = i.id),
+		        i.credit_reason IS NOT NULL, i.import_source IS NOT NULL,
+		        CASE WHEN `+finance.CreditUsableSQL("i")+` THEN `+finance.CreditAvailableOreSQL("i")+` ELSE 0 END,
+		        CASE WHEN i.total_amount > 0 THEN `+finance.CreditedOreSQL("i")+` ELSE 0 END,
+		        ARRAY(SELECT pcn.invoice_number::bigint FROM invoices pcn
+		               WHERE pcn.credits_invoice_id = i.id AND pcn.status <> 'voided' AND pcn.credit_reason IS NOT NULL
+		               ORDER BY pcn.invoice_number),
+		        CASE WHEN i.total_amount > 0 THEN `+finance.AppliedCreditOreSQL("i")+` ELSE 0 END,
+		        ARRAY(SELECT acn.invoice_number::bigint FROM invoice_credit_applications aca
+		                JOIN invoices acn ON acn.id = aca.credit_note_id AND acn.status <> 'voided'
+		               WHERE aca.invoice_id = i.id ORDER BY acn.invoice_number),
+		        COALESCE(i.credit_paid_back_ore, 0)
 		   FROM invoices i
 		   LEFT JOIN users u ON u.id = i.user_id
 		   LEFT JOIN price_items pi ON pi.id = i.price_item_id
@@ -1203,6 +1359,8 @@ func (h *InvoiceHandler) HandleListInvoices(w http.ResponseWriter, r *http.Reque
 		var issue, due time.Time
 		var creditTargetPaid *bool
 		var refundTargetNumber *int
+		var issuedAgainst, imported bool
+		var availableOre, creditedOre, appliedOre, paidBackOre int64
 		if err := rows.Scan(&d.ID, &d.InvoiceNumber, &d.UserID,
 			&d.MemberName, &d.MemberEmail, &d.MemberPhone,
 			&d.TotalAmount, &issue, &due,
@@ -1210,25 +1368,19 @@ func (h *InvoiceHandler) HandleListInvoices(w http.ResponseWriter, r *http.Reque
 			&d.SentAt, &d.Status, &d.Paid, &d.LastReminderAt, &d.OnlinePaidAt, &d.OnlineOptIn,
 			&d.CreditsInvoiceNumber, &creditTargetPaid, &d.CreditedByNumber,
 			&d.RefundDocument, &refundTargetNumber,
-			&d.ReissuedInvoiceID, &d.ReissuedInvoiceNumber, &d.ReissueOfNumber); err != nil {
+			&d.ReissuedInvoiceID, &d.ReissuedInvoiceNumber, &d.ReissueOfNumber,
+			&issuedAgainst, &imported, &availableOre, &creditedOre, &d.PartialCreditNumbers,
+			&appliedOre, &d.AppliedCreditNumbers, &paidBackOre); err != nil {
 			h.log.Error().Err(err).Msg("scan invoice row")
 			Error(w, http.StatusInternalServerError, "internal error")
 			return
 		}
 		d.IssueDate = issue.Format("2006-01-02")
 		d.DueDate = due.Format("2006-01-02")
+		d.setCredit(availableOre, creditedOre, appliedOre, imported)
+		d.CreditPaidBack = float64(paidBackOre) / 100
 		if d.TotalAmount < 0 {
-			state := "unlinked"
-			switch {
-			case d.RefundDocument:
-				state = creditRefund
-				d.CreditsInvoiceNumber = refundTargetNumber
-			case d.CreditsInvoiceNumber != nil && creditTargetPaid != nil && *creditTargetPaid:
-				state = creditOwed
-			case d.CreditsInvoiceNumber != nil:
-				state = creditSettledPair
-			}
-			d.CreditState = &state
+			d.setCreditState(issuedAgainst, creditTargetPaid, refundTargetNumber)
 		}
 		out = append(out, d)
 	}
@@ -1783,16 +1935,17 @@ func (h *InvoiceHandler) HandleVoidInvoice(w http.ResponseWriter, r *http.Reques
 	// online and awaiting settlement). Voiding it would hide a payment with
 	// nothing owed against it; that needs a refund or credit note instead.
 	var status string
-	var settled, creditLinked, imported, refundDocument bool
+	var settled, creditLinked, imported, refundDocument, issuedAgainst bool
 	var creditedBy *int
 	err := h.db.QueryRow(ctx,
 		`SELECT status, `+finance.SettledForMemberSQL("")+`, credits_invoice_id IS NOT NULL,
 		        (SELECT cn.invoice_number FROM invoices cn
-		          WHERE cn.credits_invoice_id = invoices.id AND cn.status <> 'voided' LIMIT 1),
-		        import_source IS NOT NULL, `+refundDocumentSQL("invoices")+`
+		          WHERE cn.credits_invoice_id = invoices.id AND cn.status <> 'voided'
+		          ORDER BY cn.invoice_number LIMIT 1),
+		        import_source IS NOT NULL, `+refundDocumentSQL("invoices")+`, credit_reason IS NOT NULL
 		   FROM invoices WHERE id = $1 AND club_id = $2`,
 		invoiceID, claims.ClubID,
-	).Scan(&status, &settled, &creditLinked, &creditedBy, &imported, &refundDocument)
+	).Scan(&status, &settled, &creditLinked, &creditedBy, &imported, &refundDocument, &issuedAgainst)
 	if err == pgx.ErrNoRows {
 		Error(w, http.StatusNotFound, "invoice not found")
 		return
@@ -1810,6 +1963,13 @@ func (h *InvoiceHandler) HandleVoidInvoice(w http.ResponseWriter, r *http.Reques
 	}
 	if status == "voided" {
 		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if issuedAgainst {
+		// A credit note made from a faktura is an issued sales document;
+		// it is corrected by a new document, never voided (ACC-9).
+		creditConflict(w, "credit_note_issued",
+			"a credit note issued against a faktura is never voided; issue a new faktura for the amount instead")
 		return
 	}
 	if refuseVoidOfSettled(w, refundDocument, creditedBy, settled, creditLinked) {
@@ -1858,6 +2018,8 @@ func (h *InvoiceHandler) HandleVoidInvoice(w http.ResponseWriter, r *http.Reques
 		    AND credits_invoice_id IS NULL
 		    AND NOT `+finance.SettledForMemberSQL("")+`
 		    AND NOT `+refundDocumentSQL("invoices")+`
+		    AND NOT EXISTS (SELECT 1 FROM invoices vcn
+		                     WHERE vcn.credits_invoice_id = invoices.id AND vcn.status <> 'voided')
 		 RETURNING invoice_number`,
 		invoiceID, claims.ClubID,
 	).Scan(&invoiceNumber)

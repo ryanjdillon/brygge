@@ -885,7 +885,8 @@
           "credit_owed": "Owed to member (#{number} was paid)",
           "unlinked": "Credit note – not linked",
           "refund": "Credit note for the refund of #{number}",
-          "refund_order": "Credit note for a card refund"
+          "refund_order": "Credit note for a card refund",
+          "issued": "Credits #{number}"
         },
         "creditedBy": "Credited by #{number}",
         "settleAction": "Settle against faktura",
@@ -917,13 +918,16 @@
         "voidLinked": "This credit note settles a faktura. Undo the settlement before voiding it.",
         "voidCredited": "This faktura is credited by credit note #{number}. Unlink the credit note first if you really want to void it.",
         "error": {
-          "partial_credit": "The credit note doesn't cover the whole faktura. Partial credits aren't supported; settle the remainder separately.",
+          "partial_credit": "The credit note does not cover the whole invoice. To credit part of an invoice, make a credit note from the invoice itself (Credit note).",
           "different_payer": "The credit note and the faktura are for different payers.",
           "booking_mismatch": "One of them is booked in the accounts and the other isn't. Book or correct them first.",
           "already_linked": "The credit note is already linked to a faktura.",
           "already_credited": "The faktura is already credited by another credit note.",
           "voided": "A voided invoice can't be linked.",
-          "not_issued": "Only sent or imported invoices can be linked."
+          "not_issued": "Only sent or imported invoices can be linked.",
+          "partly_credited": "Credit notes already credit part of this invoice. Make a credit note for the rest from the invoice instead.",
+          "credit_applied": "The credit note's amount is deducted from an invoice, so its link stays.",
+          "credit_note_issued": "A credit note made from an invoice names it and is never unlinked."
         }
       },
       "title": "Faktura",
@@ -1145,7 +1149,12 @@
       },
       "linesInvalid": "Each line needs a description, quantity ≥ 1, and a positive unit price.",
       "total": "Total",
-      "create": "Create faktura"
+      "create": "Create faktura",
+      "creditTitle": "The member has credit",
+      "creditOption": "Deduct credit note #{number}: {amount} owed (from invoice #{invoice})",
+      "creditDeduction": "Deduction credit note #{number}",
+      "amountDue": "To pay",
+      "creditNotUsable": "A chosen credit note is no longer owed to this member. Reload and try again."
     },
     "groupFaktura": {
       "searchPlaceholder": "Search members…",
@@ -3078,6 +3087,60 @@
       "suggestedAccount": "Suggested: {code}. Save to confirm it; nothing books until you do.",
       "newSupplierInline": "+ New supplier",
       "missingAccountBeforeBooking": "Choose a cost account for {names} under Suppliers below and save it before you book."
+    },
+    "creditNote": {
+      "action": "Credit note",
+      "title": "Credit note for invoice #{number}",
+      "loadFailed": "Could not load the invoice.",
+      "summary": "The invoice is {total}. Left to credit: {remaining}.",
+      "outcomePaid": "The invoice is paid. The credit note becomes an amount the member is owed. Deduct it on the next invoice, or pay it back.",
+      "outcomeOpen": "The invoice is not paid. The credit note is deducted from it, and the member pays the rest.",
+      "lines": "Lines to credit",
+      "lineLeft": "The line is {amount}. Left to credit: {remaining}.",
+      "amount": "Amount to credit (NOK)",
+      "reason": "Reason",
+      "reasonPlaceholder": "For example: Wrong price on berth rent",
+      "reasonHint": "This text is printed on the credit note the member gets.",
+      "sendEmail": "Email the credit note to the payer",
+      "total": "Credit note for {amount}",
+      "submit": "Make credit note",
+      "done": "Credit note #{number} is made for invoice #{invoice}.",
+      "doneOwed": "The member is owed {amount}.",
+      "doneApplied": "{amount} is deducted from the invoice.",
+      "doneEmailed": "It was emailed.",
+      "donePdfError": "The PDF was not made. Use \"Regenerate PDF\".",
+      "available": "Owed {amount}",
+      "partlyCredited": "Credited {amount} ({numbers})",
+      "applied": "Deducted {amount} ({numbers}), to pay {due}",
+      "voidIssued": "A credit note made from an invoice is never voided. Make a new invoice for the amount instead.",
+      "errors": {
+        "amountRequired": "Enter an amount above 0.",
+        "amountTooHigh": "At most {max} can be credited on this line.",
+        "totalTooHigh": "At most {max} can be credited on the invoice.",
+        "noLines": "Choose at least one line.",
+        "reasonRequired": "Enter a reason.",
+        "reasonTooLong": "The reason can have at most {max} characters.",
+        "voided": "The invoice is voided.",
+        "not_debt": "Only an invoice with a positive amount can be credited.",
+        "refund_document": "A document from a card refund is corrected by a new document.",
+        "imported": "The invoice was imported from the previous system. Credit it there, or link a credit note to it.",
+        "not_issued": "The invoice was not sent. Change or delete the draft instead.",
+        "not_booked": "The invoice is not booked. Run the reconciliation in Journal entries first.",
+        "nothing_left": "The invoice is already credited in full.",
+        "over_remaining": "The amount is more than is left to credit.",
+        "bad_line": "A chosen line cannot be credited.",
+        "no_lines": "Choose at least one line and an amount.",
+        "reason_required": "Enter a reason of at most 200 characters.",
+        "period_closed": "Today's fiscal year is closed. The credit note is dated today and needs an open year.",
+        "reference_period": "The fiscal year is a reference year, which takes costs only.",
+        "already_paid_back": "The credit is already recorded as paid back.",
+        "credit_not_usable": "A chosen credit note is no longer owed to this member. Reload and try again."
+      },
+      "paidBack": "Paid back {amount}",
+      "paidBackAction": "Paid back",
+      "paidBackTitle": "Is the credit on credit note #{number} paid back?",
+      "paidBackBody": "Confirm only when {amount} was paid from the bank to the member. Book the payment in Tildel to account 1500. The credit note is then no longer deducted from any invoice.",
+      "paidBackDone": "Credit note #{number}: {amount} is recorded as paid back."
     }
   },
   "projects": {

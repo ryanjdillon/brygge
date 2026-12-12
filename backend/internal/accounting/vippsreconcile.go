@@ -976,7 +976,7 @@ func (s *Service) findOpenInvoiceForMember(ctx context.Context, clubID, memberID
 		    AND `+finance.OwedByMemberSQL("i")+`
 		    AND `+finance.ImportedReceivableOpenSQL("i", "$4::date")+`
 		    AND NOT `+invoiceBookedRowSQL("i")+`
-		    AND ABS(i.total_amount - $3) < 1.00
+		    AND ABS(`+finance.AmountDueSQL("i")+` - $3) < 1.00
 		    AND i.issue_date > CURRENT_DATE - INTERVAL '90 days'
 		  ORDER BY i.issue_date DESC
 		  LIMIT 2`,

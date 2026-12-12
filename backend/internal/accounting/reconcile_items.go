@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/brygge-klubb/brygge/internal/finance"
 )
 
 // ReconcileItem is a single line awaiting reconciliation in the Tildel queue,
@@ -192,7 +194,7 @@ func (s *Service) ListUnreconciledVippsCharges(ctx context.Context, clubID strin
 		        (SELECT count(*) FROM invoices i
 		          WHERE i.club_id = vir.club_id
 		            AND `+assignableInvoiceSQL("i")+`
-		            AND ABS(i.total_amount - vir.amount) < 0.005) AS suggestion_count
+		            AND ABS(`+finance.AmountDueSQL("i")+` - vir.amount) < 0.005) AS suggestion_count
 		   FROM vipps_import_rows vir
 		  WHERE vir.club_id = $1
 		    AND vir.row_type = $2

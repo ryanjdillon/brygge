@@ -54,7 +54,7 @@ func (s *Service) findInvoiceByCounterpartAndAmountErr(ctx context.Context, club
 		   JOIN users u ON u.id = i.user_id
 		  WHERE i.club_id = $1
 		    AND `+finance.OwedByMemberSQL("i")+`
-		    AND ABS(i.total_amount - $2) < 0.005
+		    AND ABS(`+finance.AmountDueSQL("i")+` - $2) < 0.005
 		    AND NOT EXISTS (
 		      SELECT 1 FROM bank_import_rows bir
 		      WHERE bir.club_id = i.club_id AND bir.kid_number = i.kid_number
@@ -396,7 +396,8 @@ func (s *Service) healStrandedKIDDrafts(ctx context.Context, clubID string) (int
 // unpaid. The common cause is bank rows imported before DIL-363
 // wired `linkInvoicePayment` into the per-row match.
 //
-// Only full-amount matches are backfilled (bir.amount = i.total_amount).
+// Only full-amount matches are backfilled (bir.amount = the amount due, the
+// total less applied credit).
 // Partial payments would require a "partial" status on the payments
 // table that doesn't exist yet, so those rows are left alone.
 //
@@ -427,7 +428,7 @@ func (s *Service) backfillUnlinkedPayments(ctx context.Context, clubID string) (
 		    AND i.payment_id IS NULL
 		    AND i.status = 'open'
 		    AND bir.amount > 0
-		    AND bir.amount = i.total_amount
+		    AND bir.amount = `+finance.AmountDueSQL("i")+`
 		    AND NOT `+referenceDateSQL("bir.club_id", "bir.row_date")+`
 		    AND EXISTS (
 		      SELECT 1 FROM journal_lines jl
@@ -498,7 +499,7 @@ func (s *Service) backfillInvoiceNumberPayments(ctx context.Context, clubID stri
 		     ON bir.club_id = i.club_id
 		    AND bir.journal_entry_id IS NOT NULL
 		    AND bir.amount > 0
-		    AND bir.amount = i.total_amount
+		    AND bir.amount = `+finance.AmountDueSQL("i")+`
 		    AND (bir.invoice_id = i.id
 		         OR (bir.invoice_id IS NULL
 		             AND bir.description ~* ('faktura\D*' || i.invoice_number::text || '\y')))

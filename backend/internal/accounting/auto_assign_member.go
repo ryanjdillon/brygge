@@ -376,7 +376,7 @@ type memberInvoiceDecision struct {
 func (s *Service) decideMemberInvoice(ctx context.Context, clubID, memberID string, amountCents int64, paidOn time.Time) (memberInvoiceDecision, error) {
 	var d memberInvoiceDecision
 	rows, err := s.db.Query(ctx,
-		`SELECT i.id, i.invoice_number, round(i.total_amount * 100)::bigint, i.issue_date,
+		`SELECT i.id, i.invoice_number, `+finance.AmountDueOreSQL("i")+`, i.issue_date,
 		        i.import_source IS NOT NULL, `+invoiceAlreadyBookedSQL("i")+`
 		   FROM invoices i
 		  WHERE i.club_id = $1 AND i.user_id = $2

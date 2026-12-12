@@ -355,7 +355,9 @@ func assignableInvoiceSQL(alias string) string {
 }
 
 // lockInvoiceForAssign locks the faktura for the rest of tx and refuses it
-// when it can't take this payment. It returns the faktura total in øre.
+// when it can't take this payment. It returns what is due on the faktura in
+// øre: its total less the credit applied to it (finance.AmountDueOreSQL,
+// BRY-749), which is what a payment of it must equal.
 // Every path that settles a faktura with a bank row or a Vipps charge
 // (single and multi-row bank assigns, the bank and Vipps auto-assign rules,
 // the KID cascade of bank import and sync) takes it.
@@ -390,6 +392,7 @@ func lockInvoiceForAssign(ctx context.Context, tx pgx.Tx, clubID, invoiceID stri
 	}
 	var (
 		invoiceCents  int64
+		dueCents      int64
 		paid          bool
 		invoiceStatus string
 		owed          bool
@@ -400,7 +403,7 @@ func lockInvoiceForAssign(ctx context.Context, tx pgx.Tx, clubID, invoiceID stri
 		receivableOK  bool
 	)
 	if err := tx.QueryRow(ctx,
-		`SELECT round(i.total_amount * 100)::bigint, i.payment_id IS NOT NULL, i.status,
+		`SELECT round(i.total_amount * 100)::bigint, `+finance.AmountDueOreSQL("i")+`, i.payment_id IS NOT NULL, i.status,
 		        `+finance.OwedByMemberSQL("i")+`, `+finance.CreditedSQL("i")+`,
 		        i.sent_at IS NOT NULL AND i.import_source IS NULL,
 		        `+invoiceBookedRowSQL("i")+`,
@@ -409,7 +412,7 @@ func lockInvoiceForAssign(ctx context.Context, tx pgx.Tx, clubID, invoiceID stri
 		   FROM invoices i
 		  WHERE i.id = $1 AND i.club_id = $2`,
 		invoiceID, clubID, opts.bookingDate,
-	).Scan(&invoiceCents, &paid, &invoiceStatus, &owed, &credited, &sentAndLive, &bookedByRow, &bookedAny, &receivableOK); err != nil {
+	).Scan(&invoiceCents, &dueCents, &paid, &invoiceStatus, &owed, &credited, &sentAndLive, &bookedByRow, &bookedAny, &receivableOK); err != nil {
 		return 0, fmt.Errorf("load invoice: %w", err)
 	}
 	if opts.mode == lockKIDCascade {
@@ -421,7 +424,7 @@ func lockInvoiceForAssign(ctx context.Context, tx pgx.Tx, clubID, invoiceID stri
 		case !receivableOK:
 			return 0, ErrImportedNoOpeningBalance
 		}
-		return invoiceCents, nil
+		return dueCents, nil
 	}
 	switch {
 	case invoiceStatus == "voided":
@@ -434,12 +437,12 @@ func lockInvoiceForAssign(ctx context.Context, tx pgx.Tx, clubID, invoiceID stri
 		return 0, errInvoicePaid
 	case bookedByRow:
 		return 0, errInvoiceHasBookedRow
-	case opts.mode == lockAutoAssign && (!owed || !sentAndLive || bookedAny || invoiceCents != opts.rowCents):
+	case opts.mode == lockAutoAssign && (!owed || !sentAndLive || bookedAny || dueCents != opts.rowCents):
 		return 0, errInvoiceNoLongerOpen
 	case opts.mode == lockManual && !receivableOK:
 		return 0, ErrImportedNoOpeningBalance
 	}
-	return invoiceCents, nil
+	return dueCents, nil
 }
 
 // settledInvoice is a faktura a booking settles and the date its payment is
@@ -1027,14 +1030,14 @@ func (s *Service) unassignBankRow( //nolint:gocognit,cyclop // reverses each pos
 			    AND je.entry_date = p.paid_at::date
 			  WHERE i.club_id = $2
 			    AND i.user_id = p.user_id
-			    AND i.total_amount = p.amount
+			    AND `+finance.AmountDueSQL("i")+` = p.amount
 			    AND NOT `+invoiceBookedRowSQL("i")+`
 			    AND NOT EXISTS (SELECT 1 FROM vipps_import_rows vr WHERE vr.journal_entry_id = je.id)
 			    AND EXISTS (
 			        SELECT 1 FROM journal_lines jl
 			          JOIN accounts a ON a.id = jl.account_id
 			         WHERE jl.journal_entry_id = je.id AND a.code = $3
-			           AND jl.credit = i.total_amount)
+			           AND jl.credit = `+finance.AmountDueSQL("i")+`)
 			  LIMIT 1`,
 			priorJournalID, clubID, receivablesAccountCode,
 		).Scan(&priorInvoiceID)

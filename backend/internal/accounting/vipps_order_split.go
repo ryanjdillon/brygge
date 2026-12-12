@@ -6,6 +6,8 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/brygge-klubb/brygge/internal/finance"
 )
 
 // Per-line GL split of a settled Vipps charge (BRY-264). When a settled charge
@@ -138,7 +140,7 @@ func orderChargeSplit(ctx context.Context, q dbtx, orderID, label string) ([]Vip
 
 func loadOrderChargeSources(ctx context.Context, q dbtx, orderID string) ([]orderChargeSource, error) {
 	rows, err := q.Query(ctx,
-		`SELECT i.id, i.invoice_number, i.total_amount
+		`SELECT i.id, i.invoice_number, `+finance.AmountDueSQL("i")+`
 		   FROM order_sources os
 		   JOIN invoices i ON i.id = os.invoice_id
 		  WHERE os.order_id = $1

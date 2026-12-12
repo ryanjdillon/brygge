@@ -105,7 +105,7 @@ Unqualified names (`users`) resolve to the view through the role's search_path;
 | `clubs` | config, faktura_logo_data, site_logo_data, all `*_email` (board), phone, feedback_linear_* + anthropic_api_key (secrets) | — |
 | `billing_recipients` | contact_person, email | `has_email` |
 | `orders` | guest_email, guest_name, token (pay-link capability) | `has_guest_email` |
-| `invoices` | pdf_data, recipient_contact_person, recipient_email, member_name, member_email, vipps_payment_url (embeds token) | `has_pdf` |
+| `invoices` | pdf_data, recipient_contact_person, recipient_email, member_name, member_email, vipps_payment_url (embeds token), credit_reason (free text) | `has_pdf` |
 | `vipps_import_rows` | customer_name, message | `message_kid`, `message_length` |
 | `bank_import_rows` | description, counterpart, from_account, to_account | `description_kid`, `description_length` |
 | `vipps_webhook_events` | payload (raw JSONB) | `payload_psp_ref`, `payload_state`, `payload_amount` |
@@ -140,6 +140,8 @@ The power tables of migration 000147 (BRY-721), `power_outlets`, `power_outlet_a
 
 Migration 000150 (BRY-737) adds `power_billing_round_supplier_invoices`, also left unclassified, and 000151 adds `supplier_invoices.parse_error` to that unclassified table. Migration 000149 (BRY-730) adds `suppliers` and `supplier_invoices`, left unclassified, so the role cannot read them (default-deny): a supplier invoice PDF names the club's own contacts and addresses, and the tables carry the file names a person uploaded.
 
+Migration 000153 (BRY-749) adds `invoices.credit_reason`, the reason a treasurer types for a credit note, which is free text and NULL in `dev_masked.invoices`; `invoice_lines.credits_line_id` (an id) and `invoices.credit_paid_back_at`, `credit_paid_back_by`, `credit_paid_back_ore` (a time, a user id, an amount) pass through raw. Its new table `invoice_credit_applications` holds only ids, amounts and timestamps, so the role reads it raw (a grant in the migration).
+
 The harbour share columns of migration 000133 (BRY-77, BRD-14), `users.harbor_share_owner` and `users.harbor_share_paid_on`, pass through raw: whether and when a member bought a share is club membership data, not identity, and the role sees it only against a `user_id`.
 
 ### Allowlist — readable raw (verified no PII)
@@ -148,7 +150,7 @@ The harbour share columns of migration 000133 (BRY-77, BRD-14), `users.harbor_sh
 `mva_compensation_reports`, `order_lines`, `order_sources`, `payment_attempts`,
 `price_exemptions`, `price_items`, `product_variants`, `products`,
 `payment_disputes`, `payment_filter_groups`, `payment_filter_group_items`, `refund_documents`, `slip_assignments`, `stripe_payouts`, `stripe_sync_state`,
-`legal_documents` (000141), `vipps_imports`, `waiting_list_entries`.
+`legal_documents` (000141), `invoice_credit_applications` (000153), `vipps_imports`, `waiting_list_entries`.
 
 `payment_attempts` (000115) holds only ids, the provider name, the opaque
 provider reference, status, amount and currency, plus (000118) Stripe's card

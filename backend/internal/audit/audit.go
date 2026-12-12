@@ -74,6 +74,16 @@ const (
 	ActionInvoiceOnlinePaymentSet     = "invoice.vipps_link_set" // value predates card payments; kept so stored rows still match
 	ActionInvoiceCreditLinked         = "invoice.credit_linked"
 	ActionInvoiceCreditUnlinked       = "invoice.credit_unlinked"
+	// ActionInvoiceCreditNoteIssued is a credit note the treasurer made from
+	// a sent faktura for part or all of it (BRY-749); resource is the credit
+	// note. ActionInvoiceCreditApplied is credit from a credit note deducted
+	// from a new faktura; resource is that faktura.
+	ActionInvoiceCreditNoteIssued = "invoice.credit_note_issued"
+	ActionInvoiceCreditApplied    = "invoice.credit_applied"
+	// ActionInvoiceCreditPaidBack closes a credit note's remaining credit
+	// because the club paid it back from the bank; resource is the credit
+	// note.
+	ActionInvoiceCreditPaidBack = "invoice.credit_paid_back"
 	ActionInvoiceRegenerated          = "invoice.pdf_regenerated"
 	ActionInvoiceDeliveryLogViewed    = "invoice.delivery_log_viewed"
 	ActionFinanceCSVExported          = "finance.csv_exported"

@@ -707,6 +707,9 @@ type memberInvoice struct {
 	// OwedByMemberSQL predicate). A 0 kr faktura (fully exempted) is never
 	// owed, so the portal shows it as settled rather than unpaid/overdue.
 	Owed          bool   `json:"owed"`
+	// AmountDue is what is left to pay: the total less credit deducted from
+	// it (BRY-749). Equal to the total unless credit was applied.
+	AmountDue float64 `json:"amount_due,omitempty"`
 	PriceItemName string `json:"price_item_name"`
 	Description   string `json:"description"`
 	// HasPDF gates the portal "Open PDF" action — imported invoices (and
@@ -828,6 +831,7 @@ func (h *MembersHandler) HandleListMyInvoices(w http.ResponseWriter, r *http.Req
 	             (i.total_amount < 0) AS credit_note,
 	             ` + finance.CreditedSQL("i") + ` AS credited,
 	             ` + finance.OwedByMemberSQL("i") + ` AS owed,
+	             ` + finance.AmountDueSQL("i") + `,
 	             COALESCE(pi.name, ''),
 	             COALESCE((SELECT description FROM invoice_lines WHERE invoice_id = i.id LIMIT 1), ''),
 	             (i.pdf_data IS NOT NULL OR COALESCE(i.s3_key, '') <> ''),
@@ -860,7 +864,7 @@ func (h *MembersHandler) HandleListMyInvoices(w http.ResponseWriter, r *http.Req
 		var issue, due time.Time
 		var sentAt *time.Time
 		if err := rows.Scan(&mi.ID, &mi.InvoiceNumber, &mi.KID, &mi.TotalAmount,
-			&issue, &due, &sentAt, &mi.Paid, &mi.PaymentReceived, &mi.CreditNote, &mi.Credited, &mi.Owed,
+			&issue, &due, &sentAt, &mi.Paid, &mi.PaymentReceived, &mi.CreditNote, &mi.Credited, &mi.Owed, &mi.AmountDue,
 			&mi.PriceItemName, &mi.Description, &mi.HasPDF, &mi.RefundDocument); err != nil {
 			h.log.Error().Err(err).Msg("scan my invoice row")
 			Error(w, http.StatusInternalServerError, "internal error")

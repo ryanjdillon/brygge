@@ -1564,7 +1564,21 @@
         "statePaid": "bezahlt → Guthaben des Mitglieds",
         "differentPayerTitle": "Gutschrift und Rechnung haben unterschiedliche Zahler",
         "differentPayerBody": "Gutschrift #{credit} gilt für einen anderen Zahler als Rechnung #{number} ({payer}). Trotzdem verrechnen?",
-        "differentPayerAction": "Trotzdem verrechnen"
+        "differentPayerAction": "Trotzdem verrechnen",
+        "state": {
+          "settled_pair": "Verrechnet mit #{number}",
+          "credit_owed": "Guthaben des Mitglieds (#{number} ist bezahlt)",
+          "unlinked": "Gutschrift – nicht verknüpft",
+          "refund": "Gutschrift für die Erstattung von #{number}",
+          "refund_order": "Gutschrift für eine Kartenerstattung",
+          "issued": "Gutschrift zu #{number}"
+        },
+        "error": {
+          "partly_credited": "Gutschriften decken bereits einen Teil dieser Rechnung. Erstellen Sie stattdessen eine Gutschrift für den Rest aus der Rechnung.",
+          "credit_applied": "Der Betrag der Gutschrift ist von einer Rechnung abgezogen, daher bleibt die Verknüpfung.",
+          "credit_note_issued": "Eine aus einer Rechnung erstellte Gutschrift nennt diese und wird nie getrennt.",
+          "partial_credit": "Die Gutschrift deckt nicht die ganze Rechnung. Für eine Teilgutschrift erstellen Sie die Gutschrift aus der Rechnung selbst (Gutschrift)."
+        }
       },
       "importedReadOnly": "Importierte Rechnungen sind Belege des vorherigen Systems und können in Brygge nicht geändert werden."
     },
@@ -2166,6 +2180,67 @@
       "suggestedAccount": "Vorschlag: {code}. Speichern Sie, um ihn zu bestätigen; vorher wird nichts gebucht.",
       "newSupplierInline": "+ Neuer Lieferant",
       "missingAccountBeforeBooking": "Wählen und speichern Sie unten unter Lieferanten ein Aufwandskonto für {names}, bevor Sie buchen."
+    },
+    "creditNote": {
+      "action": "Gutschrift",
+      "title": "Gutschrift für Rechnung #{number}",
+      "loadFailed": "Die Rechnung konnte nicht geladen werden.",
+      "summary": "Die Rechnung beträgt {total}. Noch gutschreibbar: {remaining}.",
+      "outcomePaid": "Die Rechnung ist bezahlt. Die Gutschrift wird ein Guthaben des Mitglieds. Ziehen Sie es von der nächsten Rechnung ab oder zahlen Sie es zurück.",
+      "outcomeOpen": "Die Rechnung ist nicht bezahlt. Die Gutschrift wird von ihr abgezogen, und das Mitglied zahlt den Rest.",
+      "lines": "Gutzuschreibende Positionen",
+      "lineLeft": "Die Position beträgt {amount}. Noch gutschreibbar: {remaining}.",
+      "amount": "Gutschriftsbetrag (NOK)",
+      "reason": "Grund",
+      "reasonPlaceholder": "Zum Beispiel: Falscher Preis für die Liegeplatzmiete",
+      "reasonHint": "Dieser Text steht auf der Gutschrift, die das Mitglied erhält.",
+      "sendEmail": "Gutschrift per E-Mail an den Zahler senden",
+      "total": "Gutschrift über {amount}",
+      "submit": "Gutschrift erstellen",
+      "done": "Gutschrift #{number} für Rechnung #{invoice} ist erstellt.",
+      "doneOwed": "Das Mitglied hat ein Guthaben von {amount}.",
+      "doneApplied": "{amount} ist von der Rechnung abgezogen.",
+      "doneEmailed": "Sie wurde per E-Mail gesendet.",
+      "donePdfError": "Das PDF wurde nicht erstellt. Verwenden Sie „PDF neu erstellen“.",
+      "available": "Guthaben {amount}",
+      "partlyCredited": "Gutgeschrieben {amount} ({numbers})",
+      "applied": "Abzug {amount} ({numbers}), zu zahlen {due}",
+      "voidIssued": "Eine aus einer Rechnung erstellte Gutschrift wird nie storniert. Erstellen Sie stattdessen eine neue Rechnung über den Betrag.",
+      "errors": {
+        "amountRequired": "Geben Sie einen Betrag über 0 ein.",
+        "amountTooHigh": "Auf dieser Position können höchstens {max} gutgeschrieben werden.",
+        "totalTooHigh": "Auf der Rechnung können höchstens {max} gutgeschrieben werden.",
+        "noLines": "Wählen Sie mindestens eine Position.",
+        "reasonRequired": "Geben Sie einen Grund ein.",
+        "reasonTooLong": "Der Grund darf höchstens {max} Zeichen haben.",
+        "voided": "Die Rechnung ist storniert.",
+        "not_debt": "Nur eine Rechnung mit positivem Betrag kann gutgeschrieben werden.",
+        "refund_document": "Ein Dokument aus einer Kartenerstattung wird durch ein neues Dokument korrigiert.",
+        "imported": "Die Rechnung wurde aus dem vorherigen System importiert. Schreiben Sie sie dort gut oder verknüpfen Sie eine Gutschrift.",
+        "not_issued": "Die Rechnung wurde nicht versendet. Ändern oder löschen Sie stattdessen den Entwurf.",
+        "not_booked": "Die Rechnung ist nicht gebucht. Führen Sie zuerst den Abgleich unter Belege aus.",
+        "nothing_left": "Die Rechnung ist bereits vollständig gutgeschrieben.",
+        "over_remaining": "Der Betrag ist höher als der noch gutschreibbare Betrag.",
+        "bad_line": "Eine gewählte Position kann nicht gutgeschrieben werden.",
+        "no_lines": "Wählen Sie mindestens eine Position und einen Betrag.",
+        "reason_required": "Geben Sie einen Grund mit höchstens 200 Zeichen ein.",
+        "period_closed": "Das heutige Geschäftsjahr ist abgeschlossen. Die Gutschrift wird auf heute datiert und braucht ein offenes Jahr.",
+        "reference_period": "Das Geschäftsjahr ist ein Referenzjahr, das nur Kosten bucht.",
+        "already_paid_back": "Das Guthaben ist bereits als zurückgezahlt erfasst.",
+        "credit_not_usable": "Eine gewählte Gutschrift ist kein Guthaben dieses Mitglieds mehr. Laden Sie neu und versuchen Sie es erneut."
+      },
+      "paidBack": "Zurückgezahlt {amount}",
+      "paidBackAction": "Zurückgezahlt",
+      "paidBackTitle": "Ist das Guthaben aus Gutschrift #{number} zurückgezahlt?",
+      "paidBackBody": "Bestätigen Sie nur, wenn {amount} von der Bank an das Mitglied gezahlt wurde. Buchen Sie die Zahlung unter Tildel auf Konto 1500. Die Gutschrift wird dann von keiner Rechnung mehr abgezogen.",
+      "paidBackDone": "Gutschrift #{number}: {amount} ist als zurückgezahlt erfasst."
+    },
+    "singleFaktura": {
+      "creditTitle": "Das Mitglied hat ein Guthaben",
+      "creditOption": "Gutschrift #{number} abziehen: {amount} Guthaben (aus Rechnung #{invoice})",
+      "creditDeduction": "Abzug Gutschrift #{number}",
+      "amountDue": "Zu zahlen",
+      "creditNotUsable": "Eine gewählte Gutschrift ist kein Guthaben dieses Mitglieds mehr. Laden Sie neu und versuchen Sie es erneut."
     }
   },
   "projects": {

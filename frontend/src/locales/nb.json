@@ -881,7 +881,8 @@
           "credit_owed": "Tilgode medlem (#{number} er betalt)",
           "unlinked": "Kreditnota – ikke koblet",
           "refund": "Kreditnota for refusjon av #{number}",
-          "refund_order": "Kreditnota for kortrefusjon"
+          "refund_order": "Kreditnota for kortrefusjon",
+          "issued": "Krediterer #{number}"
         },
         "creditedBy": "Kreditert av #{number}",
         "settleAction": "Motregn mot faktura",
@@ -913,13 +914,16 @@
         "voidLinked": "Kreditnotaen er motregnet mot en faktura. Angre motregningen før du annullerer den.",
         "voidCredited": "Fakturaen er kreditert av kreditnota #{number}. Fjern koblingen til kreditnotaen først hvis du virkelig vil annullere den.",
         "error": {
-          "partial_credit": "Kreditnotaen dekker ikke hele fakturaen. Delvis kreditering støttes ikke; gjør opp resten separat.",
+          "partial_credit": "Kreditnotaen dekker ikke hele fakturaen. Lag en kreditnota for deler av fakturaen fra selve fakturaen (Kreditnota).",
           "different_payer": "Kreditnotaen og fakturaen gjelder forskjellige betalere.",
           "booking_mismatch": "Den ene er bokført i regnskapet og den andre ikke. Bokfør eller korriger dem først.",
           "already_linked": "Kreditnotaen er allerede koblet til en faktura.",
           "already_credited": "Fakturaen er allerede kreditert av en annen kreditnota.",
           "voided": "En annullert faktura kan ikke kobles.",
-          "not_issued": "Bare sendte eller importerte fakturaer kan kobles."
+          "not_issued": "Bare sendte eller importerte fakturaer kan kobles.",
+          "partly_credited": "Kreditnotaer krediterer allerede en del av fakturaen. Lag en kreditnota for resten fra fakturaen i stedet.",
+          "credit_applied": "Kreditnotaens beløp er trukket fra en faktura, så koblingen må stå.",
+          "credit_note_issued": "En kreditnota laget fra en faktura står på den og kobles aldri fra."
         }
       },
       "title": "Faktura",
@@ -1141,7 +1145,12 @@
       },
       "linesInvalid": "Hver linje må ha beskrivelse, antall ≥ 1 og positiv enhetspris.",
       "total": "Totalt",
-      "create": "Opprett faktura"
+      "create": "Opprett faktura",
+      "creditTitle": "Medlemmet har kreditnota tilgode",
+      "creditOption": "Trekk fra kreditnota #{number}: {amount} tilgode (fra faktura #{invoice})",
+      "creditDeduction": "Fratrekk kreditnota #{number}",
+      "amountDue": "Å betale",
+      "creditNotUsable": "En valgt kreditnota er ikke lenger tilgode for dette medlemmet. Last inn på nytt og prøv igjen."
     },
     "groupFaktura": {
       "searchPlaceholder": "Søk medlemmer…",
@@ -3074,6 +3083,60 @@
       "suggestedAccount": "Forslag: {code}. Lagre for å bekrefte; ingenting bokføres før du gjør det.",
       "newSupplierInline": "+ Ny leverandør",
       "missingAccountBeforeBooking": "Velg kostnadskonto for {names} under Leverandører nedenfor og lagre den før du bokfører."
+    },
+    "creditNote": {
+      "action": "Kreditnota",
+      "title": "Kreditnota for faktura #{number}",
+      "loadFailed": "Kunne ikke hente fakturaen.",
+      "summary": "Fakturaen er på {total}. Igjen å kreditere: {remaining}.",
+      "outcomePaid": "Fakturaen er betalt. Kreditnotaen blir et beløp medlemmet har tilgode. Trekk det fra på neste faktura, eller betal det tilbake.",
+      "outcomeOpen": "Fakturaen er ikke betalt. Kreditnotaen trekkes fra den, og medlemmet betaler resten.",
+      "lines": "Linjer å kreditere",
+      "lineLeft": "Linjen er på {amount}. Igjen å kreditere: {remaining}.",
+      "amount": "Beløp å kreditere (kr)",
+      "reason": "Årsak",
+      "reasonPlaceholder": "For eksempel: Feil pris på plassleie",
+      "reasonHint": "Teksten står på kreditnotaen som medlemmet får.",
+      "sendEmail": "Send kreditnotaen på e-post til betaleren",
+      "total": "Kreditnota på {amount}",
+      "submit": "Lag kreditnota",
+      "done": "Kreditnota #{number} er laget for faktura #{invoice}.",
+      "doneOwed": "Medlemmet har {amount} tilgode.",
+      "doneApplied": "{amount} er trukket fra fakturaen.",
+      "doneEmailed": "Den er sendt på e-post.",
+      "donePdfError": "PDF-en ble ikke laget. Bruk «Regenerer PDF».",
+      "available": "Tilgode {amount}",
+      "partlyCredited": "Kreditert {amount} ({numbers})",
+      "applied": "Fratrekk {amount} ({numbers}), å betale {due}",
+      "voidIssued": "En kreditnota laget fra en faktura annulleres aldri. Lag en ny faktura for beløpet i stedet.",
+      "errors": {
+        "amountRequired": "Skriv et beløp over 0.",
+        "amountTooHigh": "Høyst {max} kan krediteres på denne linjen.",
+        "totalTooHigh": "Høyst {max} kan krediteres på fakturaen.",
+        "noLines": "Velg minst én linje.",
+        "reasonRequired": "Skriv en årsak.",
+        "reasonTooLong": "Årsaken kan ha høyst {max} tegn.",
+        "voided": "Fakturaen er annullert.",
+        "not_debt": "Bare en faktura med et positivt beløp kan krediteres.",
+        "refund_document": "Et dokument fra en kortrefusjon rettes med et nytt dokument.",
+        "imported": "Fakturaen er importert fra det forrige systemet. Krediter den der, eller koble en kreditnota til den.",
+        "not_issued": "Fakturaen er ikke sendt. Endre eller slett utkastet i stedet.",
+        "not_booked": "Fakturaen er ikke bokført. Kjør avstemmingen i Bilag først.",
+        "nothing_left": "Fakturaen er allerede kreditert i sin helhet.",
+        "over_remaining": "Beløpet er mer enn det som er igjen å kreditere.",
+        "bad_line": "En valgt linje kan ikke krediteres.",
+        "no_lines": "Velg minst én linje og et beløp.",
+        "reason_required": "Skriv en årsak på høyst 200 tegn.",
+        "period_closed": "Regnskapsåret for i dag er lukket. Kreditnotaen dateres i dag og trenger et åpent år.",
+        "reference_period": "Regnskapsåret er et referanseår, som bare tar kostnader.",
+        "already_paid_back": "Tilgodehavendet er allerede registrert som betalt tilbake.",
+        "credit_not_usable": "En valgt kreditnota er ikke lenger tilgode for dette medlemmet. Last inn på nytt og prøv igjen."
+      },
+      "paidBack": "Betalt tilbake {amount}",
+      "paidBackAction": "Betalt tilbake",
+      "paidBackTitle": "Er tilgodehavendet på kreditnota #{number} betalt tilbake?",
+      "paidBackBody": "Bekreft bare når {amount} er betalt fra banken til medlemmet. Bokfør utbetalingen i Tildel mot konto 1500. Kreditnotaen blir da ikke lenger trukket fra noen faktura.",
+      "paidBackDone": "Kreditnota #{number}: {amount} er registrert som betalt tilbake."
     }
   },
   "projects": {

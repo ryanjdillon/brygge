@@ -66,7 +66,7 @@ function refundNote(inv: MemberInvoice): string {
           </div>
           <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
             <span class="text-sm font-semibold tabular-nums text-gray-900">
-              {{ formatNOK(inv.total_amount) }}
+              {{ formatNOK(inv.owed && inv.amount_due != null ? inv.amount_due : inv.total_amount) }}
             </span>
             <span
               :class="['inline-flex rounded-full px-2 py-0.5 text-xs font-medium', invoiceStatusClass(inv)]"

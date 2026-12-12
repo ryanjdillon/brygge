@@ -167,6 +167,8 @@ SELECT
     credits_invoice_id, reissued_as_invoice_id,
     online_paid_at, online_paid_provider, online_payment_opt_in,
     purpose,                              -- fixed code
+    NULL::text AS credit_reason,          -- free text the treasurer typed
+    credit_paid_back_at, credit_paid_back_by, credit_paid_back_ore,
     (pdf_data IS NOT NULL) AS has_pdf
 FROM public.invoices;
 
@@ -347,7 +349,7 @@ SELECT
     NULL::text AS description,
     quantity, unit_price, line_total, account_id,
     NULL::text AS sub_description,
-    price_item_id, category, boat_id, exemption_role
+    price_item_id, category, boat_id, exemption_role, credits_line_id
 FROM public.invoice_lines;
 
 CREATE VIEW dev_masked.account_mapping_rules AS

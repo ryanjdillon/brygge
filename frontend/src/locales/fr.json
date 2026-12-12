@@ -1563,7 +1563,21 @@
         "statePaid": "payée → dû au membre",
         "differentPayerTitle": "L'avoir et la facture ont des payeurs différents",
         "differentPayerBody": "L'avoir #{credit} concerne un autre payeur que la facture #{number} ({payer}). Compenser quand même ?",
-        "differentPayerAction": "Compenser quand même"
+        "differentPayerAction": "Compenser quand même",
+        "state": {
+          "settled_pair": "Compensé avec #{number}",
+          "credit_owed": "Dû au membre (#{number} est payée)",
+          "unlinked": "Avoir – non lié",
+          "refund": "Avoir pour le remboursement de #{number}",
+          "refund_order": "Avoir pour un remboursement par carte",
+          "issued": "Crédite #{number}"
+        },
+        "error": {
+          "partly_credited": "Des avoirs créditent déjà une partie de cette facture. Créez plutôt un avoir pour le reste à partir de la facture.",
+          "credit_applied": "Le montant de l'avoir est déduit d'une facture, le lien reste donc.",
+          "credit_note_issued": "Un avoir créé à partir d'une facture la nomme et n'est jamais délié.",
+          "partial_credit": "L'avoir ne couvre pas toute la facture. Pour créditer une partie d'une facture, créez un avoir à partir de la facture elle-même (Avoir)."
+        }
       },
       "importedReadOnly": "Les factures importées sont les pièces de l’ancien système et ne peuvent pas être modifiées dans Brygge."
     },
@@ -2165,6 +2179,67 @@
       "suggestedAccount": "Suggestion : {code}. Enregistrez pour la confirmer ; rien n'est comptabilisé avant.",
       "newSupplierInline": "+ Nouveau fournisseur",
       "missingAccountBeforeBooking": "Choisissez et enregistrez un compte de charges pour {names} sous Fournisseurs ci-dessous avant de comptabiliser."
+    },
+    "creditNote": {
+      "action": "Avoir",
+      "title": "Avoir pour la facture #{number}",
+      "loadFailed": "Impossible de charger la facture.",
+      "summary": "La facture est de {total}. Reste à créditer : {remaining}.",
+      "outcomePaid": "La facture est payée. L'avoir devient un montant dû au membre. Déduisez-le de la prochaine facture ou remboursez-le.",
+      "outcomeOpen": "La facture n'est pas payée. L'avoir est déduit de celle-ci et le membre paie le reste.",
+      "lines": "Lignes à créditer",
+      "lineLeft": "La ligne est de {amount}. Reste à créditer : {remaining}.",
+      "amount": "Montant à créditer (NOK)",
+      "reason": "Motif",
+      "reasonPlaceholder": "Par exemple : Mauvais prix de l'emplacement",
+      "reasonHint": "Ce texte figure sur l'avoir que reçoit le membre.",
+      "sendEmail": "Envoyer l'avoir par e-mail au payeur",
+      "total": "Avoir de {amount}",
+      "submit": "Créer l'avoir",
+      "done": "L'avoir #{number} est créé pour la facture #{invoice}.",
+      "doneOwed": "Le membre a un crédit de {amount}.",
+      "doneApplied": "{amount} est déduit de la facture.",
+      "doneEmailed": "Il a été envoyé par e-mail.",
+      "donePdfError": "Le PDF n'a pas été créé. Utilisez « Régénérer le PDF ».",
+      "available": "Crédit {amount}",
+      "partlyCredited": "Crédité {amount} ({numbers})",
+      "applied": "Déduit {amount} ({numbers}), à payer {due}",
+      "voidIssued": "Un avoir créé à partir d'une facture n'est jamais annulé. Créez plutôt une nouvelle facture pour le montant.",
+      "errors": {
+        "amountRequired": "Saisissez un montant supérieur à 0.",
+        "amountTooHigh": "Au plus {max} peut être crédité sur cette ligne.",
+        "totalTooHigh": "Au plus {max} peut être crédité sur la facture.",
+        "noLines": "Choisissez au moins une ligne.",
+        "reasonRequired": "Saisissez un motif.",
+        "reasonTooLong": "Le motif peut avoir au plus {max} caractères.",
+        "voided": "La facture est annulée.",
+        "not_debt": "Seule une facture au montant positif peut être créditée.",
+        "refund_document": "Un document issu d'un remboursement par carte est corrigé par un nouveau document.",
+        "imported": "La facture a été importée de l'ancien système. Créditez-la là-bas ou liez-y un avoir.",
+        "not_issued": "La facture n'a pas été envoyée. Modifiez ou supprimez plutôt le brouillon.",
+        "not_booked": "La facture n'est pas comptabilisée. Lancez d'abord le rapprochement dans Écritures.",
+        "nothing_left": "La facture est déjà entièrement créditée.",
+        "over_remaining": "Le montant dépasse ce qui reste à créditer.",
+        "bad_line": "Une ligne choisie ne peut pas être créditée.",
+        "no_lines": "Choisissez au moins une ligne et un montant.",
+        "reason_required": "Saisissez un motif de 200 caractères au plus.",
+        "period_closed": "L'exercice d'aujourd'hui est clôturé. L'avoir est daté d'aujourd'hui et a besoin d'un exercice ouvert.",
+        "reference_period": "L'exercice est une année de référence, qui ne prend que des charges.",
+        "already_paid_back": "Le crédit est déjà enregistré comme remboursé.",
+        "credit_not_usable": "Un avoir choisi n'est plus un crédit de ce membre. Rechargez et réessayez."
+      },
+      "paidBack": "Remboursé {amount}",
+      "paidBackAction": "Remboursé",
+      "paidBackTitle": "Le crédit de l'avoir #{number} est-il remboursé ?",
+      "paidBackBody": "Confirmez seulement si {amount} a été payé de la banque au membre. Comptabilisez le paiement dans Tildel sur le compte 1500. L'avoir n'est alors plus déduit d'aucune facture.",
+      "paidBackDone": "Avoir #{number} : {amount} est enregistré comme remboursé."
+    },
+    "singleFaktura": {
+      "creditTitle": "Le membre a un crédit",
+      "creditOption": "Déduire l'avoir #{number} : {amount} de crédit (de la facture #{invoice})",
+      "creditDeduction": "Déduction avoir #{number}",
+      "amountDue": "À payer",
+      "creditNotUsable": "Un avoir choisi n'est plus un crédit de ce membre. Rechargez et réessayez."
     }
   },
   "projects": {

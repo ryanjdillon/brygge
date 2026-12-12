@@ -122,7 +122,7 @@ func (h *InvoiceHandler) ensureFakturaOrderToken(ctx context.Context, clubID, in
 		userID string
 	)
 	if err := h.db.QueryRow(ctx,
-		`SELECT total_amount, user_id FROM invoices WHERE id = $1 AND club_id = $2`,
+		`SELECT `+finance.AmountDueSQL("")+`, user_id FROM invoices WHERE id = $1 AND club_id = $2`,
 		invoiceID, clubID,
 	).Scan(&total, &userID); err != nil {
 		h.log.Error().Err(err).Str("invoice_id", invoiceID).Msg("order pay: load invoice failed")
@@ -205,16 +205,18 @@ func insertFakturaOrderTx(ctx context.Context, tx pgx.Tx, clubID, userID, invoic
 // offer online payment with any provider (BRY-283), given aliases i (invoices)
 // and c (clubs):
 //
-//	Nothing owed (total ≤ 0: a credit note, or a fully exempt faktura) → never
+//	Nothing owed (total ≤ 0: a credit note, or a fully exempt faktura;
+//	or applied credit covers it, BRY-749) → never
 //	On   (opt_in TRUE)  → always
 //	Off  (opt_in FALSE) → never
-//	Auto (opt_in NULL)  → iff the club has no cap or the amount is within it
-const onlinePaymentAllowedExpr = `CASE
+//	Auto (opt_in NULL)  → iff the club has no cap or the amount due is within it
+var onlinePaymentAllowedExpr = `CASE
 	WHEN i.total_amount <= 0              THEN false
+	WHEN ` + finance.AmountDueOreSQL("i") + ` <= 0 THEN false
 	WHEN i.online_payment_opt_in IS TRUE  THEN true
 	WHEN i.online_payment_opt_in IS FALSE THEN false
 	WHEN c.online_max_amount IS NULL      THEN true
-	ELSE i.total_amount <= c.online_max_amount
+	ELSE ` + finance.AmountDueSQL("i") + ` <= c.online_max_amount
 END`
 
 // invoiceOnlinePaymentAllowed reports whether online payment should be offered
@@ -234,7 +236,7 @@ func (h *InvoiceHandler) invoiceOnlinePaymentAllowed(ctx context.Context, clubID
 func (h *InvoiceHandler) invoiceOnlineGate(ctx context.Context, clubID, invoiceID string) (allowed, chargeable bool) {
 	var total float64
 	err := h.db.QueryRow(ctx,
-		`SELECT `+onlinePaymentAllowedExpr+`, i.total_amount
+		`SELECT `+onlinePaymentAllowedExpr+`, `+finance.AmountDueSQL("i")+`
 		   FROM invoices i
 		   JOIN clubs c ON c.id = i.club_id
 		  WHERE i.id = $1 AND i.club_id = $2`,
@@ -770,7 +772,7 @@ func (h *InvoiceHandler) orderTotal(ctx context.Context, orderID string) (float6
 	var parts []string
 
 	rows, err := h.db.Query(ctx,
-		`SELECT i.invoice_number, i.total_amount, `+finance.OwedByMemberSQL("i")+`
+		`SELECT i.invoice_number, `+finance.AmountDueSQL("i")+`, `+finance.OwedByMemberSQL("i")+`
 		   FROM order_sources os
 		   JOIN invoices i ON i.id = os.invoice_id
 		  WHERE os.order_id = $1

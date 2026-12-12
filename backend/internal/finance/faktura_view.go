@@ -23,6 +23,11 @@ type fakturaView struct {
 	Lines         []viewLine  `json:"lines"`
 	TotalLabel    string      `json:"total_label"`
 	Total         string      `json:"total"`
+	// Deductions are credit notes deducted from the faktura (BRY-749);
+	// with them DueLabel and Due print the net under the total.
+	Deductions []viewDeduction `json:"deductions,omitempty"`
+	DueLabel   string          `json:"due_label,omitempty"`
+	Due        string          `json:"due,omitempty"`
 	Closing       string      `json:"closing,omitempty"`
 }
 
@@ -48,6 +53,11 @@ type viewLine struct {
 	Qty         string `json:"qty"`
 	Unit        string `json:"unit"`
 	Amount      string `json:"amount"`
+}
+
+type viewDeduction struct {
+	Label  string `json:"label"`
+	Amount string `json:"amount"`
 }
 
 type viewKIDNote struct {
@@ -102,10 +112,25 @@ func kindOf(inv Invoice, total float64) docKind {
 	}
 }
 
+// amountDue is the total less the credit deducted from it (BRY-749).
+func amountDue(inv Invoice, total float64) float64 {
+	due := total
+	for _, c := range inv.AppliedCredits {
+		due -= c.Amount
+	}
+	return roundOre(due)
+}
+
+// coveredByCredit is a faktura whose deducted credit pays all of it.
+func coveredByCredit(inv Invoice, total float64) bool {
+	return len(inv.AppliedCredits) > 0 && amountDue(inv, total) <= 0
+}
+
 // showsQR reports whether the document prints the Betal nå QR code: only a
 // faktura that asks for payment, and only when the caller passed a pay link.
 func showsQR(inv Invoice) bool {
-	return inv.PayURL != "" && kindOf(inv, invoiceTotal(inv)) == kindPayable
+	total := invoiceTotal(inv)
+	return inv.PayURL != "" && kindOf(inv, total) == kindPayable && !coveredByCredit(inv, total)
 }
 
 func nonEmpty(xs ...string) []string {
@@ -207,23 +232,20 @@ func buildView(inv Invoice, logoFile, qrFile string) fakturaView {
 		v.Summary.Stats = []viewFact{{Label: "Status", Value: "Betalt"}, {Label: "Beløp", Value: formatNOK(total)}}
 		v.Summary.Message = "Ingen betaling kreves. Fakturaen er allerede betalt."
 		v.TotalLabel = "Sum"
-	default:
-		v.Title = "Faktura"
-		v.Facts = []viewFact{issue, {Label: "Forfallsdato", Value: formatDate(inv.DueDate)}}
-		v.Summary.Stats = []viewFact{
-			{Label: "Å betale", Value: formatNOK(total)},
-			{Label: "Forfallsdato", Value: formatDate(inv.DueDate)},
+	case kindPayable:
+		if coveredByCredit(inv, total) {
+			v.Title = "Faktura"
+			v.Facts = []viewFact{issue}
+			v.Summary.Stats = []viewFact{{Label: "Å betale", Value: formatNOK(0)}}
+			v.Summary.Message = "Ingen betaling kreves. Kreditnotaen dekker hele fakturaen."
+			v.TotalLabel = "Sum"
+			addDeductions(&v, inv, total)
+			break
 		}
-		if inv.BankAccount != "" {
-			v.Summary.Stats = append(v.Summary.Stats, viewFact{Label: "Til konto", Value: inv.BankAccount, Mono: true})
-		}
-		if inv.KID != "" {
-			v.Summary.Stats = append(v.Summary.Stats, viewFact{Label: "KID", Value: inv.KID, Mono: true})
-			v.Summary.KIDNote = &viewKIDNote{Title: KIDFallbackTitle, Text: KIDFallbackText(inv.InvoiceNumber)}
-		}
-		v.TotalLabel = "Å betale"
-		if qrFile != "" {
-			v.QR = &viewQR{File: qrFile, Label: "Betal nå", Hint: "Skann for å betale på nett"}
+		payableView(&v, inv, issue, amountDue(inv, total), qrFile)
+		if len(inv.AppliedCredits) > 0 {
+			v.TotalLabel = "Sum"
+			addDeductions(&v, inv, total)
 		}
 	}
 	if inv.OrgRecipient != nil && inv.OrgRecipient.TheirRef != "" {
@@ -237,4 +259,37 @@ func buildView(inv Invoice, logoFile, qrFile string) fakturaView {
 		v.Closing = "Spørsmål om " + noun + "? Skriv til kasserer på " + inv.TreasurerEmail + "."
 	}
 	return v
+}
+
+// payableView fills a faktura that asks for payment of due.
+func payableView(v *fakturaView, inv Invoice, issue viewFact, due float64, qrFile string) {
+	v.Title = "Faktura"
+	v.Facts = []viewFact{issue, {Label: "Forfallsdato", Value: formatDate(inv.DueDate)}}
+	v.Summary.Stats = []viewFact{
+		{Label: "Å betale", Value: formatNOK(due)},
+		{Label: "Forfallsdato", Value: formatDate(inv.DueDate)},
+	}
+	if inv.BankAccount != "" {
+		v.Summary.Stats = append(v.Summary.Stats, viewFact{Label: "Til konto", Value: inv.BankAccount, Mono: true})
+	}
+	if inv.KID != "" {
+		v.Summary.Stats = append(v.Summary.Stats, viewFact{Label: "KID", Value: inv.KID, Mono: true})
+		v.Summary.KIDNote = &viewKIDNote{Title: KIDFallbackTitle, Text: KIDFallbackText(inv.InvoiceNumber)}
+	}
+	v.TotalLabel = "Å betale"
+	if qrFile != "" {
+		v.QR = &viewQR{File: qrFile, Label: "Betal nå", Hint: "Skann for å betale på nett"}
+	}
+}
+
+// addDeductions prints each credit deducted under the total, then the net.
+func addDeductions(v *fakturaView, inv Invoice, total float64) {
+	for _, c := range inv.AppliedCredits {
+		v.Deductions = append(v.Deductions, viewDeduction{
+			Label:  "Fratrekk kreditnota " + strconv.Itoa(c.CreditNoteNumber),
+			Amount: formatNOK(-c.Amount),
+		})
+	}
+	v.DueLabel = "Å betale"
+	v.Due = formatNOK(max(amountDue(inv, total), 0))
 }

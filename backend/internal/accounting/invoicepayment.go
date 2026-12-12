@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/brygge-klubb/brygge/internal/finance"
 	"github.com/brygge-klubb/brygge/internal/membership"
 )
 
@@ -85,7 +86,7 @@ func linkInvoicePaymentTx(ctx context.Context, q dbtx, clubID, invoiceID string,
 		memberName     *string
 	)
 	err := q.QueryRow(ctx,
-		`SELECT purpose, user_id, total_amount, category,
+		`SELECT purpose, user_id, `+finance.AmountDueSQL("")+`, category,
 		        COALESCE(recipient_kind, 'private'),
 		        recipient_org_name, recipient_org_number, recipient_org_address,
 		        recipient_contact_person, recipient_email, member_name

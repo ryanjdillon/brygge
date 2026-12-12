@@ -1538,7 +1538,21 @@
         "statePaid": "opłacona → należność dla członka",
         "differentPayerTitle": "Korekta i faktura mają różnych płatników",
         "differentPayerBody": "Korekta #{credit} dotyczy innego płatnika niż faktura #{number} ({payer}). Rozliczyć mimo to?",
-        "differentPayerAction": "Rozlicz mimo to"
+        "differentPayerAction": "Rozlicz mimo to",
+        "state": {
+          "settled_pair": "Rozliczono z #{number}",
+          "credit_owed": "Należność członka (#{number} opłacona)",
+          "unlinked": "Korekta – niepowiązana",
+          "refund": "Korekta do zwrotu #{number}",
+          "refund_order": "Korekta do zwrotu na kartę",
+          "issued": "Koryguje #{number}"
+        },
+        "error": {
+          "partly_credited": "Korekty obejmują już część tej faktury. Zamiast tego utwórz korektę na resztę z samej faktury.",
+          "credit_applied": "Kwota korekty została odliczona od faktury, więc powiązanie zostaje.",
+          "credit_note_issued": "Korekta utworzona z faktury wskazuje ją i nigdy nie jest odłączana.",
+          "partial_credit": "Korekta nie obejmuje całej faktury. Aby skorygować część faktury, utwórz korektę z samej faktury (Faktura korygująca)."
+        }
       },
       "importedReadOnly": "Zaimportowane faktury są dokumentami poprzedniego systemu i nie można ich zmieniać w Brygge."
     },
@@ -2137,6 +2151,67 @@
       "suggestedAccount": "Sugestia: {code}. Zapisz, aby potwierdzić; do tego czasu nic nie zostanie zaksięgowane.",
       "newSupplierInline": "+ Nowy dostawca",
       "missingAccountBeforeBooking": "Wybierz i zapisz konto kosztów dla {names} w sekcji Dostawcy poniżej, zanim zaksięgujesz."
+    },
+    "creditNote": {
+      "action": "Faktura korygująca",
+      "title": "Faktura korygująca do faktury #{number}",
+      "loadFailed": "Nie udało się wczytać faktury.",
+      "summary": "Faktura wynosi {total}. Pozostało do skorygowania: {remaining}.",
+      "outcomePaid": "Faktura jest opłacona. Korekta staje się kwotą należną członkowi. Odlicz ją od następnej faktury lub zwróć.",
+      "outcomeOpen": "Faktura nie jest opłacona. Korekta zostanie od niej odliczona, a członek zapłaci resztę.",
+      "lines": "Pozycje do skorygowania",
+      "lineLeft": "Pozycja wynosi {amount}. Pozostało do skorygowania: {remaining}.",
+      "amount": "Kwota korekty (NOK)",
+      "reason": "Powód",
+      "reasonPlaceholder": "Na przykład: Błędna cena miejsca postojowego",
+      "reasonHint": "Ten tekst jest drukowany na korekcie, którą otrzymuje członek.",
+      "sendEmail": "Wyślij korektę e-mailem do płatnika",
+      "total": "Korekta na {amount}",
+      "submit": "Utwórz korektę",
+      "done": "Korekta #{number} została utworzona do faktury #{invoice}.",
+      "doneOwed": "Członkowi należy się {amount}.",
+      "doneApplied": "{amount} odliczono od faktury.",
+      "doneEmailed": "Wysłano ją e-mailem.",
+      "donePdfError": "Nie utworzono PDF. Użyj „Wygeneruj PDF ponownie”.",
+      "available": "Należność {amount}",
+      "partlyCredited": "Skorygowano {amount} ({numbers})",
+      "applied": "Odliczono {amount} ({numbers}), do zapłaty {due}",
+      "voidIssued": "Korekty utworzonej z faktury nigdy się nie anuluje. Zamiast tego utwórz nową fakturę na tę kwotę.",
+      "errors": {
+        "amountRequired": "Wpisz kwotę większą od 0.",
+        "amountTooHigh": "Na tej pozycji można skorygować najwyżej {max}.",
+        "totalTooHigh": "Na fakturze można skorygować najwyżej {max}.",
+        "noLines": "Wybierz co najmniej jedną pozycję.",
+        "reasonRequired": "Wpisz powód.",
+        "reasonTooLong": "Powód może mieć najwyżej {max} znaków.",
+        "voided": "Faktura jest anulowana.",
+        "not_debt": "Skorygować można tylko fakturę z dodatnią kwotą.",
+        "refund_document": "Dokument ze zwrotu na kartę koryguje się nowym dokumentem.",
+        "imported": "Faktura została zaimportowana z poprzedniego systemu. Skoryguj ją tam lub powiąż z nią korektę.",
+        "not_issued": "Faktura nie została wysłana. Zamiast tego zmień lub usuń wersję roboczą.",
+        "not_booked": "Faktura nie jest zaksięgowana. Najpierw uruchom uzgodnienie w Księgowaniach.",
+        "nothing_left": "Faktura jest już w całości skorygowana.",
+        "over_remaining": "Kwota przekracza to, co pozostało do skorygowania.",
+        "bad_line": "Wybranej pozycji nie można skorygować.",
+        "no_lines": "Wybierz co najmniej jedną pozycję i kwotę.",
+        "reason_required": "Wpisz powód o długości najwyżej 200 znaków.",
+        "period_closed": "Dzisiejszy rok obrotowy jest zamknięty. Korekta ma dzisiejszą datę i wymaga otwartego roku.",
+        "reference_period": "Rok obrotowy jest rokiem referencyjnym, który przyjmuje tylko koszty.",
+        "already_paid_back": "Należność jest już zarejestrowana jako zwrócona.",
+        "credit_not_usable": "Wybrana korekta nie jest już należnością tego członka. Odśwież i spróbuj ponownie."
+      },
+      "paidBack": "Zwrócono {amount}",
+      "paidBackAction": "Zwrócono",
+      "paidBackTitle": "Czy należność z korekty #{number} została zwrócona?",
+      "paidBackBody": "Potwierdź tylko, gdy {amount} zostało wypłacone z banku członkowi. Zaksięguj wypłatę w Tildel na koncie 1500. Korekta nie będzie już odliczana od żadnej faktury.",
+      "paidBackDone": "Korekta #{number}: {amount} zarejestrowano jako zwrócone."
+    },
+    "singleFaktura": {
+      "creditTitle": "Członek ma należność",
+      "creditOption": "Odlicz korektę #{number}: {amount} należności (z faktury #{invoice})",
+      "creditDeduction": "Odliczenie korekty #{number}",
+      "amountDue": "Do zapłaty",
+      "creditNotUsable": "Wybrana korekta nie jest już należnością tego członka. Odśwież i spróbuj ponownie."
     }
   },
   "projects": {

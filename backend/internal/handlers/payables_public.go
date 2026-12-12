@@ -174,7 +174,7 @@ func (h *InvoiceHandler) HandleGetPayables(w http.ResponseWriter, r *http.Reques
 	}
 
 	rows, err := h.db.Query(ctx,
-		`SELECT i.id, i.invoice_number, i.kid_number, i.total_amount,
+		`SELECT i.id, i.invoice_number, i.kid_number, `+finance.AmountDueSQL("i")+`,
 		        i.issue_date, i.due_date, i.sent_at,
 		        COALESCE(pi.name, ''),
 		        COALESCE((SELECT description FROM invoice_lines WHERE invoice_id = i.id LIMIT 1), '')

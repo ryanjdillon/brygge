@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/brygge-klubb/brygge/internal/finance"
 )
 
 // Posting the Vipps draft backlog (BRY-341). Before BRY-339 every Vipps
@@ -810,7 +812,7 @@ func (s *Service) receivableChargeSettledFaktura(ctx context.Context, clubID, cu
 
 	var f settledFaktura
 	err = s.db.QueryRow(ctx,
-		`SELECT i.invoice_number, COALESCE(p.amount, i.total_amount)
+		`SELECT i.invoice_number, COALESCE(p.amount, `+finance.AmountDueSQL("i")+`)
 		   FROM invoices i
 		   LEFT JOIN payments p ON p.id = i.payment_id AND p.club_id = i.club_id
 		                       AND p.description = 'KID-avstemming'
@@ -820,7 +822,7 @@ func (s *Service) receivableChargeSettledFaktura(ctx context.Context, clubID, cu
 		            OR ($4 <> '' AND i.kid_number = $4)
 		            OR p.paid_at::date BETWEEN $5::date - $6::int AND $5::date + $6::int))
 		      OR (i.online_paid_at IS NOT NULL AND i.online_paid_provider = 'vipps'
-		          AND abs(i.total_amount - $2) <= 1
+		          AND abs(`+finance.AmountDueSQL("i")+` - $2) <= 1
 		          AND i.online_paid_at::date BETWEEN $5::date - $6::int AND $5::date + $6::int
 		          AND NOT EXISTS (
 		              SELECT 1 FROM order_sources os

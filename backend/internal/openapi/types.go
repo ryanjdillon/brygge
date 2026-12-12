@@ -419,6 +419,7 @@ type MemberInvoice struct {
 	CreditNote        bool                     `json:"credit_note" doc:"A credit note (negative total): money the club owes back, never a bill"`
 	Credited          bool                     `json:"credited" doc:"Settled by a linked credit note"`
 	Owed              bool                     `json:"owed" doc:"Whether the member still owes this faktura; false for paid, credited, credit notes and 0 kr (fully exempted) fakturas"`
+	AmountDue         float64                  `json:"amount_due,omitempty" doc:"What is left to pay: the total less credit from credit notes deducted from it"`
 	PriceItemName     string                   `json:"price_item_name" doc:"Price item name, if any"`
 	Description       string                   `json:"description" doc:"First invoice-line description"`
 	HasPDF            bool                     `json:"has_pdf" doc:"Whether a downloadable PDF exists for this invoice"`

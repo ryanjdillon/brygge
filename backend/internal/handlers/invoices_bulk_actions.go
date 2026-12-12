@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/brygge-klubb/brygge/internal/accounting"
 	"github.com/brygge-klubb/brygge/internal/audit"
 	bcast "github.com/brygge-klubb/brygge/internal/broadcast"
 	"github.com/brygge-klubb/brygge/internal/email"
@@ -257,7 +258,7 @@ func (h *InvoiceHandler) sendOneReminder(
 		                 u.first_name || ' ' || u.last_name,
 		                 ''),
 		        COALESCE(u.email, ''), COALESCE(i.recipient_email, ''),
-		        i.due_date, i.total_amount, i.kid_number,
+		        i.due_date, `+finance.AmountDueSQL("i")+`, i.kid_number,
 		        i.pdf_data, COALESCE(i.s3_key, ''), i.sent_at, NOT `+finance.OwedByMemberSQL("i")+`
 		   FROM invoices i
 		   LEFT JOIN users u ON u.id = i.user_id
@@ -654,11 +655,23 @@ func (h *InvoiceHandler) loadStoredInvoicePDF(ctx context.Context, clubID, invoi
 	inv.CardRefund = creditNote && cardRefund
 	inv.Settled = !creditNote && settled
 	inv.Lines = lines
+	// Credit deducted from the faktura (BRY-749): the PDF shows the
+	// deduction and asks for the net.
+	dueOre := toOre(total)
+	if !creditNote {
+		if inv.AppliedCredits, err = accounting.LoadAppliedCredits(ctx, h.db, invoiceID); err != nil {
+			return nil, err
+		}
+		for _, c := range inv.AppliedCredits {
+			dueOre -= toOre(c.Amount)
+		}
+	}
 	// The QR code links to the same Betal nå page as the faktura email, so
-	// it follows the same rules: within the club's online_max_amount, a
-	// provider configured. Nothing that asks for no payment gets one, and
-	// neither does a voided faktura (no order is made for it).
-	if !inv.CreditNote && !inv.Settled && !st.imported && !voided && toOre(total) > 0 {
+	// it follows the same rules: within the club's online_max_amount (the
+	// amount due, ensureFakturaOrderToken), a provider configured. Nothing
+	// that asks for no payment gets one, and neither does a voided faktura
+	// (no order is made for it).
+	if !inv.CreditNote && !inv.Settled && !st.imported && !voided && dueOre > 0 {
 		inv.PayURL = h.orderPayURL(h.ensureFakturaOrderToken(ctx, clubID, invoiceID, true))
 	}
 	st.inv = inv

@@ -44,7 +44,7 @@ Brygge makes a credit note by itself in two cases:
 - You refund a card payment and choose **Krediter** (see [Krediter or Krev inn på nytt](#krediter-or-krev-inn-på-nytt)).
 - A self-service join ends unpaid. This happens 60 days after the last step taken on the join (see [join.md](join.md)).
 
-The **Enkeltfaktura** form takes only positive prices. You cannot make any other credit note in the app. To cancel an unpaid faktura in an open year, use **Annuller** instead. To cancel a faktura in a closed year, ask the developer. How credit notes look and how to link them to a faktura is in [Credit notes (kreditnotaer)](#credit-notes-kreditnotaer).
+You make a credit note yourself with **Kreditnota** on a sent faktura, for part or all of it (see [Make a credit note from a faktura](#make-a-credit-note-from-a-faktura)). Use it when a faktura asked for too much, also when it is paid or its year is closed. The **Enkeltfaktura** form takes only positive prices. To cancel an unpaid faktura in an open year, you can also use **Annuller**. How credit notes look and how to link them to a faktura is in [Credit notes (kreditnotaer)](#credit-notes-kreditnotaer).
 
 ## Before you send anything
 
@@ -260,7 +260,47 @@ A credit note is a faktura with a negative amount. It is never a debt: it is nev
 
 A credit note asks nothing of the person who gets it. Its PDF is headed **Kreditnota** with its number, and shows **Kreditnotadato**, **Krediterer faktura** (the faktura it credits, when it is linked) and the amount as **Kreditert beløp**, with the line "Ingen betaling kreves." The lines keep their minus signs. It has no account number, KID, forfallsdato, "Å betale" or QR code. The email that carries it is **Kreditnota fra <klubb>**, says nothing is to be paid, and has no payment details or pay link; the attachment is named `kreditnota-…`. In `Min side` it shows no due date or KID. Credit notes and fakturas share one number series, so a credit note gets the next free number (a credit note #289 is followed by faktura #290), and the PDF shows that number as **Nr.** under **Kreditnota**. An existing credit note keeps its stored PDF until **Regenerer PDF** is run on it.
 
-A credit note only settles the faktura it cancels once you link them:
+#### Make a credit note from a faktura
+
+Use this when a sent faktura asked for too much. Example: a member paid a summer faktura of 3 750 kr (one line, "Plassleie"), but the price was 3 000 kr, so the member paid 750 kr too much.
+
+1. Open **Faktura → Sendt** and find the faktura. Click **Kreditnota** (the file-with-minus icon; on a phone or tablet the button is under the member's name). Brygge asks for a fresh TOTP.
+2. Tick the line or lines to credit. For each line, type the amount to credit. You cannot type more than is left of the line, and all credit notes for the faktura together can never be more than the faktura's total.
+3. Type the reason, for example "Feil pris på plassleie". The reason is printed on the credit note.
+4. Leave **Send kreditnotaen på e-post til betaleren** ticked to email it to the payer.
+5. Click **Lag kreditnota**.
+
+Brygge then:
+
+- gives the credit note the next number in the faktura series, dated today. Today's fiscal year must be open; if it is closed, Brygge refuses.
+- prints **Krediterer faktura NN** next to the credit note date, so the payer sees which faktura it corrects. There is no MVA text.
+- books it at once: debit the revenue accounts of the credited lines (for plassleie, 3120), credit 1500 Kundefordringer.
+- for an **unpaid** faktura: deducts the credit from it. The member pays the rest. The KID and the pay link ask for the rest, and Brygge makes the faktura's PDF again with the deduction (the old one is archived), so a resend or reminder carries it.
+- for a **paid** faktura: keeps the credit as owed to the member. The credit note shows **Tilgode 750 kr** in the list.
+
+A credit note made this way is never unlinked or voided, and the faktura it credits cannot be voided. A wrong one is corrected with a new faktura. The faktura shows **Kreditert …** with the credit note numbers.
+
+#### Deduct the credit from the member's next faktura
+
+1. Open **Enkeltfaktura** and choose the member.
+2. If the member has credit owed, the form shows **Medlemmet har kreditnota tilgode** under the total, with a ticked box per credit note: "Trekk fra kreditnota #N: 750 kr tilgode (fra faktura #M)". Untick it if you want to keep the credit for later.
+3. Under the box you see **Fratrekk kreditnota #N** and **Å betale**. Make the faktura as usual.
+
+The new faktura keeps its full price lines and books its full revenue (debit 1500, credit the revenue account). Its PDF lists the lines, then **Fratrekk kreditnota NN −750**, then **Å betale** with the rest. The KID payment, the pay link and online payment ask for the rest. Brygge books no entry for the deduction: the credit note already reduced 1500. The faktura counts as paid when the member pays the rest. If the credit covers the whole faktura, the PDF says nothing is to be paid, and the faktura counts as paid at once. If the credit is more than the new faktura, the rest stays owed for a later faktura. If you void the new faktura, its credit is free again.
+
+#### Pay the credit back instead
+
+1. Pay the amount from the bank to the member.
+2. Book the outgoing bank row in **Tildel** to account 1500 (debit 1500, credit the bank).
+3. On the credit note in **Faktura → Sendt**, click **Betalt tilbake** under the **Tilgode** chip. Brygge asks for a fresh TOTP and then asks you to confirm the amount.
+
+Brygge books nothing for step 3. It closes the rest of the credit, so it is never deducted from a faktura again, and keeps when and by whom. The credit note then shows **Betalt tilbake 750 kr**.
+
+Only a credit note made with **Kreditnota** from a paid faktura is credit owed to the member. A credit note you linked by hand to a paid faktura (**Motregn mot faktura**) is never offered in **Enkeltfaktura**.
+
+#### Link a credit note to a faktura
+
+A credit note only settles the faktura it cancels once you link them. A credit note made from a faktura (above) is linked already; this is for imported credit notes and older ones:
 
 1. Click **Motregn mot faktura** (the scales icon) on the credit note. Brygge asks for a fresh TOTP.
 2. Pick the faktura from the list. Only fakturas with the same payer and the same amount are offered, and not ones already credited. If the one you want isn't there, pick **Søk etter en annen faktura …** at the bottom of the list.
@@ -272,12 +312,12 @@ A credit note only settles the faktura it cancels once you link them:
 
 Some imported credit notes have no member, so no faktura matches the payer and the list is empty. Brygge then opens a search instead: type the faktura number or the payer's name and click **Motregn** on the right faktura. The search shows the club's open and paid fakturas that aren't voided or already credited, newest first, with the amount, date and payer. It shows at most 25; if there are more, it says so, and you narrow the search by number or name. Matching by amount alone isn't enough (many imported fakturas share an amount), so check the number or payer before you pick.
 
-- A faktura with a different amount is marked **Annet beløp** and can't be picked: partial credits aren't supported.
+- A faktura with a different amount is marked **Annet beløp** and can't be picked: a link always credits the whole faktura. To credit part of a faktura, make the credit note from the faktura (see [Make a credit note from a faktura](#make-a-credit-note-from-a-faktura)).
 - If the credit note has a member and the faktura is for someone else, it is marked **Annen betaler**. Brygge asks "Kreditnotaen og fakturaen har ulik betaler" before linking them. A credit note without a member needs no such confirmation.
 
 The audit log records that the faktura was picked by hand and whether the payers differed. **Angre motregning** undoes a wrong pick.
 
-Nothing new is booked in the accounts. A booked credit note already cancels its faktura's receivable, and imported history isn't booked at all. Brygge refuses links it can't make safely: a partial credit (settle the rest separately), different payers you haven't confirmed, or one side booked and the other not. The one exception is a Brygge credit note for an imported faktura: it can be linked once the opening balance carries that faktura (see [Payments for fakturas from the previous system](#payments-for-fakturas-from-the-previous-system)); before that it is refused as a booking mismatch (one side booked and the other not); the missing booking is the opening balance. **Angre motregning** (the undo icon) reopens the faktura. A linked credit note can't be voided until you undo the link.
+Nothing new is booked in the accounts. A booked credit note already cancels its faktura's receivable, and imported history isn't booked at all. Brygge refuses links it can't make safely: a partial credit (make the credit note from the faktura instead), a faktura that credit notes already credit in part, a faktura that has credit deducted from it, different payers you haven't confirmed, or one side booked and the other not. The one exception is a Brygge credit note for an imported faktura: it can be linked once the opening balance carries that faktura (see [Payments for fakturas from the previous system](#payments-for-fakturas-from-the-previous-system)); before that it is refused as a booking mismatch (one side booked and the other not); the missing booking is the opening balance. **Angre motregning** (the undo icon) reopens the faktura. A linked credit note can't be voided until you undo the link.
 
 ## Kortbetaling: refusjon og innsigelser
 

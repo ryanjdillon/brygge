@@ -84,8 +84,12 @@ func TestStoredPDFInputsMarkCreditNotes(t *testing.T) {
 	refund := f.refundCreditNote(t, faktura, 9000)
 
 	// A manual full credit links the faktura it credits (credits_invoice_id).
+	// It credits another faktura: the refund already credited part of the
+	// first, and credit notes never credit more than a faktura's total
+	// (invoices_credit_within_total, BRY-749).
+	other := f.club.NewInvoice(t, fin.InvoiceOpts{Member: &f.alice, Cents: 45000})
 	linked := f.club.NewInvoice(t, fin.InvoiceOpts{Member: &f.alice, Cents: -45000})
-	if _, err := f.h.db.Exec(ctx, `UPDATE invoices SET credits_invoice_id = $1 WHERE id = $2`, faktura.ID, linked.ID); err != nil {
+	if _, err := f.h.db.Exec(ctx, `UPDATE invoices SET credits_invoice_id = $1 WHERE id = $2`, other.ID, linked.ID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -97,7 +101,7 @@ func TestStoredPDFInputsMarkCreditNotes(t *testing.T) {
 	}{
 		{"faktura", faktura.ID, false, false, 0},
 		{"manual credit note", manual.ID, true, false, 0},
-		{"linked credit note", linked.ID, true, false, faktura.Number},
+		{"linked credit note", linked.ID, true, false, other.Number},
 		{"refund credit note", refund.ID, true, true, faktura.Number},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
