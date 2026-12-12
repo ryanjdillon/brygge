@@ -45,7 +45,7 @@ type BankUndoPreview struct {
 	SupplierInvoices []BankUndoSupplierInvoice `json:"supplier_invoices" doc:"Supplier invoices unlinked from the bilag; they wait for a bank payment again and keep their PDF"`
 	VippsRows        int                       `json:"vipps_rows" doc:"Vipps rows of a legacy settlement released with the row"`
 	StripePayout     bool                      `json:"stripe_payout" doc:"A Stripe payout clearing is released"`
-	RefusalCode      string                    `json:"refusal_code,omitempty" enum:"period_closed,reference_period,power_round,faktura_credit,faktura_refund,provider_entry" doc:"Set when the undo would be refused; nothing can be undone then"`
+	RefusalCode      string                    `json:"refusal_code,omitempty" enum:"period_closed,reference_period,power_round,faktura_credit,faktura_refund,faktura_membership,provider_entry,row_changed" doc:"Set when the undo would be refused; nothing can be undone then"`
 	Refusal          string                    `json:"refusal,omitempty" doc:"Why, as a Norwegian sentence"`
 }
 
@@ -80,7 +80,7 @@ func registerBankRowUndoOps(api huma.API) {
 		Path:        "/api/v1/admin/accounting/bank-rows/{rowID}/unassign",
 		Tags:        []string{"Admin", "Accounting"},
 		Summary:     "«Angre bilag»: reverse a booked bank row's bilag and put the row back in Tildel (treasurer/admin, fresh TOTP)",
-		Description: "One transaction: each posted bilag gets a reversing bilag in its own (open) period and stays in the ledger; a draft is deleted. The row, its faktura siblings, rows on the same bilag and the other row of a refund pair are released and declined for the automatic booking. Fakturas the bilag settled read as unpaid, supplier invoices linked to it wait for a payment again, and a Stripe payout clearing is released. 200 what was undone; 404 no such row; 409 with a `code`: `not_booked`, `period_closed`, `reference_period`, `power_round`, `faktura_credit`, `faktura_refund`, `provider_entry` (nothing changed).",
+		Description: "One transaction: each posted bilag gets a reversing bilag in its own (open) period and stays in the ledger; a draft is deleted. The row, its faktura siblings, rows on the same bilag and the other row of a refund pair are released and declined for the automatic booking. Fakturas the bilag settled read as unpaid, supplier invoices linked to it wait for a payment again, and a Stripe payout clearing is released. 200 what was undone; 404 no such row; 409 with a `code`: `not_booked`, `period_closed`, `reference_period`, `power_round`, `faktura_credit`, `faktura_refund`, `faktura_membership`, `provider_entry`, `row_changed` (nothing changed).",
 		Security:    BearerSecurity,
 	}, stub[struct {
 		RowID string `path:"rowID" format:"uuid"`

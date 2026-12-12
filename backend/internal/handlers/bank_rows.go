@@ -694,8 +694,10 @@ type unassignReq struct {
 }
 
 // writeUnassignError answers an undo (or its preview) that failed. A
-// refusal (BRY-735) is 409 with its code and Norwegian text.
-func writeUnassignError(w http.ResponseWriter, err error) {
+// refusal (BRY-735) is 409 with its code and Norwegian text; the other
+// known errors get their own status. Anything else is a server fault: 500
+// with a generic text, the detail logged.
+func writeUnassignError(w http.ResponseWriter, log zerolog.Logger, rowID string, err error) {
 	var refusal *accounting.BankUndoRefusal
 	switch {
 	case errors.As(err, &refusal):
@@ -712,8 +714,11 @@ func writeUnassignError(w http.ResponseWriter, err error) {
 	case errors.Is(err, accounting.ErrPeriodClosed):
 		writePeriodClosed(w, err)
 	default:
-		Error(w, http.StatusBadRequest, err.Error())
+		log.Error().Err(err).Str("row_id", rowID).Msg("bank row undo failed")
+		Error(w, http.StatusInternalServerError, "internal error")
+		return
 	}
+	log.Info().Err(err).Str("row_id", rowID).Msg("bank row undo refused")
 }
 
 // HandleUnassignPreview is the dry run behind the "Angre bilag" confirm
@@ -730,8 +735,7 @@ func (h *BankRowsHandler) HandleUnassignPreview(w http.ResponseWriter, r *http.R
 	rowID := chi.URLParam(r, "rowID")
 	preview, err := h.svc.PreviewUnassignBankRow(ctx, claims.ClubID, claims.UserID, rowID)
 	if err != nil {
-		h.log.Info().Err(err).Str("row_id", rowID).Msg("bank row undo preview failed")
-		writeUnassignError(w, err)
+		writeUnassignError(w, h.log, rowID, err)
 		return
 	}
 	JSON(w, http.StatusOK, preview)
@@ -757,16 +761,16 @@ func (h *BankRowsHandler) HandleUnassign(w http.ResponseWriter, r *http.Request)
 	}
 	res, err := h.svc.UnassignBankRowReported(ctx, claims.ClubID, claims.UserID, rowID)
 	if err != nil {
-		h.log.Info().Err(err).Str("row_id", rowID).Msg("bank row undo failed")
-		writeUnassignError(w, err)
+		writeUnassignError(w, h.log, rowID, err)
 		return
 	}
 	if h.audit != nil {
 		reversed, deleted := []string{}, []string{}
 		for _, e := range res.Entries {
-			if e.Status == "draft" {
+			switch e.Status {
+			case "draft":
 				deleted = append(deleted, e.ID)
-			} else {
+			case "posted":
 				reversed = append(reversed, e.ID)
 			}
 		}

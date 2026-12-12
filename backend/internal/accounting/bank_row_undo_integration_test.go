@@ -288,3 +288,56 @@ func TestUndoDeclinesRowForAutomaticBooking(t *testing.T) {
 		t.Error("the faktura is paid again")
 	}
 }
+
+// A join faktura's bank payment granted the membership; reopening it would
+// leave a member who has not paid, so the undo is refused (also in the
+// preview) and nothing changes.
+func TestUndoRefusedForMembershipJoinFaktura(t *testing.T) {
+	svc, c := newStickyClub(t)
+	ctx := context.Background()
+	inv := c.NewInvoice(t, fin.InvoiceOpts{Cents: 50000})
+	undoExec(t, c, `UPDATE invoices SET purpose = 'membership_join' WHERE id = $1`, inv.ID)
+	row := c.NewBankRow(t, c.NewBankImport(t), fin.BankRowOpts{Date: day(c.Year, 4, 2), Cents: 50000, KID: inv.KID})
+	entry, err := svc.AssignBankRowToInvoice(ctx, c.ID, c.Treasurer.ID, row, inv.ID)
+	if err != nil {
+		t.Fatalf("assign: %v", err)
+	}
+	preview, err := svc.PreviewUnassignBankRow(ctx, c.ID, c.Treasurer.ID, row)
+	if err != nil || preview.RefusalCode != BankUndoMembershipJoin {
+		t.Fatalf("preview = %+v, %v; want faktura_membership", preview, err)
+	}
+	_, err = svc.UnassignBankRowReported(ctx, c.ID, c.Treasurer.ID, row)
+	var refusal *BankUndoRefusal
+	if !errors.As(err, &refusal) || refusal.Code != BankUndoMembershipJoin {
+		t.Fatalf("undo err = %v, want faktura_membership", err)
+	}
+	if s := readUndoEntry(t, c, entry); s.status != "posted" || s.reversals != 0 {
+		t.Errorf("bilag = %+v, want untouched", s)
+	}
+}
+
+// A bilag already voided (before the ledger refused bank-linked voids) is
+// not reversed again and not reported as reversed; the row is released.
+func TestUndoOfAlreadyVoidedBilagReleasesTheRow(t *testing.T) {
+	svc, c := newStickyClub(t)
+	ctx := context.Background()
+	row := c.NewBankRow(t, c.NewBankImport(t), fin.BankRowOpts{Date: day(c.Year, 5, 2), Cents: -8000})
+	entry, err := svc.AssignBankRowToAccount(ctx, c.ID, c.Treasurer.ID, row, "6600", "expense", "Synthetic cost")
+	if err != nil {
+		t.Fatalf("book: %v", err)
+	}
+	undoExec(t, c, `UPDATE journal_entries SET status = 'voided', voided_at = now() WHERE id = $1`, entry)
+	res, err := svc.UnassignBankRowReported(ctx, c.ID, c.Treasurer.ID, row)
+	if err != nil {
+		t.Fatalf("undo: %v", err)
+	}
+	if len(res.Entries) != 1 || res.Entries[0].Status != "voided" {
+		t.Errorf("entries = %+v, want the one bilag reported as voided", res.Entries)
+	}
+	if s := readUndoEntry(t, c, entry); s.reversals != 0 {
+		t.Errorf("an already voided bilag got %d reversals", s.reversals)
+	}
+	if st := readTransferRow(t, c, row); st.entry != "" {
+		t.Errorf("row still booked: %+v", st)
+	}
+}

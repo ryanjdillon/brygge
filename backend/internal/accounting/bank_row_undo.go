@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/brygge-klubb/brygge/internal/membership"
 )
 
 // Undo of a booked bank row (BRY-735, ACC-22): "Angre bilag" on the Bilag
@@ -73,7 +75,11 @@ const (
 	BankUndoPowerRound      = "power_round"
 	BankUndoFakturaCredit   = "faktura_credit"
 	BankUndoFakturaRefund   = "faktura_refund"
+	BankUndoMembershipJoin  = "faktura_membership"
 	BankUndoProviderEntry   = "provider_entry"
+	// BankUndoRowChanged: the row's booking changed between the read and
+	// the row lock (another undo or a rebooking won); reload and try again.
+	BankUndoRowChanged = "row_changed"
 )
 
 // ErrBankUndoRefused matches every *BankUndoRefusal.
@@ -135,7 +141,10 @@ func nonNil[T any](s []T) []T {
 // other row of a refund pair (refund_paired_with), booked or not. A refund
 // pair is two entries, one per row (PairRefund); undoing one side alone would
 // leave the other entry's 1500 line with nothing against it, so both go
-// together.
+// together. The rows are locked FOR UPDATE (in id order), and the entries
+// are read from the locked rows, so a concurrent rebooking cannot slip in:
+// a row released meanwhile is ErrBankRowNotAssigned, a row on another
+// entry is refused (row_changed).
 func undoRowsTx(ctx context.Context, tx pgx.Tx, clubID, bankRowID, invoiceID, entryID string) (rows []UndoRow, entryIDs, invoiceIDs []string, err error) {
 	q, err := tx.Query(ctx,
 		`WITH base AS (
@@ -151,17 +160,22 @@ func undoRowsTx(ctx context.Context, tx pgx.Tx, clubID, bankRowID, invoiceID, en
 		  WHERE r.club_id = $1
 		    AND (r.id IN (SELECT id FROM base)
 		         OR r.id IN (SELECT refund_paired_with FROM base WHERE refund_paired_with IS NOT NULL))
-		  ORDER BY r.row_date, r.id`,
+		  ORDER BY r.id
+		  FOR UPDATE OF r`,
 		clubID, bankRowID, invoiceID, entryID)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("load undo rows: %w", err)
 	}
 	defer q.Close()
+	ownEntry := ""
 	for q.Next() {
 		var r UndoRow
 		var entry, inv string
 		if err := q.Scan(&r.ID, &r.RowDate, &r.Amount, &r.Description, &r.Dismissed, &entry, &inv); err != nil {
 			return nil, nil, nil, fmt.Errorf("scan undo row: %w", err)
+		}
+		if r.ID == bankRowID {
+			ownEntry = entry
 		}
 		rows = append(rows, r)
 		if entry != "" {
@@ -174,9 +188,20 @@ func undoRowsTx(ctx context.Context, tx pgx.Tx, clubID, bankRowID, invoiceID, en
 	if err := q.Err(); err != nil {
 		return nil, nil, nil, fmt.Errorf("load undo rows: %w", err)
 	}
-	if entryID != "" {
-		entryIDs = append(entryIDs, entryID)
+	if ownEntry == "" {
+		// A concurrent undo (of a sibling, say) released the row first.
+		return nil, nil, nil, ErrBankRowNotAssigned
 	}
+	if ownEntry != entryID {
+		return nil, nil, nil, bankUndoRefusal(BankUndoRowChanged,
+			"Bankraden er endret siden du åpnet den (bokført på nytt eller angret). Last siden på nytt og prøv igjen.")
+	}
+	slices.SortFunc(rows, func(a, b UndoRow) int {
+		if c := strings.Compare(a.RowDate, b.RowDate); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
 	slices.Sort(entryIDs)
 	slices.Sort(invoiceIDs)
 	return rows, slices.Compact(entryIDs), slices.Compact(invoiceIDs), nil
@@ -297,16 +322,25 @@ func refuseBankUndoTx( //nolint:cyclop // one guard per dependent record, each w
 	for _, id := range sorted {
 		var number int
 		var credits, refunds []string
+		var purpose *string
 		if err := tx.QueryRow(ctx,
-			`SELECT i.invoice_number,
+			`SELECT i.invoice_number, i.purpose,
 			        ARRAY(SELECT cn.invoice_number::text FROM invoices cn
 			               WHERE cn.credits_invoice_id = i.id AND cn.status <> 'voided'
 			               ORDER BY cn.invoice_number),
 			        ARRAY(SELECT rd.id::text FROM refund_documents rd WHERE rd.invoice_id = i.id)
 			   FROM invoices i WHERE i.id = $1 AND i.club_id = $2`,
 			id, clubID,
-		).Scan(&number, &credits, &refunds); err != nil {
+		).Scan(&number, &purpose, &credits, &refunds); err != nil {
 			return fmt.Errorf("checking faktura: %w", err)
+		}
+		// A join faktura's payment granted the membership (linkInvoicePayment,
+		// membership.GrantForInvoiceInSavepoint). Reopening the faktura would
+		// leave a member who has not paid, and there is no safe revoke.
+		if purpose != nil && *purpose == membership.Purpose {
+			return bankUndoRefusal(BankUndoMembershipJoin, fmt.Sprintf(
+				"Faktura %d er en innmeldingsfaktura, og betalingen ga medlemskap. Bilaget angres ikke, "+
+					"for da ville medlemskapet stå uten betaling: rett feilen med et nytt bilag.", number))
 		}
 		// A credit note made from a paid faktura is credit owed to the
 		// member (ACC-21); with the faktura unpaid it would have to be

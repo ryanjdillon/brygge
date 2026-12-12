@@ -790,7 +790,7 @@ function formatNOK(amount: number): string {
           {{ isReference ? t('admin.accounting.periods.clearReference') : t('admin.accounting.periods.markReference') }}
         </button>
 
-        <div class="ml-auto flex items-center gap-2">
+        <div class="ml-auto flex flex-wrap items-center gap-2">
           <template v-if="canEditPeriods">
           <div v-if="showCreateYear" class="w-20">
             <NumberInput v-model="newYear" :min="2000" :max="2100" />
@@ -1104,11 +1104,16 @@ function formatNOK(amount: number): string {
                 <p v-if="entry.automatic" class="mb-3">
                   <AutomaticEntryBadge />
                 </p>
-                <div v-if="canBook && undoableBankEntry(entry)" class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <!-- The table scrolls sideways on a phone; the panel stays
+                     within the screen so the button is never off it. -->
+                <div
+                  v-if="canBook && undoableBankEntry(entry)"
+                  class="sticky left-0 mb-3 flex max-w-[calc(100vw-6rem)] flex-col gap-2 sm:flex-row sm:items-center md:max-w-none"
+                >
                   <p class="text-sm text-gray-600">{{ t('admin.accounting.bankUndo.hint') }}</p>
                   <button
                     type="button"
-                    class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-red-300 bg-white px-4 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 sm:w-auto"
+                    class="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-red-300 bg-white px-4 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 sm:w-auto"
                     :disabled="undoBusy"
                     :data-testid="`undo-bank-entry-panel-${entry.id}`"
                     @click="handleUndoBankEntry(entry)"

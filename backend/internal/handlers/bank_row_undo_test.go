@@ -2,10 +2,13 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/rs/zerolog"
 
 	"github.com/brygge-klubb/brygge/internal/accounting"
 )
@@ -25,11 +28,12 @@ func TestWriteUnassignError(t *testing.T) {
 		{"not booked", accounting.ErrBankRowNotAssigned, http.StatusConflict, "not_booked", ""},
 		{"not found", accounting.ErrBankRowNotFound, http.StatusNotFound, "", ""},
 		{"reference", accounting.ErrReferencePeriod, http.StatusConflict, "reference_period", ""},
+		{"unknown", fmt.Errorf("load bookings: %w", errors.New("connection reset")), http.StatusInternalServerError, "", "internal error"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			writeUnassignError(rec, c.err)
+			writeUnassignError(rec, zerolog.Nop(), "row-1", c.err)
 			if rec.Code != c.status {
 				t.Fatalf("status = %d, want %d", rec.Code, c.status)
 			}
