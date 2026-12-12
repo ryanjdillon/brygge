@@ -214,7 +214,8 @@ reads admit any admin viewer (see *Board read access* above).
 | `POST /vipps/message-rules`, `DELETE /vipps/message-rules/{id}` | ✅ (treasurer, admin; BRY-676) | a rule picks the revenue account the Vipps payout confirm books a charge to; `moneyGate`. `TestVippsQueueSettingWritesNeedMoneyRoleAndFreshTOTP` walks every non-GET route under both prefixes as a board session and a stale treasurer |
 | `/vipps/queue`, `/vipps/customer-aliases` and `/vipps/message-rules` lists | — | reads |
 | `bank-rows/{id}` suggestions/potential-invoices/partners, `vipps-charges/{id}` suggestions/potential-invoices | — | reads |
-| `assign-invoice[-multi]`, assign-account, assign-account-group, `pair-transfer`, dismiss, unassign | ✅ (treasurer, admin) | manual reconcile (Tildel); `pair-transfer` (BRY-672) posts a transfer between the club's own bank accounts and uses `moneyGate`. `TestBankRowWritesNeedMoneyRoleAndFreshTOTP` walks every non-GET `/accounting/bank-rows/*` route as a board session |
+| `assign-invoice[-multi]`, assign-account, assign-account-group, `pair-transfer`, dismiss, unassign | ✅ (treasurer, admin) | manual reconcile (Tildel); `pair-transfer` (BRY-672) posts a transfer between the club's own bank accounts and uses `moneyGate`. `TestBankRowWritesNeedMoneyRoleAndFreshTOTP` walks every non-GET `/accounting/bank-rows/*` route as a board session. unassign is also «Angre bilag» on the Bilag page (BRY-735) |
+| `GET bank-rows/{rowID}/unassign-preview` | ✅ (treasurer, admin) | «Angre bilag»'s dry run (BRY-735): a GET, but it runs the undo in a transaction it rolls back and takes the same locks, so it has the unassign's gate |
 | `POST /bank-rows/{rowID}/undismiss` | ✅ (treasurer, admin; BRY-418) | returns a dismissed reference-year row to the Referanseår list |
 | `/reports/*` (incl. momskomp save/status) | — | reporting |
 

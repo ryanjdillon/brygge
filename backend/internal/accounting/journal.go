@@ -29,9 +29,10 @@ var (
 	// (UnassignStripeTxn), which also reopens its fakturas and holds the row.
 	ErrStripeSourcedEntry = errors.New("the entry books a Stripe transaction; undo it from the Stripe row")
 	// ErrBankLinkedEntry is a ledger void of an entry a bank row or a Stripe
-	// payout points at; it is undone from Tildel (UnassignBankRow), which
-	// also releases the row, its faktura and the payout.
-	ErrBankLinkedEntry = errors.New("the entry books a bank row; undo it from Tildel")
+	// payout points at; it is undone with "Angre bilag" on the Bilag page
+	// (UnassignBankRow, BRY-735), which reverses it and also releases the
+	// row, its faktura, a supplier invoice and the payout.
+	ErrBankLinkedEntry = errors.New("the entry books a bank row; undo it with Angre bilag")
 )
 
 // DeleteDraftJournalEntry deletes a draft that nothing points at. Drafts are
@@ -72,7 +73,10 @@ func (s *Service) DeleteDraftJournalEntry(ctx context.Context, clubID, entryID s
 
 // JournalEntry represents a bilag (voucher) with its lines. Automatic is
 // derived read-only: the club's system actor (ACC-13) booked the entry, not a
-// person.
+// person. BankRowID is derived read-only too (GetJournalEntry and
+// ListJournalEntries): a bank row the entry books. Such an entry is undone
+// with "Angre bilag" (UnassignBankRow on that row, BRY-735), never voided on
+// its own.
 type JournalEntry struct {
 	ID             string        `json:"id"`
 	ClubID         string        `json:"club_id"`
@@ -92,6 +96,7 @@ type JournalEntry struct {
 	VoidedAt       *time.Time    `json:"voided_at"`
 	CreatedAt      time.Time     `json:"created_at"`
 	Automatic      bool          `json:"automatic"`
+	BankRowID      *string       `json:"bank_row_id"`
 	Lines          []JournalLine `json:"lines,omitempty"`
 }
 
@@ -101,6 +106,10 @@ type JournalEntry struct {
 // the table name so it holds in INSERT ... RETURNING as well as in a plain
 // SELECT.
 const automaticEntrySQL = `EXISTS (SELECT 1 FROM users su WHERE su.id = journal_entries.created_by AND su.club_id = journal_entries.club_id AND su.kind = 'system')`
+
+// bankRowEntrySQL is the select-list expression behind JournalEntry.BankRowID:
+// the first (by id) bank row booked on the entry.
+const bankRowEntrySQL = `(SELECT br.id::text FROM bank_import_rows br WHERE br.club_id = journal_entries.club_id AND br.journal_entry_id = journal_entries.id ORDER BY br.id LIMIT 1)`
 
 // JournalLine represents a single debit or credit posting.
 type JournalLine struct {
@@ -393,7 +402,7 @@ func (s *Service) VoidJournalEntry(ctx context.Context, clubID, entryID, voidedB
 // Stripe row instead. An entry a bank row or a Stripe payout points at is
 // refused with ErrBankLinkedEntry for the same reason: the row would stay
 // booked against a voided entry, its faktura paid and the payout cleared,
-// so it is undone from Tildel. A Vipps settlement's fee or payout entry is
+// so it is undone with "Angre bilag" (UnassignBankRow). A Vipps settlement's fee or payout entry is
 // refused with VippsSettlementEntryError. A reversal bilag (one whose
 // reverses_entry_id is set) is refused with ReversalEntryError. Vipps charge entries are refused
 // only once the charge's settlement is cleared
@@ -656,14 +665,14 @@ func (s *Service) GetJournalEntry(ctx context.Context, clubID, entryID string) (
 	err := s.db.QueryRow(ctx,
 		`SELECT id, club_id, fiscal_period_id, entry_number, entry_date::text, description, status, source,
 		        source_id, source_table, attachment_url, created_by, posted_by, posted_at, voided_by, voided_at, created_at,
-		        `+automaticEntrySQL+`
+		        `+automaticEntrySQL+`, `+bankRowEntrySQL+`
 		 FROM journal_entries WHERE id = $1 AND club_id = $2`,
 		entryID, clubID,
 	).Scan(
 		&entry.ID, &entry.ClubID, &entry.FiscalPeriodID, &entry.EntryNumber, &entry.EntryDate,
 		&entry.Description, &entry.Status, &entry.Source, &entry.SourceID, &entry.SourceTable,
 		&entry.AttachmentURL, &entry.CreatedBy, &entry.PostedBy, &entry.PostedAt,
-		&entry.VoidedBy, &entry.VoidedAt, &entry.CreatedAt, &entry.Automatic,
+		&entry.VoidedBy, &entry.VoidedAt, &entry.CreatedAt, &entry.Automatic, &entry.BankRowID,
 	)
 	if err == pgx.ErrNoRows {
 		return nil, nil
@@ -731,7 +740,7 @@ var journalSortCols = map[string]string{
 func (s *Service) ListJournalEntries(ctx context.Context, clubID string, filters JournalFilters) ([]JournalEntry, error) {
 	query := `SELECT id, club_id, fiscal_period_id, entry_number, entry_date::text, description, status, source,
 	                  source_id, source_table, attachment_url, created_by, posted_by, posted_at, voided_by, voided_at, created_at,
-	                  ` + automaticEntrySQL + `
+	                  ` + automaticEntrySQL + `, ` + bankRowEntrySQL + `
 	           FROM journal_entries WHERE club_id = $1`
 	args := []any{clubID}
 	argIdx := 2
@@ -789,7 +798,7 @@ func (s *Service) ListJournalEntries(ctx context.Context, clubID string, filters
 			&e.ID, &e.ClubID, &e.FiscalPeriodID, &e.EntryNumber, &e.EntryDate,
 			&e.Description, &e.Status, &e.Source, &e.SourceID, &e.SourceTable,
 			&e.AttachmentURL, &e.CreatedBy, &e.PostedBy, &e.PostedAt,
-			&e.VoidedBy, &e.VoidedAt, &e.CreatedAt, &e.Automatic,
+			&e.VoidedBy, &e.VoidedAt, &e.CreatedAt, &e.Automatic, &e.BankRowID,
 		); err != nil {
 			return nil, fmt.Errorf("scanning entry: %w", err)
 		}

@@ -1273,7 +1273,7 @@
         "vippsDraftsReleased": "{ref} renvoyé dans la file Vipps.",
         "voidStripeEntry": "Cette écriture a été comptabilisée depuis une transaction Stripe et ne peut pas être annulée ici. Utilisez « Annuler » sur la transaction sous Banque & Vipps → Transactions Stripe (onglet Comptabilisées), ce qui rouvre aussi ses factures.",
         "voidStripeEntryLink": "Aller aux transactions Stripe",
-        "voidBankEntry": "Cette écriture a été comptabilisée depuis une ligne bancaire ou un virement Stripe et ne peut pas être annulée ici. Utilisez « Annuler » sur la ligne sous Banque & Vipps → Tildel, ce qui remet la ligne dans la file et rouvre la facture ou le virement.",
+        "voidBankEntry": "Cette écriture vient d’une ligne bancaire ou d’un virement Stripe et ne s’annule pas seule. Utilisez « Annuler l’écriture » : l’écriture est contrepassée, la ligne revient dans Tildel, et la facture, la facture fournisseur ou le virement est libéré.",
         "voidBankEntryLink": "Aller à Tildel",
         "createPeriodConfirmTitle": "Créer l'exercice {year} ?",
         "createPeriodConfirmBody": "Les paiements datés de {year} seront comptabilisés dans cet exercice lors de la prochaine synchronisation. Ne clôturez l'ancien exercice qu'une fois le nouveau créé.",
@@ -1381,6 +1381,25 @@
       "reports": {
         "referenceBanner": "Année de référence : {year} n’est pas la comptabilité du club dans Brygge. Les chiffres sont affichés à titre de comparaison et ne sont pas repris dans les années suivantes.",
         "referenceMomskomp": "La compensation de TVA (momskompensasjon) d’une année de référence est calculée à partir des coûts comptabilisés ici."
+      },
+      "bankUndo": {
+        "action": "Annuler l’écriture",
+        "hint": "Cette écriture vient d’une ligne bancaire. L’annulation la contrepasse et remet la ligne dans Tildel.",
+        "title": "Annuler l’écriture {number} ?",
+        "body": "L’écriture d’origine reste, et une écriture de contrepassation l’annule dans le même exercice. Ce qui se passe :",
+        "confirm": "Annuler l’écriture",
+        "refusedTitle": "L’écriture {number} ne peut pas être annulée",
+        "done": "L’écriture {number} est annulée. La ligne est de retour dans Tildel.",
+        "reverse": "L’écriture {number} ({date}, {amount}) est contrepassée",
+        "deleteDraft": "Le brouillon {number} ({amount}) est supprimé ; il n’a jamais été comptabilisé",
+        "alreadyVoided": "L’écriture {number} est déjà annulée",
+        "rowBack": "La ligne bancaire {date} {amount} « {text} » revient dans Tildel",
+        "rowRefund": "Le paiement {date} {amount} « {text} » attend de nouveau sous Remboursements",
+        "faktura": "La facture {number} redevient impayée",
+        "supplierInvoice": "La facture fournisseur {supplier} {number} peut être rapprochée à nouveau (le PDF est conservé)",
+        "unknownSupplier": "sans fournisseur",
+        "vippsRows": "{n} lignes Vipps reviennent dans la file",
+        "stripePayout": "Le virement Stripe est rapproché à nouveau"
       }
     },
     "groupEconomy": "Economy",

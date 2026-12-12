@@ -1248,7 +1248,7 @@
         "vippsDraftsReleased": "{ref} zwolniono do kolejki Vipps.",
         "voidStripeEntry": "Ten dokument zaksięgowano z transakcji Stripe i nie można go tu anulować. Użyj „Cofnij” przy transakcji w Bank i Vipps → Transakcje Stripe (karta Zaksięgowane); to także ponownie otwiera jej faktury.",
         "voidStripeEntryLink": "Przejdź do transakcji Stripe",
-        "voidBankEntry": "Ten dokument zaksięgowano z wiersza bankowego lub wypłaty Stripe i nie można go tu anulować. Użyj „Cofnij” przy wierszu w Bank i Vipps → Tildel; wiersz wróci do kolejki, a faktura lub wypłata zostanie ponownie otwarta.",
+        "voidBankEntry": "Ten dokument zaksięgowano z wiersza bankowego lub wypłaty Stripe i nie anuluje się go osobno. Użyj „Cofnij dokument”: dokument zostanie wystornowany, wiersz wróci do Tildel, a faktura, faktura dostawcy lub wypłata zostanie zwolniona.",
         "voidBankEntryLink": "Przejdź do Tildel",
         "createPeriodConfirmTitle": "Utworzyć rok obrotowy {year}?",
         "createPeriodConfirmBody": "Płatności z datą w {year} zostaną zaksięgowane w tym roku przy następnej synchronizacji. Zamknij stary rok dopiero, gdy nowy już istnieje.",
@@ -1356,6 +1356,25 @@
       "reports": {
         "referenceBanner": "Rok referencyjny: {year} nie jest księgowością klubu w Brygge. Dane są pokazane dla porównania i nie przechodzą do kolejnych lat.",
         "referenceMomskomp": "Momskompensasjon za rok referencyjny jest liczony z kosztów zaksięgowanych tutaj."
+      },
+      "bankUndo": {
+        "action": "Cofnij dokument",
+        "hint": "Ten dokument zaksięgowano z wiersza bankowego. Cofnięcie stornuje go i przywraca wiersz do Tildel.",
+        "title": "Cofnąć dokument {number}?",
+        "body": "Pierwotny dokument zostaje, a dokument storna znosi go w tym samym roku. Co się stanie:",
+        "confirm": "Cofnij dokument",
+        "refusedTitle": "Dokumentu {number} nie można cofnąć",
+        "done": "Dokument {number} cofnięty. Wiersz wrócił do Tildel.",
+        "reverse": "Dokument {number} ({date}, {amount}) zostanie wystornowany",
+        "deleteDraft": "Szkic {number} ({amount}) zostanie usunięty; nigdy nie był zaksięgowany",
+        "alreadyVoided": "Dokument {number} jest już anulowany",
+        "rowBack": "Wiersz bankowy {date} {amount} „{text}” wraca do Tildel",
+        "rowRefund": "Wpłata {date} {amount} „{text}” znów czeka w Zwrotach",
+        "faktura": "Faktura {number} znów jest nieopłacona",
+        "supplierInvoice": "Fakturę dostawcy {supplier} {number} można ponownie dopasować (PDF zostaje)",
+        "unknownSupplier": "bez dostawcy",
+        "vippsRows": "{n} wierszy Vipps wraca do kolejki",
+        "stripePayout": "Wypłata Stripe zostanie ponownie uzgodniona"
       }
     },
     "groupEconomy": "Economy",

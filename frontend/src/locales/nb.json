@@ -2031,7 +2031,7 @@
         "vippsDraftsReleased": "{ref} er frigitt til Vipps-køen.",
         "voidStripeEntry": "Bilaget er bokført fra en Stripe-transaksjon og kan ikke annulleres her. Bruk «Angre» på transaksjonen under Bank og Vipps → Stripe-transaksjoner (fanen Bokført), så åpnes fakturaene igjen.",
         "voidStripeEntryLink": "Gå til Stripe-transaksjonene",
-        "voidBankEntry": "Bilaget er bokført fra en bankrad eller en Stripe-utbetaling og kan ikke annulleres her. Bruk «Angre» på raden under Bank og Vipps → Tildel, så legges raden tilbake i køen og fakturaen eller utbetalingen åpnes igjen.",
+        "voidBankEntry": "Bilaget er bokført fra en bankrad eller en Stripe-utbetaling og annulleres ikke alene. Bruk «Angre bilag»: bilaget reverseres, raden legges tilbake i Tildel, og fakturaen, leverandørfakturaen eller utbetalingen frigjøres.",
         "voidBankEntryLink": "Gå til Tildel",
         "createPeriodConfirmTitle": "Opprette regnskapsåret {year}?",
         "createPeriodConfirmBody": "Betalinger datert i {year} bokføres i dette året ved neste synkronisering. Lukk det gamle året først når det nye finnes.",
@@ -2143,7 +2143,26 @@
         "detailFee": "Vipps-avgiften forblir bokført",
         "noDeposit": "Avstemmingen kan ikke angres herfra. Angre innbetalingen under Bank og Vipps."
       },
-      "referencePeriod": "Året er et referanseår. Her kan bare kostnader bokføres (utgående bankrader mot en kostnadskonto)."
+      "referencePeriod": "Året er et referanseår. Her kan bare kostnader bokføres (utgående bankrader mot en kostnadskonto).",
+      "bankUndo": {
+        "action": "Angre bilag",
+        "hint": "Bilaget er bokført fra en bankrad. Angre bilag reverserer det og legger raden tilbake i Tildel.",
+        "title": "Angre bilag {number}?",
+        "body": "Det opprinnelige bilaget blir stående, og et motbilag reverserer det i samme år. Dette skjer:",
+        "confirm": "Angre bilaget",
+        "refusedTitle": "Bilag {number} kan ikke angres",
+        "done": "Bilag {number} er angret. Raden er tilbake i Tildel.",
+        "reverse": "Bilag {number} ({date}, {amount}) reverseres med et motbilag",
+        "deleteDraft": "Kladden bilag {number} ({amount}) slettes; den er aldri bokført",
+        "alreadyVoided": "Bilag {number} er allerede annullert",
+        "rowBack": "Bankraden {date} {amount} «{text}» legges tilbake i Tildel",
+        "rowRefund": "Innbetalingen {date} {amount} «{text}» venter igjen under Refusjoner",
+        "faktura": "Faktura {number} blir ubetalt igjen",
+        "supplierInvoice": "Leverandørfakturaen {supplier} {number} kan avstemmes på nytt (PDF-en beholdes)",
+        "unknownSupplier": "uten leverandør",
+        "vippsRows": "{n} Vipps-rader legges tilbake i køen",
+        "stripePayout": "Stripe-utbetalingen avstemmes på nytt"
+      }
     },
     "groupEconomy": "Økonomi",
     "groupShop": "Butikk",

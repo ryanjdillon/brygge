@@ -11,7 +11,7 @@ const { fetchApi, icon } = vi.hoisted(() => ({
 
 vi.mock('lucide-vue-next', () => ({
   Plus: icon, ChevronDown: icon, ChevronUp: icon, ChevronRight: icon, Send: icon, Ban: icon,
-  Trash2: icon, RefreshCw: icon, Lock: icon, Unlock: icon, Search: icon, Paperclip: icon,
+  Trash2: icon, RefreshCw: icon, Lock: icon, Unlock: icon, Search: icon, Paperclip: icon, Undo2: icon,
 }))
 vi.mock('@/composables/useFreshTotp', () => ({ useFreshTotp: () => ({ ensureFreshTotp: vi.fn() }) }))
 vi.mock('@/composables/useCan', () => ({ useCan: () => ({ can: () => true }) }))

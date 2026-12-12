@@ -505,7 +505,7 @@ Click **Opprett faktura**. Single fakturas go through the same draft → send �
 
 - **End of year:** run `Admin → Accounting` to view the income summary for the period. The faktura-status donut and headline cards (Fakturert / Motteke / Utestående / Forfalle) show counts beside amounts. Compare against bank statements. Voided fakturas don't appear in the income totals.
 - **Recurring members who never pay:** Sent tab → filter `Past due` chip → bulk **Send purring** to nudge.
-- **Closing the period:** once everything is reconciled, mark the fiscal period as closed in `Admin → Accounting`. After that, no new fakturas can be issued against that period — protects historical balance sheets. Closing is refused while the period still has **draft** (kladd) bilag, and the message lists them per source. Post them, or delete an abandoned draft with the bin icon on the Bilag page. Drafts that came from a bank or Vipps row are undone from **Tildel** instead.
+- **Closing the period:** once everything is reconciled, mark the fiscal period as closed in `Admin → Accounting`. After that, no new fakturas can be issued against that period — protects historical balance sheets. Closing is refused while the period still has **draft** (kladd) bilag, and the message lists them per source. Post them, or delete an abandoned draft with the bin icon on the Bilag page. Drafts that came from a bank row are undone with **Angre bilag** on the Bilag page ([Undo a booked bank row](#undo-a-booked-bank-row-angre-bilag)); drafts from a Vipps row from **Tildel**.
 
   **A year kept in the previous system.** If the club moved to Brygge from another system, the years before the cutover are booked there, not in Brygge. Mark such a year as a reference year (`Admin → Regnskap → Bilag`): it then takes only cost bookings, which momskompensasjon needs, and **Bokfør Vipps-utkast** is not offered for it, since that income is already in the previous system's accounts. See [Moving from a previous system](migrating-from-previous-system.md#the-year-before-the-cutover).
 
@@ -596,6 +596,31 @@ When the amount fits a price item exactly (or a whole number of nights, days or 
 Price items have no account of their own: the account comes from the item's category. A faktura line can still be booked to another account when the faktura is made.
 
 **Renaming an account.** Clubs created before October 2026 have 3300 named *Salgsinntekter*; new clubs get *Salgs- og tjenesteinntekter*. Rename it in `Admin → Accounting → Kontoplan` (`/admin/accounting/accounts`): click the row, change the name or description, and save. This works for the standard (system) accounts too. Their MVA status is locked, and the account number, type and deletion stay as they are. Bookings and reports follow the account number, so renaming changes nothing already booked.
+
+### Undo a booked bank row (Angre bilag)
+
+A booked row leaves **Tildel**. To undo its booking, open the bilag on the **Bilag** page (**Admin → Accounting → Journal entries**) and click **Angre bilag**: the undo icon in the row, or the button when you open the bilag. You need the treasurer or admin role, and Brygge asks for your authenticator code first. **Annuller** is not offered on such a bilag: it is linked to a bank row, so only **Angre bilag** releases what it booked.
+
+The dialog lists what will happen, before anything changes:
+
+- each bilag, with its number, date and amount, gets a reversing bilag in the same year. The original stays in the books, marked annullert. A draft bilag is deleted instead;
+- each bank row goes back to **Tildel**;
+- each faktura the row paid is unpaid again;
+- each supplier invoice linked to the bilag can be matched again on **Inngående fakturaer**. Its PDF stays.
+
+Click **Angre bilaget** to confirm. Then book the row again in **Tildel**. Brygge's automatic booking leaves the row alone from now on, so it does not book it the same way again.
+
+**A refund pair is undone as one.** A refund pair is two rows: a payment that came in and the refund that went out, booked as two bilag. **Angre bilag** on either reverses both. The outgoing row goes back to **Tildel**. The incoming row keeps its reason (for example **Dobbeltbetaling**) and waits under **Refusjoner** again for its real refund.
+
+The dialog says why instead, and nothing changes, when:
+
+- the bilag is in a closed year. Correct it with a new bilag in an open year;
+- the bilag is in a reference year and is not a cost;
+- a power billing round counts the payment as power cost. Remove the row from the draft round under **Strøm** first; a round that is issued cannot change, so correct with a new bilag;
+- the bilag also books a card payment or refund. Undo that from the Stripe row;
+- a faktura it paid has a credit note or a card refund. Correct with a new bilag.
+
+A payment back of credit (**Betalt tilbake**) is not linked to its bank row: undoing that row's bilag does not reopen the credit.
 
 ### Rows that belong together (Mogleg par)
 

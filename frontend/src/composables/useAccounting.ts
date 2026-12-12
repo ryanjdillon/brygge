@@ -99,6 +99,8 @@ export interface JournalEntry {
   created_at: string
   /** Booked by the club's system actor, not a person (derived server-side). */
   automatic: boolean
+  /** A bank row the entry books: undone with «Angre bilag», never voided alone (BRY-735). */
+  bank_row_id?: string | null
   lines?: JournalLine[]
 }
 

@@ -1316,6 +1316,12 @@ func newRouter(d routeDeps) *chi.Mux {
 						r.With(middleware.RequireRole("treasurer", "admin"),
 							middleware.RequireFreshTOTPDefault()).
 							Post("/bank-rows/{rowID}/undismiss", bankRowsHandler.HandleUndismiss)
+						// BRY-735: «Angre bilag». The preview is a dry run of
+						// the undo (it takes the same locks and rolls back),
+						// so it sits behind the same gate.
+						r.With(middleware.RequireRole("treasurer", "admin"),
+							middleware.RequireFreshTOTPDefault()).
+							Get("/bank-rows/{rowID}/unassign-preview", bankRowsHandler.HandleUnassignPreview)
 						r.With(middleware.RequireRole("treasurer", "admin"),
 							middleware.RequireFreshTOTPDefault()).
 							Post("/bank-rows/{rowID}/unassign", bankRowsHandler.HandleUnassign)

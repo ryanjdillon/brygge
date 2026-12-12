@@ -1274,7 +1274,7 @@
         "vippsDraftsReleased": "{ref} in die Vipps-Warteschlange zurückgegeben.",
         "voidStripeEntry": "Dieser Beleg wurde aus einer Stripe-Transaktion gebucht und kann hier nicht storniert werden. Verwenden Sie „Rückgängig“ bei der Transaktion unter Bank & Vipps → Stripe-Transaktionen (Reiter Gebucht); dabei werden auch ihre Rechnungen wieder geöffnet.",
         "voidStripeEntryLink": "Zu den Stripe-Transaktionen",
-        "voidBankEntry": "Dieser Beleg wurde aus einer Bankzeile oder einer Stripe-Auszahlung gebucht und kann hier nicht storniert werden. Verwenden Sie „Rückgängig“ bei der Zeile unter Bank & Vipps → Tildel; die Zeile kommt zurück in die Warteschlange und die Rechnung oder Auszahlung wird wieder geöffnet.",
+        "voidBankEntry": "Dieser Beleg wurde aus einer Bankzeile oder einer Stripe-Auszahlung gebucht und wird nicht allein storniert. Nutzen Sie „Beleg rückgängig machen“: Der Beleg wird storniert, die Zeile kommt zurück in Tildel, und die Rechnung, Lieferantenrechnung oder Auszahlung wird freigegeben.",
         "voidBankEntryLink": "Zu Tildel",
         "createPeriodConfirmTitle": "Geschäftsjahr {year} anlegen?",
         "createPeriodConfirmBody": "Zahlungen mit Datum in {year} werden bei der nächsten Synchronisierung in diesem Jahr gebucht. Schließen Sie das alte Jahr erst, wenn das neue existiert.",
@@ -1382,6 +1382,25 @@
       "reports": {
         "referenceBanner": "Referenzjahr: {year} ist in Brygge nicht die Buchhaltung des Vereins. Die Zahlen dienen dem Vergleich und fließen nicht in spätere Jahre ein.",
         "referenceMomskomp": "Die Momskompensasjon für ein Referenzjahr wird aus den hier gebuchten Kosten berechnet."
+      },
+      "bankUndo": {
+        "action": "Beleg rückgängig machen",
+        "hint": "Dieser Beleg wurde aus einer Bankzeile gebucht. Rückgängig machen storniert ihn und legt die Zeile zurück in Tildel.",
+        "title": "Beleg {number} rückgängig machen?",
+        "body": "Der ursprüngliche Beleg bleibt bestehen, ein Stornobeleg hebt ihn im selben Jahr auf. Das passiert:",
+        "confirm": "Beleg rückgängig machen",
+        "refusedTitle": "Beleg {number} kann nicht rückgängig gemacht werden",
+        "done": "Beleg {number} ist rückgängig gemacht. Die Zeile ist zurück in Tildel.",
+        "reverse": "Beleg {number} ({date}, {amount}) wird durch einen Stornobeleg aufgehoben",
+        "deleteDraft": "Der Entwurf Beleg {number} ({amount}) wird gelöscht; er wurde nie gebucht",
+        "alreadyVoided": "Beleg {number} ist bereits storniert",
+        "rowBack": "Die Bankzeile {date} {amount} „{text}“ kommt zurück in Tildel",
+        "rowRefund": "Die Einzahlung {date} {amount} „{text}“ wartet wieder unter Erstattungen",
+        "faktura": "Rechnung {number} ist wieder unbezahlt",
+        "supplierInvoice": "Die Lieferantenrechnung {supplier} {number} kann neu abgeglichen werden (das PDF bleibt)",
+        "unknownSupplier": "ohne Lieferant",
+        "vippsRows": "{n} Vipps-Zeilen kommen zurück in die Warteschlange",
+        "stripePayout": "Die Stripe-Auszahlung wird neu abgeglichen"
       }
     },
     "groupEconomy": "Economy",

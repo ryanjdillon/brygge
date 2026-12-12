@@ -18,6 +18,7 @@ import {
   Unlock,
   Search,
   Paperclip,
+  Undo2,
 } from 'lucide-vue-next'
 import {
   useFiscalPeriods,
@@ -54,6 +55,7 @@ import { ApiError } from '@/lib/errors'
 import { asClearedSettlementRefusal, type ClearedSettlementRefusal } from '@/composables/useClearedSettlement'
 import ClearedSettlementRefusalNote from '@/components/admin/ClearedSettlementRefusal.vue'
 import { isReferencePeriodError } from '@/composables/useBankReconcile'
+import { useBankRowUndo } from '@/composables/useBankRowUndo'
 
 const { t } = useI18n()
 // Periods are a ledger write; anything that books or voids an entry is a
@@ -199,6 +201,26 @@ const VOID_REFUSALS: Record<VoidRefusal, { text: string; link: string; to: strin
   },
 }
 const voidRefusal = ref<VoidRefusal | null>(null)
+// The entry a bank_entry refusal is about, so the note can offer «Angre
+// bilag» on it directly.
+const voidRefusalEntry = ref<JournalEntry | null>(null)
+
+// «Angre bilag» (BRY-735): a bilag a bank row books is never voided on its
+// own. The undo reverses it, puts the row back in Tildel and releases the
+// faktura or supplier invoice it settled; useBankRowUndo asks for a fresh
+// TOTP at click time, shows the server's dry run and confirms.
+const { undo: undoBankBooking, busy: undoBusy } = useBankRowUndo()
+function undoableBankEntry(entry: JournalEntry): boolean {
+  return !!entry.bank_row_id && (entry.status === 'posted' || entry.status === 'draft')
+}
+async function handleUndoBankEntry(entry: JournalEntry) {
+  if (!entry.bank_row_id) return
+  syncMessage.value = ''
+  if (await undoBankBooking(entry.bank_row_id, entry.entry_number)) {
+    voidRefusal.value = null
+    voidRefusalEntry.value = null
+  }
+}
 // A Vipps charge entry whose settlement is already cleared is refused too
 // (409 charge_in_cleared_settlement); the note offers to undo the clearing and
 // then voids the entry again.
@@ -206,6 +228,7 @@ const clearedRefusal = ref<{ entryId: string; refusal: ClearedSettlementRefusal 
 
 function runVoid(entryId: string) {
   voidRefusal.value = null
+  voidRefusalEntry.value = entries.value?.find((e) => e.id === entryId) ?? null
   clearedRefusal.value = null
   syncMessage.value = ''
   voidMutation.mutate(entryId, {
@@ -846,7 +869,18 @@ function formatNOK(amount: number): string {
         :data-testid="`void-refused-${voidRefusal}`"
       >
         {{ t(VOID_REFUSALS[voidRefusal].text) }}
-        <RouterLink :to="VOID_REFUSALS[voidRefusal].to" class="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">
+        <button
+          v-if="voidRefusal === 'bank_entry' && voidRefusalEntry && undoableBankEntry(voidRefusalEntry)"
+          type="button"
+          class="inline-flex min-h-11 items-center gap-1 font-semibold text-brand-700 underline disabled:opacity-50"
+          :disabled="undoBusy"
+          data-testid="void-refused-undo"
+          @click="handleUndoBankEntry(voidRefusalEntry)"
+        >
+          <Undo2 class="h-4 w-4" />
+          {{ t('admin.accounting.bankUndo.action') }}
+        </button>
+        <RouterLink v-else :to="VOID_REFUSALS[voidRefusal].to" class="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">
           {{ t(VOID_REFUSALS[voidRefusal].link) }}
         </RouterLink>
       </p>
@@ -1032,7 +1066,7 @@ function formatNOK(amount: number): string {
                     <Send class="h-4 w-4" />
                   </button>
                   <button
-                    v-if="entry.status === 'draft'"
+                    v-if="entry.status === 'draft' && !entry.bank_row_id"
                     class="text-gray-500 hover:text-red-700 disabled:opacity-50"
                     :disabled="deleteDraftMutation.isPending.value"
                     :title="t('admin.accounting.journal.deleteDraft')"
@@ -1041,7 +1075,19 @@ function formatNOK(amount: number): string {
                     <Trash2 class="h-4 w-4" />
                   </button>
                   <button
-                    v-if="entry.status === 'posted'"
+                    v-if="undoableBankEntry(entry)"
+                    type="button"
+                    class="inline-flex h-11 w-11 items-center justify-center rounded-md text-red-600 hover:bg-red-50 hover:text-red-800 disabled:opacity-50"
+                    :disabled="undoBusy"
+                    :title="t('admin.accounting.bankUndo.action')"
+                    :aria-label="t('admin.accounting.bankUndo.action')"
+                    :data-testid="`undo-bank-entry-${entry.id}`"
+                    @click="handleUndoBankEntry(entry)"
+                  >
+                    <Undo2 class="h-4 w-4" />
+                  </button>
+                  <button
+                    v-else-if="entry.status === 'posted'"
                     class="text-red-600 hover:text-red-800 disabled:opacity-50"
                     :disabled="voidMutation.isPending.value"
                     :title="t('admin.accounting.journal.void')"
@@ -1058,6 +1104,19 @@ function formatNOK(amount: number): string {
                 <p v-if="entry.automatic" class="mb-3">
                   <AutomaticEntryBadge />
                 </p>
+                <div v-if="canBook && undoableBankEntry(entry)" class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <p class="text-sm text-gray-600">{{ t('admin.accounting.bankUndo.hint') }}</p>
+                  <button
+                    type="button"
+                    class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-red-300 bg-white px-4 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 sm:w-auto"
+                    :disabled="undoBusy"
+                    :data-testid="`undo-bank-entry-panel-${entry.id}`"
+                    @click="handleUndoBankEntry(entry)"
+                  >
+                    <Undo2 class="h-4 w-4" />
+                    {{ t('admin.accounting.bankUndo.action') }}
+                  </button>
+                </div>
                 <div v-if="entry.lines?.length">
                   <table class="min-w-full text-sm">
                     <thead>
