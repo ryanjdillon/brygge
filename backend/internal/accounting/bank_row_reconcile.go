@@ -1117,13 +1117,15 @@ func (s *Service) unassignBankRow( //nolint:gocognit,cyclop,funlen // reverses e
 	}
 
 	var drafts []string
-	for _, e := range entries {
+	for i, e := range entries {
 		switch e.Status {
 		case "posted":
 			if _, err := voidJournalEntryTx(ctx, tx, clubID, e.ID, actorID); err != nil {
-				// A concurrent unassign of a sibling row voided it first
-				// (the status above was read before the row lock).
+				// Voided meanwhile (a manual void before the bank guard
+				// existed): nothing to reverse, and it is not reported as
+				// reversed.
 				if errors.Is(err, ErrEntryNotPosted) {
+					entries[i].Status = "voided"
 					continue
 				}
 				if errors.Is(err, ErrReferencePeriod) {
@@ -1150,7 +1152,8 @@ func (s *Service) unassignBankRow( //nolint:gocognit,cyclop,funlen // reverses e
 		    SET journal_entry_id = NULL, invoice_id = NULL, auto_matched = false, refund_paired_with = NULL,
 		        auto_declined_at = now()
 		  WHERE club_id = $1
-		    AND (id = ANY($2::uuid[]) OR journal_entry_id = ANY($3::uuid[]))
+		    AND id = ANY($2::uuid[])
+		    AND (journal_entry_id IS NULL OR journal_entry_id = ANY($3::uuid[]))
 		RETURNING id::text`,
 		clubID, rowIDs, entryIDs,
 	)
@@ -1178,6 +1181,11 @@ func (s *Service) unassignBankRow( //nolint:gocognit,cyclop,funlen // reverses e
 		return res, err
 	}
 	res.ReleasedVippsRowIDs = released.rowIDs
+	// Before the draft delete: stripe_payouts.journal_entry_id has no ON
+	// DELETE action, so a draft payout bilag must be unlinked first.
+	if res.StripePayoutReleased, err = releaseStripePayoutTx(ctx, tx, clubID, entryIDs); err != nil {
+		return res, err
+	}
 	if len(drafts) > 0 {
 		if _, err := tx.Exec(ctx,
 			`DELETE FROM journal_entries
@@ -1186,9 +1194,6 @@ func (s *Service) unassignBankRow( //nolint:gocognit,cyclop,funlen // reverses e
 		); err != nil {
 			return res, fmt.Errorf("delete draft bilag: %w", err)
 		}
-	}
-	if res.StripePayoutReleased, err = releaseStripePayoutTx(ctx, tx, clubID, entryIDs); err != nil {
-		return res, err
 	}
 	reopen := slices.Concat(released.invoiceIDs, rowInvoiceIDs)
 	if priorInvoiceID != "" {

@@ -480,7 +480,7 @@ The faktura assigns of a bank row (assign-invoice, assign-invoice-multi) and of 
 
 ### «Angre bilag» refusals (`POST /accounting/bank-rows/{rowID}/unassign`, BRY-735, no column)
 
-The undo of a booked bank row answers 409 with one of these as `code` and a Norwegian `error` (`accounting.BankUndoRefusal`, ACC-22); nothing is changed. `GET /accounting/bank-rows/{rowID}/unassign-preview` reports the same code as `refusal_code` (with `refusal`) in a 200, and both answer 409 `not_booked` for a row with no bilag.
+The undo of a booked bank row answers 409 with one of these as `code` and a Norwegian `error` (`accounting.BankUndoRefusal`, ACC-22); nothing is changed. `GET /accounting/bank-rows/{rowID}/unassign-preview` reports the same code as `refusal_code` (with `refusal`) in a 200, and both answer 409 `not_booked` for a row with no bilag. Any other failure is 500 `internal error` (logged).
 
 | Code | Meaning |
 |---|---|
@@ -490,6 +490,8 @@ The undo of a booked bank row answers 409 with one of these as `code` and a Norw
 | `provider_entry` | The bilag also books a card refund (`payment_refunds`) or a non-payout Stripe balance transaction |
 | `faktura_credit` | A faktura the undo would reopen has a live credit note (`credits_invoice_id`) |
 | `faktura_refund` | A faktura the undo would reopen has a card refund (`refund_documents`) |
+| `faktura_membership` | A faktura the undo would reopen is a join faktura (`purpose = 'membership_join'`): its payment granted the membership, and there is no safe revoke |
+| `row_changed` | Under the row lock the row no longer carries the bilag read before (another undo or a rebooking won); reload and try again |
 
 ### Stripe dismissal reasons (`stripe_balance_transactions.dismissed_reason`, no CHECK)
 

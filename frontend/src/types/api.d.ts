@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * «Angre bilag»: reverse a booked bank row's bilag and put the row back in Tildel (treasurer/admin, fresh TOTP)
-         * @description One transaction: each posted bilag gets a reversing bilag in its own (open) period and stays in the ledger; a draft is deleted. The row, its faktura siblings, rows on the same bilag and the other row of a refund pair are released and declined for the automatic booking. Fakturas the bilag settled read as unpaid, supplier invoices linked to it wait for a payment again, and a Stripe payout clearing is released. 200 what was undone; 404 no such row; 409 with a `code`: `not_booked`, `period_closed`, `reference_period`, `power_round`, `faktura_credit`, `faktura_refund`, `provider_entry` (nothing changed).
+         * @description One transaction: each posted bilag gets a reversing bilag in its own (open) period and stays in the ledger; a draft is deleted. The row, its faktura siblings, rows on the same bilag and the other row of a refund pair are released and declined for the automatic booking. Fakturas the bilag settled read as unpaid, supplier invoices linked to it wait for a payment again, and a Stripe payout clearing is released. 200 what was undone; 404 no such row; 409 with a `code`: `not_booked`, `period_closed`, `reference_period`, `power_round`, `faktura_credit`, `faktura_refund`, `faktura_membership`, `provider_entry`, `row_changed` (nothing changed).
          */
         post: operations["admin-undo-bank-row"];
         delete?: never;
@@ -3838,7 +3838,7 @@ export interface components {
              * @description Set when the undo would be refused; nothing can be undone then
              * @enum {string}
              */
-            refusal_code?: "period_closed" | "reference_period" | "power_round" | "faktura_credit" | "faktura_refund" | "provider_entry";
+            refusal_code?: "period_closed" | "reference_period" | "power_round" | "faktura_credit" | "faktura_refund" | "faktura_membership" | "provider_entry" | "row_changed";
             rows: components["schemas"]["BankUndoRow"][] | null;
             /** @description A Stripe payout clearing is released */
             stripe_payout: boolean;

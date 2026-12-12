@@ -68,7 +68,7 @@ function onCancel() {
       v-if="store.current?.details && store.current.details.length"
       class="mt-3 max-h-40 overflow-y-auto rounded-md bg-gray-50 p-2 text-xs text-gray-700"
     >
-      <li v-for="(d, i) in store.current.details" :key="i" class="truncate">{{ d }}</li>
+      <li v-for="(d, i) in store.current.details" :key="i" class="break-words">{{ d }}</li>
     </ul>
 
     <label

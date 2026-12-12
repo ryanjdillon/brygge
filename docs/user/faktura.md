@@ -618,7 +618,8 @@ The dialog says why instead, and nothing changes, when:
 - the bilag is in a reference year and is not a cost;
 - a power billing round counts the payment as power cost. Remove the row from the draft round under **Strøm** first; a round that is issued cannot change, so correct with a new bilag;
 - the bilag also books a card payment or refund. Undo that from the Stripe row;
-- a faktura it paid has a credit note or a card refund. Correct with a new bilag.
+- a faktura it paid has a credit note or a card refund. Correct with a new bilag;
+- a faktura it paid is a membership application (innmelding), whose payment made the person a member. Correct with a new bilag.
 
 A payment back of credit (**Betalt tilbake**) is not linked to its bank row: undoing that row's bilag does not reopen the credit.
 
