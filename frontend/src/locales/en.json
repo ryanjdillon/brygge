@@ -2955,7 +2955,8 @@
         "back": "Back",
         "submit": "Confirm",
         "attached": "The voucher is posted with the attachment.",
-        "attachFailed": "The voucher is posted, but the file was not attached. Attach it from the voucher. | The voucher is posted, but the file was not attached. Attach it from the voucher. | {count} vouchers are posted without the file. Attach it from each voucher."
+        "attachFailed": "The voucher is posted, but the file was not attached. Attach it from the voucher. | The voucher is posted, but the file was not attached. Attach it from the voucher. | {count} vouchers are posted without the file. Attach it from each voucher.",
+        "noVoucherReference": "A voucher in a reference year takes no attachment."
       },
       "supplierGroup": {
         "count": "No rows | {count} row | {count} rows",

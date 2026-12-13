@@ -814,24 +814,31 @@ async function doAssignInvoice(
   if (!booked) return
   potentialOpen.value = false
 }
-// Posts the bilag (or bilags) for the chosen account and returns the ids of
-// the entries it made, so the voucher can follow. Null when nothing was
-// posted. Called only from the confirm step (BRY-763).
-async function doAssignAccount(rowId: string, accountCode: string, k: 'expense' | 'revenue'): Promise<string[] | null> {
+// Posts the bilag (or bilags) for the chosen account and adds the id of each
+// new entry to `out` as soon as it exists, so the voucher follows every
+// bilag that was posted, even when a later row fails. Called only from the
+// confirm step (BRY-763).
+async function doAssignAccount(
+  rowId: string,
+  accountCode: string,
+  k: 'expense' | 'revenue',
+  out: string[],
+): Promise<void> {
   const description = bilagDescription.value || undefined
   if (activeSource.value === 'vipps') {
     let res: { entry_id: string; already_reconciled: boolean } | undefined
     try {
       res = await vBilag.mutateAsync({ rowId, accountCode, description })
     } catch (e) {
-      if (refusedAsReference(e)) return null
+      if (refusedAsReference(e)) return
       throw e
     }
     accountPickerOpen.value = false
     // An already booked charge made no new bilag: its voucher is not ours to set.
-    return res && !res.already_reconciled && res.entry_id ? [res.entry_id] : []
+    if (res && !res.already_reconciled && res.entry_id) out.push(res.entry_id)
+    return
   }
-  if (assignBlockedReason.value) return null
+  if (assignBlockedReason.value) return
   const groupIds = groupRowIds.value
   if (groupIds) {
     let res: { journal_entry_id: string } | undefined
@@ -839,40 +846,47 @@ async function doAssignAccount(rowId: string, accountCode: string, k: 'expense' 
       res = await assignAccountGroup.mutateAsync({ rowIds: groupIds, accountCode, description })
     } catch (e) {
       if (!refusedAsProviderPayout(e) && !refusedAsReference(e)) throw e
-      return null
+      return
     }
     accountPickerOpen.value = false
     unselect(groupIds)
-    return res?.journal_entry_id ? [res.journal_entry_id] : []
+    if (res?.journal_entry_id) out.push(res.journal_entry_id)
+    return
   }
   // Booking alone is confirmed only once the partners have been shown:
   // the explicit "alone" choice, or the bulk acknowledgement.
   const confirmAlone = singlePick.value ? partnerChoice.value === 'alone' : ackSeparate.value
   const targetIds = pickerRows.value.map((r) => r.id)
-  const entryIds: string[] = []
   let booked = 0
   try {
     for (const id of targetIds) {
       const res = await assignAccount.mutateAsync({ rowId: id, accountCode, kind: k, description, confirmAlone })
       booked++
-      if (res?.journal_entry_id) entryIds.push(res.journal_entry_id)
+      if (res?.journal_entry_id) out.push(res.journal_entry_id)
     }
   } catch (e) {
-    if (refusedAsProviderPayout(e) || refusedAsReference(e)) return entryIds.length ? entryIds : null
+    // The rows booked before the failure keep their bilags. Take them out
+    // of the picker and the selection, so Bekreft never sends them again,
+    // and go back to the account list for the rest.
+    if (booked > 0) {
+      unselect(targetIds.slice(0, booked))
+      pickerRows.value = pickerRows.value.slice(booked)
+      accountPickerRowId.value = pickerRows.value[0]?.id ?? null
+      pendingAccount.value = null
+      refetchBankRows()
+    }
+    if (refusedAsProviderPayout(e) || refusedAsReference(e)) return
     if (!isHasPartnerError(e)) throw e
     // The list was stale: a partner appeared since it loaded. Show the
-    // choice again for what is left; the rows already booked keep their
-    // bilags and get the voucher.
+    // choice again for what is left.
     refetchBankRows()
-    pickerRows.value = pickerRows.value.slice(booked)
     pendingAccount.value = null
     await loadPickerPartners()
     partnerNotice.value = t('admin.bankReconcile.partners.stale', { booked }, booked)
-    return entryIds
+    return
   }
   accountPickerOpen.value = false
   unselect(targetIds)
-  return entryIds
 }
 
 // ── Confirm before posting (BRY-763) ─────────────────────────
@@ -885,14 +899,24 @@ const voucherFile = ref<File | null>(null)
 const voucherError = ref('')
 const confirming = ref(false)
 const vippsPickerCharge = ref<VippsCharge | null>(null)
-const VOUCHER_MAX_BYTES = 10 << 20
+// The server caps the whole multipart body at 10 MiB; leave room for the
+// form's own bytes.
+const VOUCHER_MAX_BYTES = (10 << 20) - (64 << 10)
 
 watch(accountPickerOpen, (open) => {
-  if (open) return
-  pendingAccount.value = null
+  if (!open) pendingAccount.value = null
+})
+// Leaving the confirm step drops the file: a reopened step shows an empty
+// file field, so it must not keep a file the treasurer cannot see.
+watch(pendingAccount, (acc) => {
+  if (acc) return
   voucherFile.value = null
   voucherError.value = ''
 })
+// A reference year's bilag takes no voucher (ACC-15), so the step offers none.
+const voucherAllowed = computed(
+  () => activeSource.value === 'vipps' || !pickerRows.value.some((r) => r.reference_period),
+)
 
 // The step-up comes at click time, before the confirm step shows.
 async function chooseAccount(code: string, name: string) {
@@ -948,12 +972,14 @@ async function confirmBooking() {
   const acc = pendingAccount.value
   const rowId = accountPickerRowId.value
   if (!acc || !rowId || confirming.value) return
-  const file = voucherFile.value
+  const file = voucherAllowed.value ? voucherFile.value : null
   confirming.value = true
+  const entryIds: string[] = []
   try {
-    const entryIds = await doAssignAccount(rowId, acc.code, accountPickerKind.value)
-    if (entryIds?.length && file) await attachVoucher(entryIds, file)
+    await doAssignAccount(rowId, acc.code, accountPickerKind.value, entryIds)
   } finally {
+    // Also after a failure: the bilags posted before it get the file.
+    if (entryIds.length && file) await attachVoucher(entryIds, file)
     confirming.value = false
   }
 }
@@ -1742,19 +1768,24 @@ async function doUnassign(rowId: string) {
         <p v-if="confirmSeparate" class="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800" data-testid="bilag-confirm-separate">
           {{ t('admin.bankReconcile.confirm.separate', { count: confirmRows.length }) }}
         </p>
-        <label class="mt-4 block text-xs font-semibold text-gray-700" for="bilag-voucher">
-          {{ t('admin.bankReconcile.confirm.voucher') }}
-        </label>
-        <input
-          id="bilag-voucher"
-          type="file"
-          accept="application/pdf,image/jpeg,image/png,image/webp,image/heic"
-          class="mt-1 block min-h-11 w-full text-sm file:mr-3 file:min-h-11 file:rounded-md file:border-0 file:bg-gray-100 file:px-3 file:text-sm file:font-semibold file:text-gray-700"
-          data-testid="bilag-confirm-file"
-          @change="onVoucherPicked"
-        />
-        <p class="mt-1 text-xs text-gray-500">{{ t('admin.bankReconcile.confirm.voucherHint') }}</p>
-        <p v-if="voucherError" class="mt-1 text-xs text-rose-700">{{ voucherError }}</p>
+        <p v-if="!voucherAllowed" class="mt-4 text-xs text-gray-600" data-testid="bilag-confirm-no-voucher">
+          {{ t('admin.bankReconcile.confirm.noVoucherReference') }}
+        </p>
+        <template v-else>
+          <label class="mt-4 block text-xs font-semibold text-gray-700" for="bilag-voucher">
+            {{ t('admin.bankReconcile.confirm.voucher') }}
+          </label>
+          <input
+            id="bilag-voucher"
+            type="file"
+            accept="application/pdf,image/jpeg,image/png,image/webp,image/heic"
+            class="mt-1 block min-h-11 w-full text-sm file:mr-3 file:min-h-11 file:rounded-md file:border-0 file:bg-gray-100 file:px-3 file:text-sm file:font-semibold file:text-gray-700"
+            data-testid="bilag-confirm-file"
+            @change="onVoucherPicked"
+          />
+          <p class="mt-1 text-xs text-gray-500">{{ t('admin.bankReconcile.confirm.voucherHint') }}</p>
+          <p v-if="voucherError" class="mt-1 text-xs text-rose-700">{{ voucherError }}</p>
+        </template>
       </div>
       <template v-else>
         <label class="block text-xs font-semibold text-gray-700">{{ t('admin.bankReconcile.bilagDescriptionLabel') }}</label>
@@ -1817,7 +1848,7 @@ async function doUnassign(rowId: string) {
                 <button
                   type="button"
                   :disabled="!!assignBlockedReason"
-                  class="rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40"
+                  class="min-h-11 shrink-0 rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40"
                   :data-testid="`assign-group-${a.code}`"
                   @click="chooseAccount(a.code, a.name)"
                 >
@@ -1870,7 +1901,7 @@ async function doUnassign(rowId: string) {
                 <button
                   type="button"
                   :disabled="!!assignBlockedReason"
-                  class="rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40"
+                  class="min-h-11 shrink-0 rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40"
                   @click="chooseAccount(sug.code, sug.name)"
                 >
                   {{ t('admin.bankReconcile.assign') }}
@@ -1889,7 +1920,7 @@ async function doUnassign(rowId: string) {
               <button
                 type="button"
                 :disabled="!!assignBlockedReason"
-                class="rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40"
+                class="min-h-11 shrink-0 rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40"
                 :data-testid="`assign-account-${a.code}`"
                 @click="chooseAccount(a.code, a.name)"
               >

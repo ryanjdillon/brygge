@@ -2030,7 +2030,8 @@
         "back": "Terug",
         "submit": "Bevestigen",
         "attached": "Het boekstuk is geboekt met de bijlage.",
-        "attachFailed": "Het boekstuk is geboekt, maar het bestand is niet toegevoegd. Voeg het toe vanuit het boekstuk. | Het boekstuk is geboekt, maar het bestand is niet toegevoegd. Voeg het toe vanuit het boekstuk. | {count} boekstukken zijn geboekt zonder het bestand. Voeg het toe vanuit elk boekstuk."
+        "attachFailed": "Het boekstuk is geboekt, maar het bestand is niet toegevoegd. Voeg het toe vanuit het boekstuk. | Het boekstuk is geboekt, maar het bestand is niet toegevoegd. Voeg het toe vanuit het boekstuk. | {count} boekstukken zijn geboekt zonder het bestand. Voeg het toe vanuit elk boekstuk.",
+        "noVoucherReference": "Een boekstuk in een referentiejaar krijgt geen bijlage."
       },
       "supplierGroup": {
         "count": "Geen regels | {count} regel | {count} regels",

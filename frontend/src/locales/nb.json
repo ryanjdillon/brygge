@@ -2951,7 +2951,8 @@
         "back": "Tilbake",
         "submit": "Bekreft",
         "attached": "Bilaget er bokført med vedlegget.",
-        "attachFailed": "Bilaget er bokført, men vedlegget ble ikke lagt ved. Legg det ved fra bilaget. | Bilaget er bokført, men vedlegget ble ikke lagt ved. Legg det ved fra bilaget. | {count} bilag er bokført uten vedlegget. Legg det ved fra hvert bilag."
+        "attachFailed": "Bilaget er bokført, men vedlegget ble ikke lagt ved. Legg det ved fra bilaget. | Bilaget er bokført, men vedlegget ble ikke lagt ved. Legg det ved fra bilaget. | {count} bilag er bokført uten vedlegget. Legg det ved fra hvert bilag.",
+        "noVoucherReference": "Et bilag i et referanseår tar ikke vedlegg."
       },
       "supplierGroup": {
         "count": "Ingen rader | {count} rad | {count} rader",
