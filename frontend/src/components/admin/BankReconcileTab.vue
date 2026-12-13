@@ -726,7 +726,7 @@ async function loadMultiInvoice() {
   }
 }
 async function doAssignMultiInvoice(inv: InvoiceSuggestion) {
-  const rowIds = [...selectedIds.value]
+  const rowIds = selectedRows.value.map((r) => r.id)
   const alias = payerAliasFields(multiAlias.value, multiAliasOffered.value, multiRemember.value, inv)
   const booked = await refusedAsImported(() =>
     bookRemembering(alias, (a) => assignMultiInvoice.mutateAsync({ rowIds, invoiceId: inv.invoice_id, alias: a })),
