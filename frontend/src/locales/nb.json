@@ -2937,6 +2937,21 @@
           "period_closed": "Regnskapsåret er lukket.",
           "period_locked": "Regnskapsåret er låst."
         }
+      },
+      "confirm": {
+        "title": "Kontroller bilaget",
+        "account": "Konto",
+        "description": "Beskrivelse",
+        "net": "Netto",
+        "rows": "Ingen rader | {count} rad kobles til bilaget | {count} rader kobles til bilaget",
+        "separate": "Radene er ikke én gruppe: hver av de {count} radene får sitt eget bilag på denne kontoen.",
+        "voucher": "Faktura eller kvittering (valgfritt)",
+        "voucherHint": "PDF eller bilde, høyst 10 MB. Filen legges ved bilaget.",
+        "fileTooLarge": "Filen er større enn 10 MB.",
+        "back": "Tilbake",
+        "submit": "Bekreft",
+        "attached": "Bilaget er bokført med vedlegget.",
+        "attachFailed": "Bilaget er bokført, men vedlegget ble ikke lagt ved. Legg det ved fra bilaget. | Bilaget er bokført, men vedlegget ble ikke lagt ved. Legg det ved fra bilaget. | {count} bilag er bokført uten vedlegget. Legg det ved fra hvert bilag."
       }
     },
     "sidebarTitle": "Adminportal",

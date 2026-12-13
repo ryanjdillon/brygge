@@ -94,6 +94,8 @@ vi.mock('@/composables/useBankReconcile', async () => {
   }
 })
 
+vi.mock('@/composables/useFreshTotp', () => ({ useFreshTotp: () => ({ ensureFreshTotp: async () => true }) }))
+
 vi.mock('@/composables/useAccounting', () => ({
   useFiscalPeriods: () => ({ data: ref([]) }),
   useAccountsList: () => ({
@@ -247,6 +249,8 @@ describe('BankReconcileTab reference years', () => {
     await wrapper.get('[data-testid="bank-row-reference-book"]').trigger('click')
     await flushPromises()
     await wrapper.get('[data-testid="assign-account-6200"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="bilag-confirm-submit"]').trigger('click')
     await flushPromises()
     expect(toastError).toHaveBeenCalledWith('admin.accounting.referencePeriod', 10000)
   })

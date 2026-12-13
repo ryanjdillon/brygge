@@ -386,7 +386,7 @@ export function useVippsChargeMutations() {
 
   const bilag = useMutation({
     mutationFn: ({ rowId, accountCode, description }: { rowId: string; accountCode: string; description?: string }) =>
-      useApi().fetchApi(`${CBASE}/${rowId}/assign-account`, {
+      useApi().fetchApi<{ entry_id: string; already_reconciled: boolean }>(`${CBASE}/${rowId}/assign-account`, {
         method: 'POST',
         body: JSON.stringify({ account_code: accountCode, description }),
       }),
@@ -566,7 +566,7 @@ export function useReconcileMutations() {
       description?: string
       confirmAlone?: boolean
     }) =>
-      useApi().fetchApi(`${BASE}/${rowId}/assign-account`, {
+      useApi().fetchApi<{ journal_entry_id: string }>(`${BASE}/${rowId}/assign-account`, {
         method: 'POST',
         body: JSON.stringify({ account_code: accountCode, kind, description, confirm_alone: !!confirmAlone }),
       }),
@@ -576,7 +576,7 @@ export function useReconcileMutations() {
   // Rows that belong together, booked as one bilag for their net.
   const assignAccountGroup = useMutation({
     mutationFn: ({ rowIds, accountCode, description }: { rowIds: string[]; accountCode: string; description?: string }) =>
-      useApi().fetchApi(`${BASE}/assign-account-group`, {
+      useApi().fetchApi<{ journal_entry_id: string }>(`${BASE}/assign-account-group`, {
         method: 'POST',
         body: JSON.stringify({ row_ids: rowIds, account_code: accountCode, description }),
       }),

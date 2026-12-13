@@ -336,6 +336,18 @@ export function useUploadJournalAttachment() {
   })
 }
 
+// Attaches a voucher to a posted bilag through the money-gated route. The
+// server adds it only where the bilag has none (409 entry_has_voucher
+// otherwise). Lag bilag in Tildel uses it right after it posts (BRY-763).
+export function attachPostedVoucher(entryId: string, file: File): Promise<{ attachment_url: string }> {
+  const form = new FormData()
+  form.append('file', file)
+  return apiFetch<{ attachment_url: string }>(`${BASE}/journal/${entryId}/attachment/posted`, {
+    method: 'POST',
+    body: form,
+  })
+}
+
 export function fetchJournalAttachmentUrl(entryId: string): Promise<string> {
   return apiFetch<{ url: string }>(`${BASE}/journal/${entryId}/attachment`).then(r => r.url)
 }

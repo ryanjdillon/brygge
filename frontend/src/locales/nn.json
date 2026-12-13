@@ -2821,6 +2821,21 @@
           "period_closed": "Rekneskapsåret er lukka.",
           "period_locked": "Rekneskapsåret er låst."
         }
+      },
+      "confirm": {
+        "title": "Kontroller bilaget",
+        "account": "Konto",
+        "description": "Skildring",
+        "net": "Netto",
+        "rows": "Ingen rader | {count} rad vert kopla til bilaget | {count} rader vert kopla til bilaget",
+        "separate": "Radene er ikkje éi gruppe: kvar av dei {count} radene får sitt eige bilag på denne kontoen.",
+        "voucher": "Faktura eller kvittering (valfritt)",
+        "voucherHint": "PDF eller bilete, høgst 10 MB. Fila vert lagd ved bilaget.",
+        "fileTooLarge": "Fila er større enn 10 MB.",
+        "back": "Tilbake",
+        "submit": "Stadfest",
+        "attached": "Bilaget er bokført med vedlegget.",
+        "attachFailed": "Bilaget er bokført, men vedlegget vart ikkje lagt ved. Legg det ved frå bilaget. | Bilaget er bokført, men vedlegget vart ikkje lagt ved. Legg det ved frå bilaget. | {count} bilag er bokførte utan vedlegget. Legg det ved frå kvart bilag."
       }
     },
     "sidebarTitle": "Adminportal",

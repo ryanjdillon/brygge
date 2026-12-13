@@ -33,6 +33,9 @@ const { icon, rows, partners, assignAccount, assignAccountGroup } = vi.hoisted((
   }
 })
 
+// Choosing an account opens the confirm step after the step-up (BRY-763).
+vi.mock('@/composables/useFreshTotp', () => ({ useFreshTotp: () => ({ ensureFreshTotp: async () => true }) }))
+
 vi.mock('lucide-vue-next', () => ({
   ArrowDownLeft: icon,
   ArrowUpRight: icon,
@@ -117,6 +120,14 @@ async function openPickerFor(rowId: string) {
   return wrapper
 }
 
+// Picks an account and confirms the booking.
+async function book(wrapper: Awaited<ReturnType<typeof openPickerFor>>, testid: string) {
+  await wrapper.get(`[data-testid="${testid}"]`).trigger('click')
+  await flushPromises()
+  await wrapper.get('[data-testid="bilag-confirm-submit"]').trigger('click')
+  await flushPromises()
+}
+
 describe('BankReconcileTab partner rows', () => {
   beforeEach(() => {
     assignAccount.mutateAsync.mockReset()
@@ -142,7 +153,7 @@ describe('BankReconcileTab partner rows', () => {
 
     await wrapper.get('[data-testid="partner-option-alone"]').setValue(true)
     expect(wrapper.get('[data-testid="assign-account-3900"]').attributes('disabled')).toBeUndefined()
-    await wrapper.get('[data-testid="assign-account-3900"]').trigger('click')
+    await book(wrapper, 'assign-account-3900')
     expect(assignAccount.mutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ rowId: 'in', accountCode: '3900', confirmAlone: true }),
     )
@@ -158,7 +169,7 @@ describe('BankReconcileTab partner rows', () => {
     expect(group.text()).not.toContain('1920')
     expect(wrapper.text()).toContain('admin.bankReconcile.partners.groupAccountsHint')
 
-    await wrapper.get('[data-testid="assign-group-2050"]').trigger('click')
+    await book(wrapper, 'assign-group-2050')
     expect(assignAccountGroup.mutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ rowIds: ['in', 'out'], accountCode: '2050' }),
     )
@@ -171,7 +182,7 @@ describe('BankReconcileTab partner rows', () => {
 
     expect(wrapper.find('[data-testid="partner-choice"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="partner-choice-required"]').exists()).toBe(false)
-    await wrapper.get('[data-testid="assign-account-3900"]').trigger('click')
+    await book(wrapper, 'assign-account-3900')
     expect(assignAccount.mutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ rowId: 'in', confirmAlone: false }),
     )
@@ -188,7 +199,7 @@ describe('BankReconcileTab partner rows', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="partner-group-banner"]').exists()).toBe(true)
-    await wrapper.get('[data-testid="assign-group-2050"]').trigger('click')
+    await book(wrapper, 'assign-group-2050')
     expect(assignAccountGroup.mutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ rowIds: ['out', 'in'], accountCode: '2050' }),
     )
@@ -215,7 +226,7 @@ describe('BankReconcileTab partner rows', () => {
 
     await wrapper.get('[data-testid="partner-ack-separate"]').setValue(true)
     expect(wrapper.get('[data-testid="assign-group-2050"]').attributes('disabled')).toBeUndefined()
-    await wrapper.get('[data-testid="assign-group-2050"]').trigger('click')
+    await book(wrapper, 'assign-group-2050')
     expect(assignAccountGroup.mutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ rowIds: ['out', 'in'], accountCode: '2050' }),
     )
@@ -257,8 +268,7 @@ describe('BankReconcileTab partner rows', () => {
       await flushPromises()
 
       expect(wrapper.find('[data-testid="partner-group-banner"]').exists()).toBe(false)
-      await wrapper.get('[data-testid="assign-account-6300"]').trigger('click')
-      await flushPromises()
+      await book(wrapper, 'assign-account-6300')
       expect(assignAccountGroup.mutateAsync).not.toHaveBeenCalled()
       expect(assignAccount.mutateAsync).toHaveBeenCalledTimes(1)
       expect(assignAccount.mutateAsync).toHaveBeenCalledWith(
