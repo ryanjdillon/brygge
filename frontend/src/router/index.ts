@@ -1,4 +1,10 @@
-import { createRouter, createWebHistory, type RouteLocationNormalized, type RouteRecordRaw } from 'vue-router'
+import {
+  createRouter,
+  createWebHistory,
+  type RouteLocationNormalized,
+  type RouteRecordRaw,
+  type RouterScrollBehavior,
+} from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { canOpenAdminRoute } from '@/lib/adminAccess'
 import { APPLICANT_COMPLETE_PATH, isApplicantOnly } from '@/lib/applicantAccess'
@@ -564,9 +570,23 @@ const routes: RouteRecordRaw[] = [
   },
 ]
 
+/**
+ * Where the window scrolls after a navigation. Back and forward return to
+ * the saved position, a hash scrolls to its element, and a new path opens
+ * at the top, so a side-menu link never opens a page scrolled far down. A
+ * change of the query only (a tab, a filter) keeps the position.
+ */
+export const scrollBehavior: RouterScrollBehavior = (to, from, savedPosition) => {
+  if (savedPosition) return savedPosition
+  if (to.hash) return { el: to.hash }
+  if (to.path === from.path) return false
+  return { top: 0 }
+}
+
 export const router = createRouter({
   history: createWebHistory(),
   routes,
+  scrollBehavior,
 })
 
 export async function guardRoute(to: RouteLocationNormalized) {
