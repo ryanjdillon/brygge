@@ -292,6 +292,11 @@ function toggleSelect(id: string) {
 function clearSelection() {
   selectedIds.value = new Set()
 }
+// Untick only the booked rows, so ticks made for other rows survive.
+function unselect(ids: Iterable<string>) {
+  const drop = new Set(ids)
+  selectedIds.value = new Set([...selectedIds.value].filter((id) => !drop.has(id)))
+}
 
 function focusRow(id: string) {
   focusedRowId.value = focusedRowId.value === id ? null : id
@@ -433,7 +438,10 @@ function openAccountPicker(row: BankRowSummary) {
   accountPickerKind.value = row.amount < 0 ? 'expense' : 'revenue'
   accountPickerSearch.value = ''
   bilagDescription.value = row.description ?? ''
-  pickerRows.value = selectedRows.value.length > 1 ? [...selectedRows.value] : [row]
+  // The ticked rows form the bilag only when the pressed row is one of them.
+  // Otherwise a stale selection would be booked under this row's description.
+  const sel = selectedRows.value
+  pickerRows.value = sel.length > 1 && sel.some((r) => r.id === row.id) ? [...sel] : [row]
   accountPickerOpen.value = true
   void loadPickerPartners()
 }
@@ -759,15 +767,16 @@ async function doAssignAccount(rowId: string, accountCode: string, k: 'expense' 
     return
   }
   if (assignBlockedReason.value) return
-  if (groupRowIds.value) {
+  const groupIds = groupRowIds.value
+  if (groupIds) {
     try {
-      await assignAccountGroup.mutateAsync({ rowIds: groupRowIds.value, accountCode, description })
+      await assignAccountGroup.mutateAsync({ rowIds: groupIds, accountCode, description })
     } catch (e) {
       if (!refusedAsProviderPayout(e) && !refusedAsReference(e)) throw e
       return
     }
     accountPickerOpen.value = false
-    clearSelection()
+    unselect(groupIds)
     return
   }
   // Booking alone is confirmed only once the partners have been shown:
@@ -792,7 +801,7 @@ async function doAssignAccount(rowId: string, accountCode: string, k: 'expense' 
     return
   }
   accountPickerOpen.value = false
-  clearSelection()
+  unselect(targetIds)
 }
 
 // ── Par som overføring (BRY-672) ─────────────────────────────

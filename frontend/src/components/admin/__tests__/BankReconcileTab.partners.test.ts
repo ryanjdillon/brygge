@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { ref } from 'vue'
+import { computed, ref, type Ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { mountWithPlugins } from '@/test/test-utils'
 import BankReconcileTab from '@/components/admin/BankReconcileTab.vue'
@@ -57,7 +57,9 @@ vi.mock('@/composables/useBankReconcile', async () => {
     ...actual,
     fetchBankRowPartners: vi.fn(async (id: string) => partners[id] ?? []),
     useBankUnmatchedRows: () => ({ data: ref(rows), isLoading: ref(false) }),
-    useBankRowSuggestions: () => ({ data: ref(null) }),
+    useBankRowSuggestions: (id: Ref<string | null>) => ({
+      data: computed(() => (id.value === 'crane' ? { invoices: [], accounts: [] } : null)),
+    }),
     useBankUnmatchedCountsByYear: () => ({ data: ref({}) }),
     useMissingVippsSettlements: () => ({ data: ref([]) }),
     useReconcileMutations: () => ({
@@ -225,5 +227,46 @@ describe('BankReconcileTab partner rows', () => {
     await wrapper.get('[data-testid="partner-option-out"]').setValue(true)
     expect(wrapper.find('[data-testid="assign-group-1500"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="assign-group-1920"]').exists()).toBe(false)
+  })
+
+  it('books only the pressed row when the ticked rows do not include it (BRY-761)', async () => {
+    const crane = {
+      ...rows[0],
+      id: 'crane',
+      amount: -2339,
+      row_date: '2026-06-10',
+      reference: 'SYNcrane',
+      description: 'Synthetic crane hire',
+      partner_hint: undefined,
+    }
+    rows.push(crane as BankRowSummary)
+    // The ticked pair are each other's strong partners, so booking them
+    // would show the group banner.
+    partners.out = [{ ...partner('in', 1000, 'strong', -62000), row_date: '2026-09-02' }]
+    partners.in = [partner('out', -63000, 'strong', -62000)]
+    try {
+      const wrapper = mountWithPlugins(BankReconcileTab, { global: { stubs: { teleport: true } } })
+      const boxes = wrapper.findAll('input[type="checkbox"]')
+      await boxes[0].setValue(true)
+      await boxes[1].setValue(true)
+      const card = () => wrapper.findAll('li').find((li) => li.text().includes('Synthetic crane hire'))!
+      const button = (key: string) => card().findAll('button').find((b) => b.text().includes(key))!
+      await button('admin.bankReconcile.showSuggestions').trigger('click')
+      await flushPromises()
+      await button('admin.bankReconcile.lagBilag').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="partner-group-banner"]').exists()).toBe(false)
+      await wrapper.get('[data-testid="assign-account-6300"]').trigger('click')
+      await flushPromises()
+      expect(assignAccountGroup.mutateAsync).not.toHaveBeenCalled()
+      expect(assignAccount.mutateAsync).toHaveBeenCalledTimes(1)
+      expect(assignAccount.mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ rowId: 'crane', accountCode: '6300' }),
+      )
+      expect(wrapper.find('[data-testid="multi-select-bar"]').text()).toContain('2')
+    } finally {
+      rows.pop()
+    }
   })
 })
