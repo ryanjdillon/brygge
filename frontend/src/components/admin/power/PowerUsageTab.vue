@@ -6,17 +6,21 @@ import Modal from '@/components/ui/Modal.vue'
 import MemberSearch, { type MemberHit } from '@/components/members/MemberSearch.vue'
 import { ApiError } from '@/lib/apiClient'
 import { useCan } from '@/composables/useCan'
+import { useFeatures } from '@/composables/useFeatures'
 import { useToast } from '@/composables/useToast'
 import { useConfirm } from '@/stores/confirm'
 import {
   usePowerOutlets,
   usePowerUsage,
+  usePowerUsageAmounts,
   usePowerWrites,
   powerErrorKey,
   parseKWh,
   formatDateNo,
+  formatKr,
   todayISO,
   type PowerUsage,
+  type PowerUsageAmount,
   type UsageBilledFilter,
 } from '@/composables/usePower'
 
@@ -34,6 +38,24 @@ const filter = ref<UsageBilledFilter>('unbilled')
 const { data: page, isLoading, isError, refetch } = usePowerUsage(filter)
 const { data: outlets } = usePowerOutlets()
 const writes = usePowerWrites()
+
+// The amount column (BRY-760) is for the roles that see Avregning; the
+// server refuses the amounts to the others, the harbor master included.
+const { isEnabled } = useFeatures()
+const showAmounts = computed(() => can('money') && isEnabled('accounting'))
+const { data: amounts } = usePowerUsageAmounts(filter, showAmounts)
+const price = computed(() => amounts.value?.price ?? null)
+const amountByUsage = computed(() => new Map((amounts.value?.items ?? []).map((a) => [a.usage_id, a])))
+// A dash when there is no price or the reading has no faktura line yet.
+function amountText(id: string): string {
+  const a: PowerUsageAmount | undefined = amountByUsage.value.get(id)
+  return a?.amount == null ? '–' : formatKr(a.amount)
+}
+function estimated(id: string): boolean {
+  const a = amountByUsage.value.get(id)
+  return !!a && a.estimate && a.amount != null
+}
+const hasEstimate = computed(() => rows.value.some((u) => estimated(u.id)))
 
 const rows = computed(() => page.value?.items ?? [])
 const unbilledKWh = computed(() => rows.value.filter((r) => !r.invoice_id).reduce((s, r) => s + r.kwh, 0))
@@ -273,6 +295,20 @@ const filters: { value: UsageBilledFilter; key: string }[] = [
         </span>
       </div>
 
+      <div v-if="showAmounts && amounts" class="space-y-1 text-sm text-gray-700" data-testid="usage-price">
+        <p v-if="!price">{{ t('power.usage.priceNone') }}</p>
+        <p v-else>
+          {{
+            t(price.source === 'open_round' ? 'power.usage.priceOpen' : 'power.usage.priceLast', {
+              price: formatKr(price.unit_price),
+              from: formatDateNo(price.period_start),
+              to: formatDateNo(price.period_end),
+            })
+          }}
+        </p>
+        <p v-if="hasEstimate" class="text-xs text-gray-500">{{ t('power.usage.estimateNote') }}</p>
+      </div>
+
       <p v-if="isLoading" class="text-sm text-gray-500">{{ t('common.loading') }}…</p>
       <div v-else-if="isError" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-700">
         {{ t('power.loadFailed') }}
@@ -300,6 +336,12 @@ const filters: { value: UsageBilledFilter; key: string }[] = [
                 <p class="font-medium text-gray-900">{{ u.member_name }}</p>
                 <p class="text-sm text-gray-600">
                   {{ formatDateNo(u.reading_date) }} · {{ u.outlet_label }} · {{ kwh(u.kwh) }} kWh
+                </p>
+                <p v-if="showAmounts" class="text-sm tabular-nums text-gray-900" data-testid="usage-amount">
+                  {{ t('power.usage.amount') }}:
+                  <span v-if="estimated(u.id)" :title="t('power.usage.estimate')" data-testid="amount-estimate"
+                    >≈ </span
+                  >{{ amountText(u.id) }}
                 </p>
                 <p v-if="u.note" class="text-xs text-gray-500">{{ u.note }}</p>
               </div>
@@ -337,6 +379,9 @@ const filters: { value: UsageBilledFilter; key: string }[] = [
                 <th class="px-3 py-2">{{ t('power.member') }}</th>
                 <th class="px-3 py-2">{{ t('power.usage.outlet') }}</th>
                 <th class="px-3 py-2 text-right">kWh</th>
+                <th v-if="showAmounts" class="whitespace-nowrap px-3 py-2 text-right" data-testid="amount-header">
+                  {{ t('power.usage.amount') }}
+                </th>
                 <th class="px-3 py-2">{{ t('power.usage.status') }}</th>
                 <th v-if="canEdit" class="px-3 py-2">
                   <span class="sr-only">{{ t('power.usage.actions') }}</span>
@@ -360,6 +405,14 @@ const filters: { value: UsageBilledFilter; key: string }[] = [
                 </td>
                 <td class="px-3 py-2 text-right tabular-nums">
                   {{ kwh(u.kwh) }}
+                </td>
+                <td v-if="showAmounts" class="whitespace-nowrap px-3 py-2 text-right tabular-nums" data-testid="usage-amount">
+                  <span
+                    v-if="estimated(u.id)"
+                    :title="t('power.usage.estimate')"
+                    data-testid="amount-estimate"
+                    >≈ </span
+                  >{{ amountText(u.id) }}
                 </td>
                 <td class="px-3 py-2">
                   <span

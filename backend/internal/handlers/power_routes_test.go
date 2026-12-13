@@ -67,6 +67,8 @@ var powerAdminCalls = []powerRouteCall{
 	{http.MethodGet, "/admin/power/rounds/r-1/supplier-invoices", nil, false},
 	{http.MethodPut, "/admin/power/rounds/r-1/supplier-invoices", moneyRoles, true},
 	{http.MethodGet, "/admin/power/rounds/r-1/preview", nil, false},
+	// The reading amounts are for the roles that bill only (BRY-760).
+	{http.MethodGet, "/admin/power/usage/amounts", PowerAmountRoles, false},
 	{http.MethodPost, "/admin/power/rounds/r-1/issue", moneyRoles, true},
 }
 

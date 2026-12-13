@@ -7,6 +7,8 @@ export type PowerOutlet = components['schemas']['PowerOutlet']
 export type PowerAssignment = components['schemas']['PowerAssignment']
 export type PowerUsage = components['schemas']['PowerUsage']
 export type PowerUsageCreated = components['schemas']['PowerUsageCreatedResponse']
+export type PowerUsageAmounts = components['schemas']['PowerUsageAmountsResponse']
+export type PowerUsageAmount = components['schemas']['PowerUsageAmount']
 export type UsageBilledFilter = 'unbilled' | 'billed' | ''
 export type PowerSettings = components['schemas']['PowerSettings']
 export type PowerRound = components['schemas']['PowerRound']
@@ -78,6 +80,7 @@ export function formatDateNo(iso: string | null | undefined): string {
 
 const OUTLETS_KEY = ['admin', 'power', 'outlets'] as const
 const USAGE_KEY = ['admin', 'power', 'usage'] as const
+const USAGE_AMOUNTS_KEY = ['admin', 'power', 'usage-amounts'] as const
 
 /** Outlets and usage of /admin/power (BRY-721). */
 export function usePowerOutlets() {
@@ -95,6 +98,31 @@ export function usePowerUsage(billed: Ref<UsageBilledFilter>) {
     queryFn: async () =>
       unwrap(
         await client.GET('/api/v1/admin/power/usage', {
+          params: {
+            query: {
+              limit: 500,
+              ...(billed.value ? { billed: billed.value } : {}),
+            },
+          },
+        }),
+      ),
+  })
+}
+
+/**
+ * What each reading of the Forbruk list costs the member (BRY-760), for the
+ * same filter as usePowerUsage. The server answers only the money roles, so
+ * the caller enables it only for them. The amounts come from the server,
+ * computed by the same function as the round preview.
+ */
+export function usePowerUsageAmounts(billed: Ref<UsageBilledFilter>, enabled: Ref<boolean>) {
+  const client = useApiClient()
+  return useQuery({
+    queryKey: computed(() => [...USAGE_AMOUNTS_KEY, billed.value]),
+    enabled,
+    queryFn: async () =>
+      unwrap(
+        await client.GET('/api/v1/admin/power/usage/amounts', {
           params: {
             query: {
               limit: 500,

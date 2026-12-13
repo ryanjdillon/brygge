@@ -2867,7 +2867,13 @@
       "editTitle": "Ablesung bearbeiten",
       "deleteTitle": "Ablesung löschen?",
       "deleteBody": "{name}: {kwh} kWh, abgelesen am {date}.",
-      "deleted": "Ablesung gelöscht"
+      "deleted": "Ablesung gelöscht",
+      "amount": "Betrag (kr)",
+      "priceOpen": "Preis pro kWh: {price} kr, aus der offenen Abrechnung ({from}–{to}).",
+      "priceLast": "Preis pro kWh: {price} kr, aus der letzten Abrechnung ({from}–{to}). Die offene Abrechnung hat noch keinen Preis.",
+      "priceNone": "Noch keine Abrechnung hat einen Preis, daher zeigen die Beträge einen Strich.",
+      "estimateNote": "≈ ist eine Schätzung: die Ablesung wird zu einem späteren Preis berechnet.",
+      "estimate": "Schätzung"
     },
     "errors": {
       "generic": "Etwas ist schiefgelaufen. Bitte erneut versuchen.",

@@ -2867,7 +2867,13 @@
       "editTitle": "Modifica lettura",
       "deleteTitle": "Eliminare la lettura?",
       "deleteBody": "{name}: {kwh} kWh, letti il {date}.",
-      "deleted": "Lettura eliminata"
+      "deleted": "Lettura eliminata",
+      "amount": "Importo (kr)",
+      "priceOpen": "Prezzo per kWh: {price} kr, dal conteggio aperto ({from}–{to}).",
+      "priceLast": "Prezzo per kWh: {price} kr, dall’ultimo conteggio ({from}–{to}). Il conteggio aperto non ha ancora un prezzo.",
+      "priceNone": "Nessun conteggio ha ancora un prezzo, quindi gli importi mostrano un trattino.",
+      "estimateNote": "≈ è una stima: la lettura sarà fatturata a un prezzo successivo.",
+      "estimate": "Stima"
     },
     "errors": {
       "generic": "Qualcosa è andato storto. Riprova.",

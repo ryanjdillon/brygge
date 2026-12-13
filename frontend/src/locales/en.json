@@ -3992,7 +3992,13 @@
       "editTitle": "Edit reading",
       "deleteTitle": "Delete the reading?",
       "deleteBody": "{name}: {kwh} kWh, read {date}.",
-      "deleted": "Reading deleted"
+      "deleted": "Reading deleted",
+      "amount": "Amount (kr)",
+      "priceOpen": "Price per kWh: {price} kr, from the open billing round ({from}–{to}).",
+      "priceLast": "Price per kWh: {price} kr, from the last billing round ({from}–{to}). The open round has no price yet.",
+      "priceNone": "No billing round has a price yet, so the amounts show a dash.",
+      "estimateNote": "≈ is an estimate: the reading will be billed at a later price.",
+      "estimate": "Estimate"
     },
     "errors": {
       "generic": "Something went wrong. Try again.",

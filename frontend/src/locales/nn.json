@@ -3872,7 +3872,13 @@
       "editTitle": "Endra avlesing",
       "deleteTitle": "Sletta avlesinga?",
       "deleteBody": "{name}: {kwh} kWh, avlesen {date}.",
-      "deleted": "Avlesinga er sletta"
+      "deleted": "Avlesinga er sletta",
+      "amount": "Beløp (kr)",
+      "priceOpen": "Pris per kWh: {price} kr, frå den opne avrekninga ({from}–{to}).",
+      "priceLast": "Pris per kWh: {price} kr, frå siste avrekning ({from}–{to}). Den opne avrekninga har ingen pris enno.",
+      "priceNone": "Inga avrekning har pris enno, så beløpa blir viste som ein strek.",
+      "estimateNote": "≈ er eit overslag: avlesinga blir fakturert til ein seinare pris.",
+      "estimate": "Overslag"
     },
     "errors": {
       "generic": "Noko gjekk gale. Prøv igjen.",

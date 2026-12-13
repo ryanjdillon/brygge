@@ -609,7 +609,29 @@ func previewCost(ctx context.Context, q Querier, p *Preview, r Round) error {
 	return err
 }
 
-func buildPreview(ctx context.Context, q Querier, clubID string, r Round) (Preview, error) {
+// billedKWhSQL is the whole kWh a faktura line bills for a reading. A
+// reading under 0.5 kWh rounds to 0 and gets no line.
+const billedKWhSQL = `round(pu.kwh)::int`
+
+// priceOre is a unit price in whole øre; 0 when there is no price.
+func priceOre(unit *float64) int64 {
+	if unit == nil {
+		return 0
+	}
+	return int64(math.Round(*unit * 100))
+}
+
+// lineAmount is a faktura line's amount: the whole kWh times the unit
+// price in øre. The round preview and the Forbruk list (BRY-760) both use
+// it, so the two always show the same amount.
+func lineAmount(billedKWh int, unitOre int64) float64 {
+	return float64(int64(billedKWh)*unitOre) / 100
+}
+
+// previewRates starts the round's preview: the settings, the cost, the
+// purchased kWh and, when nothing is missing, the base rate and the unit
+// price.
+func previewRates(ctx context.Context, q Querier, clubID string, r Round) (Preview, error) {
 	s, err := GetSettings(ctx, q, clubID)
 	if err != nil {
 		return Preview{}, err
@@ -622,27 +644,34 @@ func buildPreview(ctx context.Context, q Querier, clubID string, r Round) (Previ
 	if err := previewCost(ctx, q, &p, r); err != nil {
 		return Preview{}, err
 	}
-	var unitOre int64
 	if len(p.Missing) == 0 {
 		base, unit, err := rates(ctx, q, p.CostTotal, *p.PurchasedKWh, p.MarkupPercent)
 		if err != nil {
 			return Preview{}, err
 		}
 		p.BaseRate, p.UnitPrice = &base, &unit
-		unitOre = int64(math.Round(unit * 100))
 	}
+	return p, nil
+}
+
+func buildPreview(ctx context.Context, q Querier, clubID string, r Round) (Preview, error) {
+	p, err := previewRates(ctx, q, clubID, r)
+	if err != nil {
+		return Preview{}, err
+	}
+	unitOre := priceOre(p.UnitPrice)
 
 	// An issued round shows what it billed; a draft what it would bill.
 	// A reading that rounds to 0 kWh is left out and stays unbilled; it
 	// carries to the next round.
-	cond := `pu.invoice_id IS NULL AND pu.reading_date <= $2 AND round(pu.kwh) >= 1`
+	cond := `pu.invoice_id IS NULL AND pu.reading_date <= $2 AND ` + billedKWhSQL + ` >= 1`
 	arg := any(r.PeriodEnd)
 	if r.Status == RoundIssued {
 		cond, arg = `pu.billing_round_id::text = $2 AND pu.invoice_id IS NOT NULL`, r.ID
 	}
 	rows, err := q.Query(ctx,
 		`SELECT pu.id, pu.user_id, COALESCE(u.full_name, u.email), o.label, o.is_placeholder,
-		        pu.reading_date, pu.kwh::float8, round(pu.kwh)::int
+		        pu.reading_date, pu.kwh::float8, `+billedKWhSQL+`
 		   FROM power_usage pu
 		   JOIN power_outlets o ON o.id = pu.outlet_id
 		   JOIN users u ON u.id = pu.user_id
@@ -667,7 +696,7 @@ func buildPreview(ctx context.Context, q Querier, clubID string, r Round) (Previ
 		}
 		l.ReadingDate = formatDate(d)
 		l.Description = LineDescription(d, l.BilledKWh, l.OutletLabel, l.Placeholder)
-		l.Amount = float64(int64(l.BilledKWh)*unitOre) / 100
+		l.Amount = lineAmount(l.BilledKWh, unitOre)
 		m := byUser[userID]
 		if m == nil {
 			m = &PreviewMember{UserID: userID, MemberName: name}

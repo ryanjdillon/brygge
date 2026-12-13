@@ -1129,6 +1129,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/power/usage/amounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What each reading costs the member (treasurer, admin)
+         * @description Prices the readings GET /admin/power/usage lists for the same query (BRY-760), with the same function as the round preview.
+         */
+        get: operations["admin-list-power-usage-amounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/power/usage/{usageID}": {
         parameters: {
             query?: never;
@@ -6699,6 +6719,24 @@ export interface components {
             /** Format: uuid */
             user_id: string;
         };
+        PowerReadingPrice: {
+            /** Format: date */
+            period_end: string;
+            /** Format: date */
+            period_start: string;
+            /** Format: uuid */
+            round_id: string;
+            /**
+             * @description open_round: the draft round's price. last_round: the open round has no price, so the last issued round's; the amounts are estimates.
+             * @enum {string}
+             */
+            source: "open_round" | "last_round";
+            /**
+             * Format: double
+             * @description Kr per kWh, in whole øre, as the round preview computes it.
+             */
+            unit_price: number;
+        };
         PowerRound: {
             /**
              * Format: uri
@@ -6862,6 +6900,29 @@ export interface components {
              * @description The member the outlet was assigned to when the row was entered; the row bills this member.
              */
             user_id: string;
+        };
+        PowerUsageAmount: {
+            /**
+             * Format: double
+             * @description Kr. Billed: the faktura line's amount. Unbilled: whole kWh times the price. Null with no price, or under 0.5 kWh (no line yet).
+             */
+            amount: number | null;
+            /** @description The price will not bill this reading: the last round's price, or a reading after the open round's period end. */
+            estimate: boolean;
+            /** Format: uuid */
+            usage_id: string;
+        };
+        PowerUsageAmountsResponse: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PowerUsageAmountsResponse.json
+             */
+            readonly $schema?: string;
+            /** @description In the order of GET /admin/power/usage for the same query. */
+            items: components["schemas"]["PowerUsageAmount"][];
+            /** @description Null when the club has no round with a price. */
+            price: components["schemas"]["PowerReadingPrice"];
         };
         PowerUsageCreatedResponse: {
             /**
@@ -10726,6 +10787,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PowerUsageCreatedResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "admin-list-power-usage-amounts": {
+        parameters: {
+            query?: {
+                billed?: "unbilled" | "billed";
+                user_id?: string;
+                outlet_id?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerUsageAmountsResponse"];
                 };
             };
             /** @description Error */

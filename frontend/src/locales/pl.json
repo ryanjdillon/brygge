@@ -2838,7 +2838,13 @@
       "editTitle": "Edytuj odczyt",
       "deleteTitle": "Usunąć odczyt?",
       "deleteBody": "{name}: {kwh} kWh, odczyt z {date}.",
-      "deleted": "Odczyt usunięty"
+      "deleted": "Odczyt usunięty",
+      "amount": "Kwota (kr)",
+      "priceOpen": "Cena za kWh: {price} kr, z otwartego rozliczenia ({from}–{to}).",
+      "priceLast": "Cena za kWh: {price} kr, z ostatniego rozliczenia ({from}–{to}). Otwarte rozliczenie nie ma jeszcze ceny.",
+      "priceNone": "Żadne rozliczenie nie ma jeszcze ceny, więc kwoty pokazują kreskę.",
+      "estimateNote": "≈ to szacunek: odczyt zostanie rozliczony po późniejszej cenie.",
+      "estimate": "Szacunek"
     },
     "errors": {
       "generic": "Coś poszło nie tak. Spróbuj ponownie.",

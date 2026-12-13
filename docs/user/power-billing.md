@@ -35,6 +35,17 @@ If the member has no outlet, Brygge makes a placeholder outlet and assigns it to
 
 An outlet has one reading per date. A reading dated before the member got the outlet is refused: enter it for the member who had the outlet then, or correct the assignment date. When the quick entry gives a member a new outlet, the assignment starts on the reading date, so old lists can be entered. You can change or delete a reading until a faktura has billed it. The list shows **Ufakturert** for readings not billed yet, and the faktura number for billed ones.
 
+### Beløp: what a reading costs
+
+The treasurer and the admin see a **Beløp (kr)** column: what each reading costs the member. The harbor master and the other board members see the kWh only. The column is there when the accounting module is on.
+
+- **A billed reading** shows the amount of its faktura line.
+- **An unbilled reading** shows its kWh, rounded to whole kWh as on the faktura, times the price per kWh of the open billing round. That is the price the round's preview shows (cost ÷ purchased kWh, plus the markup, in whole øre).
+- **≈ (anslag)** marks an estimate. When the open round has no cost or purchased kWh yet, or there is no open round, the list uses the last issued round's price, and every unbilled amount is an estimate. A reading dated after the open round's end date is also an estimate, because a later round bills it.
+- **–** shows when no round has a price yet, and for a reading under 0.5 kWh: it has no faktura line until the next reading adds to it.
+
+Above the list, Brygge shows the price per kWh it used and where it comes from: the open round, or the last round and its period.
+
 ## Avregning: the billing round
 
 The treasurer bills the readings about two times a year.

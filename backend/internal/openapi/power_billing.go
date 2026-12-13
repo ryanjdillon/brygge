@@ -167,6 +167,27 @@ type IssuePowerRoundRequest struct {
 	ExpectedFingerprint  string  `json:"expected_fingerprint" doc:"The preview's fingerprint."`
 }
 
+// PowerReadingPrice is the price per kWh the Forbruk list uses for the
+// unbilled readings (BRY-760).
+type PowerReadingPrice struct {
+	UnitPrice   float64 `json:"unit_price" doc:"Kr per kWh, in whole øre, as the round preview computes it."`
+	Source      string  `json:"source" enum:"open_round,last_round" doc:"open_round: the draft round's price. last_round: the open round has no price, so the last issued round's; the amounts are estimates."`
+	RoundID     string  `json:"round_id" format:"uuid"`
+	PeriodStart string  `json:"period_start" format:"date"`
+	PeriodEnd   string  `json:"period_end" format:"date"`
+}
+
+type PowerUsageAmount struct {
+	UsageID  string   `json:"usage_id" format:"uuid"`
+	Amount   *float64 `json:"amount" doc:"Kr. Billed: the faktura line's amount. Unbilled: whole kWh times the price. Null with no price, or under 0.5 kWh (no line yet)."`
+	Estimate bool     `json:"estimate" doc:"The price will not bill this reading: the last round's price, or a reading after the open round's period end."`
+}
+
+type PowerUsageAmountsResponse struct {
+	Price *PowerReadingPrice `json:"price" doc:"Null when the club has no round with a price."`
+	Items []PowerUsageAmount `json:"items" nullable:"false" doc:"In the order of GET /admin/power/usage for the same query."`
+}
+
 type powerRoundPath struct {
 	RoundID string `path:"roundID"`
 }
@@ -254,6 +275,19 @@ func registerPowerBillingOps(api huma.API) {
 		Tags: tags, Summary: "What issuing the round would bill (an issued round: what it billed)",
 		Security: BearerSecurity,
 	}, stub[powerRoundPath, struct{ Body PowerPreview }]())
+
+	huma.Register(api, huma.Operation{
+		OperationID: "admin-list-power-usage-amounts", Method: http.MethodGet, Path: "/api/v1/admin/power/usage/amounts",
+		Tags: tags, Summary: "What each reading costs the member (treasurer, admin)",
+		Description: "Prices the readings GET /admin/power/usage lists for the same query (BRY-760), with the same function as the round preview.",
+		Security:    BearerSecurity,
+	}, stub[struct {
+		Billed   string `query:"billed" enum:"unbilled,billed" required:"false"`
+		UserID   string `query:"user_id" format:"uuid" required:"false"`
+		OutletID string `query:"outlet_id" format:"uuid" required:"false"`
+		Limit    int    `query:"limit" required:"false" maximum:"500"`
+		Offset   int    `query:"offset" required:"false"`
+	}, struct{ Body PowerUsageAmountsResponse }]())
 
 	huma.Register(api, huma.Operation{
 		OperationID: "admin-issue-power-round", Method: http.MethodPost, Path: "/api/v1/admin/power/rounds/{roundID}/issue",
