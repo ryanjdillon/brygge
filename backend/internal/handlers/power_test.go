@@ -206,7 +206,11 @@ func TestPowerBillingRoundHTTP(t *testing.T) {
 	if rec := f.doAs(t, treasurer, http.MethodPatch, base, map[string]any{"purchased_kwh": 3000}); rec.Code != http.StatusOK {
 		t.Fatalf("purchased: %d %s", rec.Code, rec.Body.String())
 	}
-	rec = f.doAs(t, []string{"board"}, http.MethodGet, base+"/preview", nil)
+	// Only the roles that bill see what a member pays (BRY-760).
+	if rec := f.doAs(t, []string{"board"}, http.MethodGet, base+"/preview", nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("preview as board: %d, want 403", rec.Code)
+	}
+	rec = f.doAs(t, treasurer, http.MethodGet, base+"/preview", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("preview: %d %s", rec.Code, rec.Body.String())
 	}
