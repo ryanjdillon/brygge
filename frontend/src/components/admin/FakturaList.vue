@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { FileDown, FileMinus, Send, Trash2, Ban, Bell, RefreshCw, KeyRound, Copy, Check, ChevronUp, ChevronDown, X, Link2, Scale, Undo2 } from 'lucide-vue-next'
 import FakturaArchiveButton from '@/components/admin/FakturaArchiveButton.vue'
@@ -150,6 +150,14 @@ function applyInvoiceQuery() {
 }
 applyInvoiceQuery()
 watch(() => route.query.invoice, applyInvoiceQuery)
+// Clearing the chip drops the param too, so a reload or a tab switch does
+// not bring the filter back.
+const router = useRouter()
+function clearInvoiceFilter() {
+  filterInvoice.value = null
+  const { invoice: _invoice, ...rest } = route.query
+  void router.replace({ query: rest })
+}
 
 function paidStatusTitle(d: Row): string {
   const labels: Record<PaidStatus, string> = {
@@ -976,7 +984,7 @@ defineExpose({ load })
           class="inline-flex min-h-11 items-center gap-1 rounded-full border border-brand-300 bg-brand-50 px-3 text-sm text-brand-800 hover:bg-brand-100 md:min-h-0 md:py-1"
           data-testid="invoice-filter-chip"
           :title="t('admin.faktura.clearInvoiceFilter')"
-          @click="filterInvoice = null"
+          @click="clearInvoiceFilter"
         >
           {{ t('admin.faktura.invoiceFilter', { number: filterInvoice }) }}
           <X class="h-3.5 w-3.5" />

@@ -56,7 +56,11 @@ describe('FakturaList invoice deep link', () => {
     expect(w.text()).not.toContain('301')
 
     await w.find('[data-testid="invoice-filter-chip"]').trigger('click')
+    await flushPromises()
     expect(w.text()).toContain('301')
     expect(w.find('[data-testid="invoice-filter-chip"]').exists()).toBe(false)
+    const query = w.vm.$router.currentRoute.value.query
+    expect(query.invoice).toBeUndefined()
+    expect(query.tab).toBe('sent')
   })
 })

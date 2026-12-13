@@ -64,6 +64,24 @@ describe('FakturaView tabs', () => {
     })
   })
 
+  it('drops the member card invoice filter from the tab links (BRY-759)', async () => {
+    const { wrapper } = await mountView('/admin?tab=sent&invoice=205&pay=paid')
+    for (const link of tabLinks(wrapper)) {
+      const href = link.attributes('href')!
+      expect(href).not.toContain('invoice=')
+      expect(href).toContain('pay=paid')
+    }
+  })
+
+  it('opens drafts without the invoice filter after a faktura is created (BRY-759)', async () => {
+    const { wrapper, router } = await mountView('/admin?tab=create&invoice=205')
+    // onCreated runs when the create modal or group tab reports a new draft.
+    ;(wrapper.vm as unknown as { onCreated: () => void }).onCreated()
+    await flushPromises()
+    expect(router.currentRoute.value.query.tab).toBe('drafts')
+    expect(router.currentRoute.value.query.invoice).toBeUndefined()
+  })
+
   it('marks only the active tab with aria-current and active styling', async () => {
     const { wrapper } = await mountView('/admin?tab=sent')
     const current = tabLinks(wrapper).filter((l) => l.attributes('aria-current') === 'page')
