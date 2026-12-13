@@ -2,7 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Sparkles, Search, FileText, Ban, Undo2, CheckSquare } from 'lucide-vue-next'
+import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, Sparkles, Search, FileText, Ban, Undo2, CheckSquare, ChevronDown, ChevronRight } from 'lucide-vue-next'
 import Modal from '@/components/ui/Modal.vue'
 import BankRowPartnerChoice from '@/components/admin/BankRowPartnerChoice.vue'
 import PayerAliasToggle from '@/components/admin/PayerAliasToggle.vue'
@@ -201,6 +201,52 @@ const duplicateRows = computed(() =>
 const mainRows = computed(() =>
   (rows.value ?? []).filter((r) => !r.likely_duplicate_of_matched || r.dismissed_at),
 )
+
+// ── Supplier groups (BRY-762) ────────────────────────────────
+// An outgoing row the server links to a registered supplier (by its creditor
+// account, else by name) is listed under that supplier, above the flat list.
+// A group starts closed; its header shows the count and the sum.
+interface RowSection {
+  key: string
+  supplierId: string | null
+  supplierName: string
+  rows: BankRowSummary[]
+  total: number
+}
+const rowSections = computed<RowSection[]>(() => {
+  const groups = new Map<string, RowSection>()
+  const flat: BankRowSummary[] = []
+  for (const r of mainRows.value) {
+    if (!r.supplier_id || r.dismissed_at) {
+      flat.push(r)
+      continue
+    }
+    let g = groups.get(r.supplier_id)
+    if (!g) {
+      g = { key: 'supplier-' + r.supplier_id, supplierId: r.supplier_id, supplierName: r.supplier_name ?? '', rows: [], total: 0 }
+      groups.set(r.supplier_id, g)
+    }
+    g.rows.push(r)
+  }
+  const sections = [...groups.values()]
+    .map((g) => ({ ...g, total: Math.round(g.rows.reduce((sum, r) => sum + r.amount * 100, 0)) / 100 }))
+    .sort((a, b) => a.supplierName.localeCompare(b.supplierName, locale.value))
+  if (flat.length) sections.push({ key: 'flat', supplierId: null, supplierName: '', rows: flat, total: 0 })
+  return sections
+})
+const openSupplierGroups = ref<Set<string>>(new Set())
+function toggleSupplierGroup(id: string) {
+  const next = new Set(openSupplierGroups.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  openSupplierGroups.value = next
+}
+// Ticks every row of a group, so one Lag bilag books them all.
+function selectSupplierGroup(section: RowSection) {
+  const next = new Set(selectedIds.value)
+  for (const r of section.rows) if (!isStripePayout(r)) next.add(r.id)
+  selectedIds.value = next
+}
 
 const focusedRowId = ref<string | null>(null)
 const { data: suggestions } = useBankRowSuggestions(focusedRowId)
@@ -490,6 +536,19 @@ const accountPickerSuggestions = computed<AccountSuggestion[]>(() => {
   if (pickerSuggestionRowId.value) return pickerSuggestions.value?.accounts ?? []
   if (pickerChargeId.value) return chargeSuggestions.value?.accounts ?? []
   return []
+})
+
+// Lag bilag on rows of one supplier suggests the supplier's expense account
+// first (BRY-762). Nothing is chosen for the treasurer, who still confirms.
+const supplierSuggestion = computed(() => {
+  if (activeSource.value !== 'bank' || groupRowIds.value) return null
+  const picked = pickerRows.value
+  const first = picked[0]
+  if (!first?.supplier_id || !first.supplier_account_code) return null
+  if (!picked.every((r) => r.supplier_id === first.supplier_id)) return null
+  const base = accountPickerKind.value === 'expense' ? expenseAccounts.value : revenueAccounts.value
+  const acc = base.find((a) => a.code === first.supplier_account_code)
+  return acc ? { supplier: first.supplier_name ?? '', code: acc.code, name: acc.name } : null
 })
 
 // Each load supersedes the one before: a late answer for an earlier row
@@ -1237,285 +1296,321 @@ async function doUnassign(rowId: string) {
         </ul>
       </div>
 
-      <!-- Main unmatched rows -->
-      <ul v-if="mainRows.length" class="mt-4 space-y-3">
-        <li
-          v-for="row in mainRows"
-          :key="row.id"
-          class="rounded-md border bg-white p-4 transition-colors"
-          :class="selectedIds.has(row.id) ? 'border-brand-400 ring-1 ring-brand-300' : 'border-gray-200'"
+      <!-- Main unmatched rows: a group per supplier (BRY-762), then the rest. -->
+      <section
+        v-for="section in rowSections"
+        :key="section.key"
+        class="mt-4"
+        :class="section.supplierId ? 'rounded-md border border-indigo-200 bg-indigo-50/40' : ''"
+        :data-testid="section.supplierId ? 'supplier-group' : 'flat-rows'"
+      >
+        <div v-if="section.supplierId" class="flex flex-wrap items-center gap-2 p-2">
+          <button
+            type="button"
+            class="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-indigo-100"
+            :aria-expanded="openSupplierGroups.has(section.supplierId)"
+            data-testid="supplier-group-toggle"
+            @click="toggleSupplierGroup(section.supplierId)"
+          >
+            <component :is="openSupplierGroups.has(section.supplierId) ? ChevronDown : ChevronRight" class="h-4 w-4 shrink-0 text-indigo-700" />
+            <span class="min-w-0 truncate font-semibold text-gray-900">{{ section.supplierName }}</span>
+            <span class="shrink-0 text-xs text-gray-600" data-testid="supplier-group-count">
+              {{ t('admin.bankReconcile.supplierGroup.count', { count: section.rows.length }, section.rows.length) }}
+            </span>
+            <span class="ml-auto shrink-0 font-semibold tabular-nums text-gray-800" data-testid="supplier-group-sum">{{ formatNOK(section.total) }}</span>
+          </button>
+          <button
+            type="button"
+            class="min-h-11 shrink-0 rounded-md border border-indigo-300 bg-white px-3 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+            data-testid="supplier-group-select"
+            @click="selectSupplierGroup(section)"
+          >
+            {{ t('admin.bankReconcile.supplierGroup.selectAll') }}
+          </button>
+        </div>
+        <ul
+          v-if="!section.supplierId || openSupplierGroups.has(section.supplierId)"
+          class="space-y-3"
+          :class="section.supplierId ? 'px-2 pb-2' : ''"
         >
-          <!-- Bank row info -->
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-            <div class="flex items-start gap-3">
-              <input
-                v-if="!row.dismissed_at && !isStripePayout(row)"
-                type="checkbox"
-                :checked="selectedIds.has(row.id)"
-                class="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-gray-300 text-brand-600"
-                @change="toggleSelect(row.id)"
-              />
-              <component
-                v-else-if="row.dismissed_at"
-                :is="row.amount >= 0 ? ArrowDownLeft : ArrowUpRight"
-                :class="row.amount >= 0 ? 'text-emerald-600' : 'text-gray-500'"
-                class="mt-0.5 h-5 w-5 shrink-0"
-              />
-              <component
-                v-if="!row.dismissed_at"
-                :is="row.amount >= 0 ? ArrowDownLeft : ArrowUpRight"
-                :class="row.amount >= 0 ? 'text-emerald-600' : 'text-gray-500'"
-                class="mt-0.5 h-5 w-5 shrink-0"
-              />
-              <div>
-                <p class="text-sm">
-                  <span class="font-semibold tabular-nums" :class="row.amount >= 0 ? 'text-emerald-700' : 'text-gray-700'">
-                    {{ formatNOK(row.amount) }}
-                  </span>
-                  <span class="ml-2 text-gray-500">{{ formatDate(row.row_date) }}</span>
-                  <span class="ml-2 rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[10px] text-gray-600">{{ row.bank_account_code }}</span>
-                </p>
-                <p v-if="row.counterpart" class="mt-0.5 text-sm font-medium text-gray-900">{{ row.counterpart }}</p>
-                <p class="mt-0.5 truncate text-xs text-gray-500" :title="row.description">{{ row.description || '—' }}</p>
-                <p v-if="row.kid_number || row.reference" class="mt-0.5 flex flex-wrap gap-1 text-[10px] text-gray-500">
-                  <span v-if="row.kid_number" class="rounded bg-gray-100 px-1.5 py-0.5 font-mono">KID {{ row.kid_number }}</span>
-                  <span v-if="row.reference" class="rounded bg-gray-100 px-1.5 py-0.5 font-mono">Ref {{ row.reference }}</span>
-                </p>
-                <p v-if="row.dismissed_at" class="mt-1 text-xs text-amber-700">
-                  {{ t('admin.bankReconcile.dismissedAs', { reason: t('admin.bankReconcile.reasons.' + (row.dismissed_reason ?? '')) }) }}
-                </p>
-                <p v-if="row.possible_double_payment && !row.dismissed_at" class="mt-1 inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-800">
-                  ⚠ {{ t('admin.bankReconcile.possibleDoublePayment') }}
-                </p>
-                <p
-                  v-if="row.provisional && !row.dismissed_at"
-                  class="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
-                  :title="t('admin.bankReconcile.provisionalHint')"
-                  data-testid="bank-row-provisional"
-                >
-                  {{ t('admin.bankReconcile.provisionalBadge') }}
-                </p>
-                <p
-                  v-if="row.partner_hint && !row.dismissed_at"
-                  class="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                  :class="row.partner_hint === 'strong' ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-700'"
-                  :title="t('admin.bankReconcile.partners.badgeHint')"
-                  data-testid="bank-row-partner-hint"
-                >
-                  {{ row.partner_hint === 'strong' ? t('admin.bankReconcile.partners.badgeStrong') : t('admin.bankReconcile.partners.badgeWeak') }}
-                </p>
-              </div>
-            </div>
-            <!-- Batched Vipps payout under the per-charge model: quiet
-                 auto-clearing item, not an assignable deposit. -->
-            <div v-if="vippsEnabled && row.vipps_payout" class="flex flex-col items-start gap-1 text-left sm:items-end sm:text-right">
-              <span class="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-700">
-                {{ t('admin.bankReconcile.vippsAutoClearing') }}
-              </span>
-              <button
-                type="button"
-                class="inline-flex items-center gap-1 rounded-md border border-violet-300 bg-white px-2.5 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-50"
-                :disabled="clearPayout.isPending.value"
-                @click="doClearPayout(row.id)"
-              >
-                {{ t('admin.bankReconcile.vippsClearPayout') }}
-              </button>
-              <span v-if="payoutRemaining[row.id]" class="text-[10px] text-amber-700">
-                {{ t('admin.bankReconcile.vippsChargesRemaining', { count: payoutRemaining[row.id] }) }}
-              </span>
-            </div>
-            <!-- Stripe payout deposit: booked only by a payout clearing, so no
-                 faktura or account suggestions (a faktura assign would credit
-                 1500 a second time and the payout would never clear). One no
-                 sweep will clear is cleared here against the payout a person
-                 picks; one that is not a payout at all is dismissed. -->
-            <div
-              v-else-if="isStripePayout(row)"
-              class="flex w-full flex-col items-start gap-1 text-left sm:w-auto sm:max-w-xs sm:items-end sm:text-right"
-              data-testid="bank-row-stripe-payout"
+          <li
+            v-for="row in section.rows"
+              :key="row.id"
+              class="rounded-md border bg-white p-4 transition-colors"
+              :class="selectedIds.has(row.id) ? 'border-brand-400 ring-1 ring-brand-300' : 'border-gray-200'"
             >
-              <span class="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-700">
-                {{ t('admin.bankReconcile.stripeAutoClearing') }}
-              </span>
-              <span v-if="row.provider_payout_reason" class="text-[10px] text-amber-700" data-testid="bank-row-stripe-payout-reason">
-                {{ row.provider_payout_reason }}
-              </span>
-              <div
-                v-if="row.provider_payout_by_hand"
-                class="flex flex-col items-start gap-1 sm:items-end"
-                data-testid="bank-row-stripe-payout-by-hand"
-              >
-                <span class="text-xs text-gray-600">{{ t('admin.bankReconcile.stripeByHandHint') }}</span>
-                <div class="flex flex-wrap justify-start gap-2 sm:justify-end">
+              <!-- Bank row info -->
+              <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                <div class="flex items-start gap-3">
+                  <input
+                    v-if="!row.dismissed_at && !isStripePayout(row)"
+                    type="checkbox"
+                    :checked="selectedIds.has(row.id)"
+                    class="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-gray-300 text-brand-600"
+                    @change="toggleSelect(row.id)"
+                  />
+                  <component
+                    v-else-if="row.dismissed_at"
+                    :is="row.amount >= 0 ? ArrowDownLeft : ArrowUpRight"
+                    :class="row.amount >= 0 ? 'text-emerald-600' : 'text-gray-500'"
+                    class="mt-0.5 h-5 w-5 shrink-0"
+                  />
+                  <component
+                    v-if="!row.dismissed_at"
+                    :is="row.amount >= 0 ? ArrowDownLeft : ArrowUpRight"
+                    :class="row.amount >= 0 ? 'text-emerald-600' : 'text-gray-500'"
+                    class="mt-0.5 h-5 w-5 shrink-0"
+                  />
+                  <div>
+                    <p class="text-sm">
+                      <span class="font-semibold tabular-nums" :class="row.amount >= 0 ? 'text-emerald-700' : 'text-gray-700'">
+                        {{ formatNOK(row.amount) }}
+                      </span>
+                      <span class="ml-2 text-gray-500">{{ formatDate(row.row_date) }}</span>
+                      <span class="ml-2 rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[10px] text-gray-600">{{ row.bank_account_code }}</span>
+                    </p>
+                    <p v-if="row.counterpart" class="mt-0.5 text-sm font-medium text-gray-900">{{ row.counterpart }}</p>
+                    <p class="mt-0.5 truncate text-xs text-gray-500" :title="row.description">{{ row.description || '—' }}</p>
+                    <p v-if="row.kid_number || row.reference" class="mt-0.5 flex flex-wrap gap-1 text-[10px] text-gray-500">
+                      <span v-if="row.kid_number" class="rounded bg-gray-100 px-1.5 py-0.5 font-mono">KID {{ row.kid_number }}</span>
+                      <span v-if="row.reference" class="rounded bg-gray-100 px-1.5 py-0.5 font-mono">Ref {{ row.reference }}</span>
+                    </p>
+                    <p v-if="row.dismissed_at" class="mt-1 text-xs text-amber-700">
+                      {{ t('admin.bankReconcile.dismissedAs', { reason: t('admin.bankReconcile.reasons.' + (row.dismissed_reason ?? '')) }) }}
+                    </p>
+                    <p v-if="row.possible_double_payment && !row.dismissed_at" class="mt-1 inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-800">
+                      ⚠ {{ t('admin.bankReconcile.possibleDoublePayment') }}
+                    </p>
+                    <p
+                      v-if="row.provisional && !row.dismissed_at"
+                      class="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
+                      :title="t('admin.bankReconcile.provisionalHint')"
+                      data-testid="bank-row-provisional"
+                    >
+                      {{ t('admin.bankReconcile.provisionalBadge') }}
+                    </p>
+                    <p
+                      v-if="row.partner_hint && !row.dismissed_at"
+                      class="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                      :class="row.partner_hint === 'strong' ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-700'"
+                      :title="t('admin.bankReconcile.partners.badgeHint')"
+                      data-testid="bank-row-partner-hint"
+                    >
+                      {{ row.partner_hint === 'strong' ? t('admin.bankReconcile.partners.badgeStrong') : t('admin.bankReconcile.partners.badgeWeak') }}
+                    </p>
+                  </div>
+                </div>
+                <!-- Batched Vipps payout under the per-charge model: quiet
+                     auto-clearing item, not an assignable deposit. -->
+                <div v-if="vippsEnabled && row.vipps_payout" class="flex flex-col items-start gap-1 text-left sm:items-end sm:text-right">
+                  <span class="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-700">
+                    {{ t('admin.bankReconcile.vippsAutoClearing') }}
+                  </span>
                   <button
                     type="button"
-                    class="inline-flex min-h-11 items-center gap-1 rounded-md border border-violet-300 bg-white px-3 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-50"
-                    data-testid="bank-row-stripe-clear"
-                    @click="openStripePicker(row)"
+                    class="inline-flex items-center gap-1 rounded-md border border-violet-300 bg-white px-2.5 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-50"
+                    :disabled="clearPayout.isPending.value"
+                    @click="doClearPayout(row.id)"
                   >
-                    {{ t('admin.bankReconcile.stripeClearAction') }}
+                    {{ t('admin.bankReconcile.vippsClearPayout') }}
+                  </button>
+                  <span v-if="payoutRemaining[row.id]" class="text-[10px] text-amber-700">
+                    {{ t('admin.bankReconcile.vippsChargesRemaining', { count: payoutRemaining[row.id] }) }}
+                  </span>
+                </div>
+                <!-- Stripe payout deposit: booked only by a payout clearing, so no
+                     faktura or account suggestions (a faktura assign would credit
+                     1500 a second time and the payout would never clear). One no
+                     sweep will clear is cleared here against the payout a person
+                     picks; one that is not a payout at all is dismissed. -->
+                <div
+                  v-else-if="isStripePayout(row)"
+                  class="flex w-full flex-col items-start gap-1 text-left sm:w-auto sm:max-w-xs sm:items-end sm:text-right"
+                  data-testid="bank-row-stripe-payout"
+                >
+                  <span class="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-700">
+                    {{ t('admin.bankReconcile.stripeAutoClearing') }}
+                  </span>
+                  <span v-if="row.provider_payout_reason" class="text-[10px] text-amber-700" data-testid="bank-row-stripe-payout-reason">
+                    {{ row.provider_payout_reason }}
+                  </span>
+                  <div
+                    v-if="row.provider_payout_by_hand"
+                    class="flex flex-col items-start gap-1 sm:items-end"
+                    data-testid="bank-row-stripe-payout-by-hand"
+                  >
+                    <span class="text-xs text-gray-600">{{ t('admin.bankReconcile.stripeByHandHint') }}</span>
+                    <div class="flex flex-wrap justify-start gap-2 sm:justify-end">
+                      <button
+                        type="button"
+                        class="inline-flex min-h-11 items-center gap-1 rounded-md border border-violet-300 bg-white px-3 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-50"
+                        data-testid="bank-row-stripe-clear"
+                        @click="openStripePicker(row)"
+                      >
+                        {{ t('admin.bankReconcile.stripeClearAction') }}
+                      </button>
+                      <button
+                        type="button"
+                        class="inline-flex min-h-11 items-center gap-1 rounded-md border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-700 hover:bg-amber-50"
+                        @click="openDismiss(row)"
+                      >
+                        <Ban class="h-3 w-3" />
+                        {{ t('admin.bankReconcile.dismiss') }}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <!-- A reference-year row: a cost to book or to dismiss, nothing else.
+                     No faktura suggestions, since no incoming money is booked here. -->
+                <div
+                  v-else-if="row.reference_period"
+                  class="flex flex-wrap gap-2 sm:justify-end"
+                  data-testid="bank-row-reference-actions"
+                >
+                  <button
+                    v-if="row.dismissed_at"
+                    type="button"
+                    class="inline-flex min-h-11 items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50 sm:min-h-0"
+                    data-testid="bank-row-reference-undismiss"
+                    @click="doUndismiss(row.id)"
+                  >
+                    <Undo2 class="h-3 w-3" />
+                    {{ t('admin.bankReconcile.undismiss') }}
+                  </button>
+                  <template v-else>
+                    <button
+                      type="button"
+                      class="inline-flex min-h-11 items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50 sm:min-h-0"
+                      data-testid="bank-row-reference-book"
+                      @click="openAccountPicker(row)"
+                    >
+                      <FileText class="h-3 w-3" />
+                      {{ t('admin.bankReconcile.lagBilag') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="inline-flex min-h-11 items-center gap-1 rounded-md border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-700 hover:bg-amber-50 sm:min-h-0"
+                      data-testid="bank-row-reference-dismiss"
+                      @click="openDismiss(row)"
+                    >
+                      <Ban class="h-3 w-3" />
+                      {{ t('admin.bankReconcile.dismiss') }}
+                    </button>
+                  </template>
+                </div>
+                <button
+                  v-else
+                  type="button"
+                  class="text-xs hover:underline"
+                  :class="
+                    focusedRowId !== row.id && row.amount > 0 && row.suggestion_count === 0
+                      ? 'text-gray-400'
+                      : 'text-brand-700'
+                  "
+                  @click="focusRow(row.id)"
+                >
+                  <template v-if="focusedRowId === row.id">{{ t('admin.bankReconcile.hideSuggestions') }}</template>
+                  <template v-else-if="row.amount > 0 && row.suggestion_count === 0">
+                    {{ t('admin.bankReconcile.noInvoiceSuggestions') }}
+                  </template>
+                  <template v-else>
+                    {{ t('admin.bankReconcile.showSuggestions')
+                    }}<span v-if="row.amount > 0"> ({{ row.suggestion_count > 9 ? '9+' : row.suggestion_count }})</span>
+                  </template>
+                </button>
+              </div>
+
+              <!-- Suggestions, only when focused -->
+              <div v-if="focusedRowId === row.id && suggestions" class="mt-3 space-y-2">
+                <!-- Named row, but nothing matches the payer's name: the suggestions
+                     below coincide on amount only. Warn so they aren't mistaken for
+                     this payer's invoice. -->
+                <p
+                  v-if="
+                    row.counterpart &&
+                    suggestions.invoices.length > 0 &&
+                    !suggestions.invoices.some((s) => s.score >= 50)
+                  "
+                  class="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800"
+                >
+                  {{ t('admin.bankReconcile.noNameMatchWarning', { name: row.counterpart }) }}
+                </p>
+                <PayerAliasToggle
+                  v-if="panelAliasOffered && panelAlias"
+                  :model-value="rememberFor(row.id, panelAlias)"
+                  :payer="panelAlias.payer"
+                  :taken="panelAlias.taken"
+                  @update:model-value="setRemember(row.id, $event)"
+                />
+                <div
+                  v-for="sug in suggestions.invoices.slice(0, 3)"
+                  :key="sug.invoice_id"
+                  class="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm"
+                  :class="confidenceClass[sug.confidence_label]"
+                >
+                  <div class="min-w-0 flex-1">
+                    <p class="flex items-center gap-2">
+                      <Sparkles class="h-3.5 w-3.5" />
+                      <span class="font-semibold">#{{ sug.invoice_number }}</span>
+                      <span class="text-gray-700">{{ sug.member_name }}</span>
+                      <span class="text-xs text-gray-500">· {{ sug.price_item_name || '—' }}</span>
+                      <span class="text-xs font-semibold text-gray-800">{{ formatNOK(sug.total_amount) }}</span>
+                    </p>
+                    <p class="text-xs text-gray-500" :title="sug.why_tooltip">
+                      {{ t('admin.bankReconcile.confidence.' + sug.confidence_label) }} · {{ sug.why_tooltip }}
+                      <span v-if="sug.kid_number" class="ml-1 font-mono">KID: {{ sug.kid_number }}</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    class="rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700"
+                    @click="doAssignInvoice(row.id, sug, { state: panelAlias, offered: panelAliasOffered })"
+                  >
+                    {{ t('admin.bankReconcile.assign') }}
+                  </button>
+                </div>
+
+                <!-- Footer actions -->
+                <div class="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                    @click="openPotential(row)"
+                  >
+                    <Search class="h-3 w-3" />
+                    {{ t('admin.bankReconcile.searchInvoice') }}
                   </button>
                   <button
                     type="button"
-                    class="inline-flex min-h-11 items-center gap-1 rounded-md border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-700 hover:bg-amber-50"
+                    class="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                    @click="openAccountPicker(row)"
+                  >
+                    <FileText class="h-3 w-3" />
+                    {{ t('admin.bankReconcile.lagBilag') }}
+                  </button>
+                  <button
+                    v-if="!row.dismissed_at"
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-700 hover:bg-amber-50"
                     @click="openDismiss(row)"
                   >
                     <Ban class="h-3 w-3" />
                     {{ t('admin.bankReconcile.dismiss') }}
                   </button>
+                  <button
+                    v-if="row.dismissed_at"
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                    @click="doUnassign(row.id)"
+                  >
+                    <Undo2 class="h-3 w-3" />
+                    {{ t('admin.bankReconcile.unassign') }}
+                  </button>
                 </div>
               </div>
-            </div>
-            <!-- A reference-year row: a cost to book or to dismiss, nothing else.
-                 No faktura suggestions, since no incoming money is booked here. -->
-            <div
-              v-else-if="row.reference_period"
-              class="flex flex-wrap gap-2 sm:justify-end"
-              data-testid="bank-row-reference-actions"
-            >
-              <button
-                v-if="row.dismissed_at"
-                type="button"
-                class="inline-flex min-h-11 items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50 sm:min-h-0"
-                data-testid="bank-row-reference-undismiss"
-                @click="doUndismiss(row.id)"
-              >
-                <Undo2 class="h-3 w-3" />
-                {{ t('admin.bankReconcile.undismiss') }}
-              </button>
-              <template v-else>
-                <button
-                  type="button"
-                  class="inline-flex min-h-11 items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50 sm:min-h-0"
-                  data-testid="bank-row-reference-book"
-                  @click="openAccountPicker(row)"
-                >
-                  <FileText class="h-3 w-3" />
-                  {{ t('admin.bankReconcile.lagBilag') }}
-                </button>
-                <button
-                  type="button"
-                  class="inline-flex min-h-11 items-center gap-1 rounded-md border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-700 hover:bg-amber-50 sm:min-h-0"
-                  data-testid="bank-row-reference-dismiss"
-                  @click="openDismiss(row)"
-                >
-                  <Ban class="h-3 w-3" />
-                  {{ t('admin.bankReconcile.dismiss') }}
-                </button>
-              </template>
-            </div>
-            <button
-              v-else
-              type="button"
-              class="text-xs hover:underline"
-              :class="
-                focusedRowId !== row.id && row.amount > 0 && row.suggestion_count === 0
-                  ? 'text-gray-400'
-                  : 'text-brand-700'
-              "
-              @click="focusRow(row.id)"
-            >
-              <template v-if="focusedRowId === row.id">{{ t('admin.bankReconcile.hideSuggestions') }}</template>
-              <template v-else-if="row.amount > 0 && row.suggestion_count === 0">
-                {{ t('admin.bankReconcile.noInvoiceSuggestions') }}
-              </template>
-              <template v-else>
-                {{ t('admin.bankReconcile.showSuggestions')
-                }}<span v-if="row.amount > 0"> ({{ row.suggestion_count > 9 ? '9+' : row.suggestion_count }})</span>
-              </template>
-            </button>
-          </div>
-
-          <!-- Suggestions, only when focused -->
-          <div v-if="focusedRowId === row.id && suggestions" class="mt-3 space-y-2">
-            <!-- Named row, but nothing matches the payer's name: the suggestions
-                 below coincide on amount only. Warn so they aren't mistaken for
-                 this payer's invoice. -->
-            <p
-              v-if="
-                row.counterpart &&
-                suggestions.invoices.length > 0 &&
-                !suggestions.invoices.some((s) => s.score >= 50)
-              "
-              class="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800"
-            >
-              {{ t('admin.bankReconcile.noNameMatchWarning', { name: row.counterpart }) }}
-            </p>
-            <PayerAliasToggle
-              v-if="panelAliasOffered && panelAlias"
-              :model-value="rememberFor(row.id, panelAlias)"
-              :payer="panelAlias.payer"
-              :taken="panelAlias.taken"
-              @update:model-value="setRemember(row.id, $event)"
-            />
-            <div
-              v-for="sug in suggestions.invoices.slice(0, 3)"
-              :key="sug.invoice_id"
-              class="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm"
-              :class="confidenceClass[sug.confidence_label]"
-            >
-              <div class="min-w-0 flex-1">
-                <p class="flex items-center gap-2">
-                  <Sparkles class="h-3.5 w-3.5" />
-                  <span class="font-semibold">#{{ sug.invoice_number }}</span>
-                  <span class="text-gray-700">{{ sug.member_name }}</span>
-                  <span class="text-xs text-gray-500">· {{ sug.price_item_name || '—' }}</span>
-                  <span class="text-xs font-semibold text-gray-800">{{ formatNOK(sug.total_amount) }}</span>
-                </p>
-                <p class="text-xs text-gray-500" :title="sug.why_tooltip">
-                  {{ t('admin.bankReconcile.confidence.' + sug.confidence_label) }} · {{ sug.why_tooltip }}
-                  <span v-if="sug.kid_number" class="ml-1 font-mono">KID: {{ sug.kid_number }}</span>
-                </p>
-              </div>
-              <button
-                type="button"
-                class="rounded-md bg-brand-600 px-3 py-1 text-xs font-semibold text-white hover:bg-brand-700"
-                @click="doAssignInvoice(row.id, sug, { state: panelAlias, offered: panelAliasOffered })"
-              >
-                {{ t('admin.bankReconcile.assign') }}
-              </button>
-            </div>
-
-            <!-- Footer actions -->
-            <div class="flex flex-wrap gap-2">
-              <button
-                type="button"
-                class="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50"
-                @click="openPotential(row)"
-              >
-                <Search class="h-3 w-3" />
-                {{ t('admin.bankReconcile.searchInvoice') }}
-              </button>
-              <button
-                type="button"
-                class="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50"
-                @click="openAccountPicker(row)"
-              >
-                <FileText class="h-3 w-3" />
-                {{ t('admin.bankReconcile.lagBilag') }}
-              </button>
-              <button
-                v-if="!row.dismissed_at"
-                type="button"
-                class="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-700 hover:bg-amber-50"
-                @click="openDismiss(row)"
-              >
-                <Ban class="h-3 w-3" />
-                {{ t('admin.bankReconcile.dismiss') }}
-              </button>
-              <button
-                v-if="row.dismissed_at"
-                type="button"
-                class="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50"
-                @click="doUnassign(row.id)"
-              >
-                <Undo2 class="h-3 w-3" />
-                {{ t('admin.bankReconcile.unassign') }}
-              </button>
-            </div>
-          </div>
-        </li>
-      </ul>
+            </li>
+        </ul>
+      </section>
     </template>
 
     <!-- Multi-select action bar -->
@@ -1733,6 +1828,27 @@ async function doUnassign(rowId: string) {
           </div>
         </div>
         <template v-else>
+          <div
+            v-if="supplierSuggestion"
+            class="mt-3 flex items-center justify-between gap-3 rounded-md border border-indigo-300 bg-indigo-50 px-3 py-2 text-sm"
+            data-testid="supplier-account-suggestion"
+          >
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-semibold text-indigo-900">
+                {{ t('admin.bankReconcile.supplierGroup.suggestion', { name: supplierSuggestion.supplier }) }}
+              </p>
+              <AccountOptionLabel :code="supplierSuggestion.code" :name="supplierSuggestion.name" />
+            </div>
+            <button
+              type="button"
+              :disabled="!!assignBlockedReason"
+              class="min-h-11 shrink-0 rounded-md bg-brand-600 px-3 text-xs font-semibold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40"
+              data-testid="assign-supplier-account"
+              @click="supplierSuggestion && chooseAccount(supplierSuggestion.code, supplierSuggestion.name)"
+            >
+              {{ t('admin.bankReconcile.assign') }}
+            </button>
+          </div>
           <div v-if="accountPickerSuggestions.length" class="mt-3">
             <p class="text-xs font-semibold uppercase text-gray-500">{{ t('admin.bankReconcile.accountSuggestions') }}</p>
             <ul class="mt-1 space-y-1">
@@ -1763,7 +1879,12 @@ async function doUnassign(rowId: string) {
             </ul>
           </div>
           <ul class="mt-3 max-h-72 divide-y divide-gray-100 overflow-y-auto">
-            <li v-for="a in filteredAccounts" :key="a.code" class="flex items-center justify-between gap-3 py-2 text-sm">
+            <li
+              v-for="a in filteredAccounts"
+              :key="a.code"
+              class="flex items-center justify-between gap-3 py-2 text-sm"
+              :class="a.code === supplierSuggestion?.code ? 'bg-indigo-50' : ''"
+            >
               <AccountOptionLabel :code="a.code" :name="a.name" />
               <button
                 type="button"

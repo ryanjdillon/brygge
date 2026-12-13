@@ -2002,6 +2002,11 @@
         "submit": "Potwierdź",
         "attached": "Dowód jest zaksięgowany z załącznikiem.",
         "attachFailed": "Dowód jest zaksięgowany, ale plik nie został dołączony. Dołącz go z poziomu dowodu. | Dowód jest zaksięgowany, ale plik nie został dołączony. Dołącz go z poziomu dowodu. | Dowody zaksięgowane bez pliku: {count}. Dołącz go do każdego dowodu."
+      },
+      "supplierGroup": {
+        "count": "Brak wierszy | {count} wiersz | Wiersze: {count}",
+        "selectAll": "Zaznacz wszystkie",
+        "suggestion": "Konto dostawcy ({name})"
       }
     },
     "sidebarTitle": "Portal administratora",
@@ -2198,7 +2203,9 @@
         "too_many_files": "Za dużo plików w jednym przesłaniu.",
         "upload_too_large": "Przesyłka jest za duża.",
         "invoice_counted": "Rozliczenie prądu liczy tę fakturę. Odznacz ją tam, zanim zmienisz kwotę, kWh lub okres albo ją usuniesz.",
-        "invoice_bank_row_counted": "Jedno rozliczenie prądu liczy tę fakturę, a inne płatność bankową. Najpierw odznacz jedno z nich."
+        "invoice_bank_row_counted": "Jedno rozliczenie prądu liczy tę fakturę, a inne płatność bankową. Najpierw odznacz jedno z nich.",
+        "invalid_bank_account": "Numer konta musi mieć od 6 do 34 cyfr, a dostawca ma ich najwyżej 10.",
+        "invalid_counterpart_match": "Nazwa musi mieć od 3 do 100 znaków."
       },
       "parseError": {
         "no_text": "Brygge nie odczytał tekstu tego pliku PDF (skan lub plik, którego nie może otworzyć). Wypełnij pola ręcznie.",
@@ -2208,7 +2215,11 @@
       "voucherFailed": "zaksięgowano jako dowód {number}, ale nie udało się dołączyć pliku PDF. Dołącz go na stronie Bilag.",
       "suggestedAccount": "Sugestia: {code}. Zapisz, aby potwierdzić; do tego czasu nic nie zostanie zaksięgowane.",
       "newSupplierInline": "+ Nowy dostawca",
-      "missingAccountBeforeBooking": "Wybierz i zapisz konto kosztów dla {names} w sekcji Dostawcy poniżej, zanim zaksięgujesz."
+      "missingAccountBeforeBooking": "Wybierz i zapisz konto kosztów dla {names} w sekcji Dostawcy poniżej, zanim zaksięgujesz.",
+      "bankAccounts": "Numery kont, na które płaci się dostawcy",
+      "bankAccountsPlaceholder": "1234.56.78903, 9876.54.32109",
+      "counterpartMatch": "Nazwa w transakcji bankowej",
+      "supplierLinkHint": "Wychodzący wiersz bankowy na jeden z tych numerów kont lub z tą nazwą w nazwie odbiorcy pojawia się w Tildel pod dostawcą."
     },
     "creditNote": {
       "action": "Faktura korygująca",

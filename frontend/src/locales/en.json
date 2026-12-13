@@ -2956,6 +2956,11 @@
         "submit": "Confirm",
         "attached": "The voucher is posted with the attachment.",
         "attachFailed": "The voucher is posted, but the file was not attached. Attach it from the voucher. | The voucher is posted, but the file was not attached. Attach it from the voucher. | {count} vouchers are posted without the file. Attach it from each voucher."
+      },
+      "supplierGroup": {
+        "count": "No rows | {count} row | {count} rows",
+        "selectAll": "Select all",
+        "suggestion": "The supplier's account ({name})"
       }
     },
     "sidebarTitle": "Admin portal",
@@ -3134,7 +3139,9 @@
         "too_many_files": "Too many files in one upload.",
         "upload_too_large": "The upload is too large.",
         "invoice_counted": "A power billing round counts this invoice. Untick it there before you change the amount, kWh or period, or delete it.",
-        "invoice_bank_row_counted": "A power billing round counts this invoice and another round counts the bank payment. Untick one of them first."
+        "invoice_bank_row_counted": "A power billing round counts this invoice and another round counts the bank payment. Untick one of them first.",
+        "invalid_bank_account": "An account number must have 6 to 34 digits, and a supplier has at most 10.",
+        "invalid_counterpart_match": "The name match must be 3 to 100 characters."
       },
       "parseError": {
         "no_text": "Brygge could not read the text of this PDF (a scan, or a file it cannot open). Fill in the fields by hand.",
@@ -3144,7 +3151,11 @@
       "voucherFailed": "booked as bilag {number}, but the PDF could not be attached. Attach it on the Bilag page.",
       "suggestedAccount": "Suggested: {code}. Save to confirm it; nothing books until you do.",
       "newSupplierInline": "+ New supplier",
-      "missingAccountBeforeBooking": "Choose a cost account for {names} under Suppliers below and save it before you book."
+      "missingAccountBeforeBooking": "Choose a cost account for {names} under Suppliers below and save it before you book.",
+      "bankAccounts": "Account numbers the supplier is paid to",
+      "bankAccountsPlaceholder": "1234.56.78903, 9876.54.32109",
+      "counterpartMatch": "Name match in the bank transaction",
+      "supplierLinkHint": "An outgoing bank row to one of the account numbers, or with the name match in the recipient name, shows under the supplier in Tildel."
     },
     "creditNote": {
       "action": "Credit note",
