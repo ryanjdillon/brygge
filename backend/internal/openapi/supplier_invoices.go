@@ -10,13 +10,15 @@ import (
 // every accounting reader, writes for treasurer or admin with a fresh TOTP.
 
 type Supplier struct {
-	ID               string `json:"id" format:"uuid"`
-	Name             string `json:"name"`
-	ParserKey        string `json:"parser_key" doc:"The PDF parser that recognises the supplier's invoices; empty for none."`
-	AccountCode      string `json:"account_code" doc:"The expense account its invoices book to; empty until set."`
-	AccountName      string `json:"account_name"`
-	InvoiceCount     int    `json:"invoice_count"`
-	SuggestedAccount string `json:"suggested_account" doc:"The parser's suggested expense account for a supplier with none, when the club's chart has it. Nothing books until the treasurer saves an account."`
+	ID               string   `json:"id" format:"uuid"`
+	Name             string   `json:"name"`
+	ParserKey        string   `json:"parser_key" doc:"The PDF parser that recognises the supplier's invoices; empty for none."`
+	AccountCode      string   `json:"account_code" doc:"The expense account its invoices book to; empty until set."`
+	AccountName      string   `json:"account_name"`
+	InvoiceCount     int      `json:"invoice_count"`
+	SuggestedAccount string   `json:"suggested_account" doc:"The parser's suggested expense account for a supplier with none, when the club's chart has it. Nothing books until the treasurer saves an account."`
+	BankAccounts     []string `json:"bank_accounts" nullable:"false" doc:"Creditor account numbers, digits only. An outgoing bank row paid to one of them belongs to the supplier in Tildel."`
+	CounterpartMatch string   `json:"counterpart_match" doc:"Text a bank row's counterpart contains (case-blind), used when no account number matches; empty for none."`
 }
 
 type SuppliersResponse struct {
@@ -24,8 +26,10 @@ type SuppliersResponse struct {
 }
 
 type SupplierRequest struct {
-	Name        string `json:"name" minLength:"1" maxLength:"100"`
-	AccountCode string `json:"account_code" doc:"An active expense account, or empty."`
+	Name             string   `json:"name" minLength:"1" maxLength:"100"`
+	AccountCode      string   `json:"account_code" doc:"An active expense account, or empty."`
+	BankAccounts     []string `json:"bank_accounts,omitempty" nullable:"false" maxItems:"10" doc:"Creditor account numbers; only the digits are kept, 6 to 34 each. Left out: an update keeps the stored list."`
+	CounterpartMatch *string  `json:"counterpart_match,omitempty" maxLength:"100" doc:"Text a bank row's counterpart contains, 3 to 100 characters, or empty for none. Left out: an update keeps the stored text."`
 }
 
 type SupplierInvoice struct {

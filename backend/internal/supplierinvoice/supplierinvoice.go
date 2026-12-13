@@ -23,21 +23,25 @@ type Querier interface {
 
 // Refusal codes. The handler maps each to an HTTP status; the SPA words them.
 const (
-	CodeNotFound          = "not_found"
-	CodeSupplierNotFound  = "supplier_not_found"
-	CodeInvalidName       = "invalid_name"
-	CodeNameTaken         = "name_taken"
-	CodeInvalidAccount    = "invalid_account"
-	CodeInvalidNumber     = "invalid_number"
-	CodeInvalidDate       = "invalid_date"
-	CodeInvalidAmount     = "invalid_amount"
-	CodeInvalidKID        = "invalid_kid"
-	CodeInvalidKWh        = "invalid_kwh"
-	CodeInvalidPeriod     = "invalid_period"
-	CodeDuplicateNumber   = "duplicate_number"
-	CodeDuplicatePDF      = "duplicate_pdf"
-	CodeInvoiceBooked     = "invoice_booked"
-	CodeSupplierHasRecord = "supplier_has_invoices"
+	CodeNotFound         = "not_found"
+	CodeSupplierNotFound = "supplier_not_found"
+	CodeInvalidName      = "invalid_name"
+	CodeNameTaken        = "name_taken"
+	CodeInvalidAccount   = "invalid_account"
+	// CodeInvalidBankAccount and CodeInvalidCounterpartMatch refuse a
+	// supplier's link rule (BRY-762).
+	CodeInvalidBankAccount      = "invalid_bank_account"
+	CodeInvalidCounterpartMatch = "invalid_counterpart_match"
+	CodeInvalidNumber           = "invalid_number"
+	CodeInvalidDate             = "invalid_date"
+	CodeInvalidAmount           = "invalid_amount"
+	CodeInvalidKID              = "invalid_kid"
+	CodeInvalidKWh              = "invalid_kwh"
+	CodeInvalidPeriod           = "invalid_period"
+	CodeDuplicateNumber         = "duplicate_number"
+	CodeDuplicatePDF            = "duplicate_pdf"
+	CodeInvoiceBooked           = "invoice_booked"
+	CodeSupplierHasRecord       = "supplier_has_invoices"
 	// CodeInvoiceCounted: a power billing round counts the invoice
 	// (BRY-737); its amount, kWh and period cannot change, nor can it be
 	// deleted.

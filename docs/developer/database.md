@@ -548,6 +548,10 @@ in `backend/migrations/` for the source of truth. The high-level shape:
   [`backend/internal/supplierinvoice`](../../backend/internal/supplierinvoice/README.md).
   Vocabulary: [enums.md](reference/enums.md#supplier_invoicesparse_source-migration-000149-bry-730).
   Neither table is readable by `brygge_dev_ro`.
+  000155 (BRY-762) adds the supplier's link rule for Tildel: `suppliers.bank_accounts`
+  TEXT[] (creditor account numbers, digits only, 6 to 34 each, at most 10) and
+  `suppliers.counterpart_match` TEXT (a case-blind name match, `''` for none),
+  both checked by `suppliers_link_values`. Nothing is seeded.
 - **Partial credit notes and applied credit.** 000153 (BRY-749, ACC-21)
   lets several credit notes credit one faktura: it drops the unique index
   `idx_invoices_credits_once` of 000105 and adds the trigger

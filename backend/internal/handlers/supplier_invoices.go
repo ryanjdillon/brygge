@@ -488,6 +488,7 @@ func (h *SupplierInvoiceHandler) HandleCreateSupplier(w http.ResponseWriter, r *
 	}
 	h.logAudit(r, claims, audit.ActionSupplierCreated, supplierResource, s.ID, map[string]any{
 		"name": s.Name, "account_code": s.AccountCode,
+		"bank_accounts": s.BankAccounts, "counterpart_match": s.CounterpartMatch,
 	})
 	JSON(w, http.StatusCreated, s)
 }
@@ -510,10 +511,19 @@ func (h *SupplierInvoiceHandler) HandleUpdateSupplier(w http.ResponseWriter, r *
 		return
 	}
 	h.logAudit(r, claims, audit.ActionSupplierUpdated, supplierResource, after.ID, map[string]any{
-		"old": map[string]any{"name": before.Name, "account_code": before.AccountCode},
-		"new": map[string]any{"name": after.Name, "account_code": after.AccountCode},
+		"old": supplierAuditFields(before),
+		"new": supplierAuditFields(after),
 	})
 	JSON(w, http.StatusOK, after)
+}
+
+// supplierAuditFields are what a supplier change records: the account its
+// invoices book to and the rule that links bank rows to it (BRY-762).
+func supplierAuditFields(s supplierinvoice.Supplier) map[string]any {
+	return map[string]any{
+		"name": s.Name, "account_code": s.AccountCode,
+		"bank_accounts": s.BankAccounts, "counterpart_match": s.CounterpartMatch,
+	}
 }
 
 func (h *SupplierInvoiceHandler) HandleDeleteSupplier(w http.ResponseWriter, r *http.Request) {
