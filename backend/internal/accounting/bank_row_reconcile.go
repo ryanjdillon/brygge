@@ -596,8 +596,18 @@ func (s *Service) AssignBankRowToAccount(
 // bilag" make the same bilag; the caller links its own rows and the
 // voucher in the same transaction. The caller must not hold locks that a
 // booking takes later in its order (see lockBookableBankRowsTx).
-func AssignBankRowToAccountTx( //nolint:cyclop // validate, lock and post one bank row in a single transaction; split tracked in BRY-424
+func AssignBankRowToAccountTx(
 	ctx context.Context, tx pgx.Tx, clubID, actorID, bankRowID, accountCode, kind, description string,
+) (string, error) {
+	return assignBankRowToAccountTx(ctx, tx, clubID, actorID, bankRowID, accountCode, kind, description, personBooking)
+}
+
+// assignBankRowToAccountTx is AssignBankRowToAccountTx for a person
+// (personBooking) or an automatic pass (automaticBooking). An automatic
+// booking posts into an existing open period only and refuses a row a
+// person declined (errAutoDeclined), up front and in its guarded link.
+func assignBankRowToAccountTx( //nolint:cyclop // validate, lock and post one bank row in a single transaction; split tracked in BRY-424
+	ctx context.Context, tx pgx.Tx, clubID, actorID, bankRowID, accountCode, kind, description string, mode bookingMode,
 ) (string, error) {
 	if kind != "expense" && kind != "revenue" {
 		return "", errors.New("kind must be 'expense' or 'revenue'")
@@ -611,24 +621,26 @@ func AssignBankRowToAccountTx( //nolint:cyclop // validate, lock and post one ba
 		bankAcct    string
 		alreadyJrnl bool
 		dismissed   bool
+		declined    bool
 	)
 	if err := tx.QueryRow(ctx,
 		`SELECT bir.row_date, bir.amount, bir.description, COALESCE(bir.counterpart, ''),
 		        bi.bank_account_code,
 		        bir.journal_entry_id IS NOT NULL,
-		        bir.dismissed_at IS NOT NULL
+		        bir.dismissed_at IS NOT NULL,
+		        bir.auto_declined_at IS NOT NULL
 		   FROM bank_import_rows bir
 		   JOIN bank_imports bi ON bi.id = bir.bank_import_id
 		  WHERE bir.id = $1 AND bir.club_id = $2
 		    FOR SHARE OF bi`,
 		bankRowID, clubID,
-	).Scan(&rowDate, &rowAmount, &rowDesc, &counterpart, &bankAcct, &alreadyJrnl, &dismissed); err != nil {
+	).Scan(&rowDate, &rowAmount, &rowDesc, &counterpart, &bankAcct, &alreadyJrnl, &dismissed, &declined); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", errors.New("bank row not found")
 		}
 		return "", fmt.Errorf("load bank row: %w", err)
 	}
-	if err := assignableBankRow(alreadyJrnl, dismissed, false); err != nil {
+	if err := assignableBankRow(alreadyJrnl, dismissed, mode.auto && declined); err != nil {
 		return "", err
 	}
 	if err := refuseProviderPayouts(ctx, tx, clubID,
@@ -644,15 +656,12 @@ func AssignBankRowToAccountTx( //nolint:cyclop // validate, lock and post one ba
 	// The booking lock order: the import (FOR SHARE, above), the row, then
 	// the period and the bilag number, all on this one transaction (BRY-433:
 	// nothing here waits for a second pool connection).
-	if err := lockBookableBankRowsTx(ctx, tx, clubID, []string{bankRowID}, false); err != nil {
+	if err := lockBookableBankRowsTx(ctx, tx, clubID, []string{bankRowID}, mode.auto); err != nil {
 		return "", err
 	}
-	periodID, periodStatus, perr := resolvePeriodIn(ctx, tx, clubID, rowDate, "")
-	if perr != nil {
-		return "", fmt.Errorf("resolve period: %w", perr)
-	}
-	if periodStatus != "open" {
-		return "", fmt.Errorf("fiscal period for %s is closed", rowDate.Format("2006-01-02"))
+	periodID, err := bankRowAccountPeriod(ctx, tx, clubID, rowDate, mode.policy)
+	if err != nil {
+		return "", err
 	}
 
 	// Validate the picked account exists for this club.
@@ -704,10 +713,28 @@ func AssignBankRowToAccountTx( //nolint:cyclop // validate, lock and post one ba
 	}
 	// Link, post and lift the decline on this transaction: a failure rolls
 	// it all back, so there is no draft to discard.
-	if err := linkAndPostBankRowsTx(ctx, tx, clubID, actorID, entry.ID, []string{bankRowID}, nil, false); err != nil {
+	if err := linkAndPostBankRowsTx(ctx, tx, clubID, actorID, entry.ID, []string{bankRowID}, nil, mode.auto); err != nil {
 		return "", err
 	}
 	return entry.ID, nil
+}
+
+// bankRowAccountPeriod is the open period an account booking dated date
+// posts into. A person's booking (periodMayCreate) may create the year; an
+// automatic one (periodExistingOnly) uses an existing open period only and
+// returns *noFiscalYearError or *periodNotOpenError otherwise.
+func bankRowAccountPeriod(ctx context.Context, tx pgx.Tx, clubID string, date time.Time, policy periodPolicy) (string, error) {
+	if policy == periodExistingOnly {
+		return existingOpenPeriodIn(ctx, tx, clubID, date)
+	}
+	periodID, status, err := resolvePeriodIn(ctx, tx, clubID, date, "")
+	if err != nil {
+		return "", fmt.Errorf("resolve period: %w", err)
+	}
+	if status != "open" {
+		return "", fmt.Errorf("fiscal period for %s is closed", date.Format("2006-01-02"))
+	}
+	return periodID, nil
 }
 
 // errBankRowRaced means another booking linked the row first.
