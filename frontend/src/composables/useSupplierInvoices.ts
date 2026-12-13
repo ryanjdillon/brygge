@@ -5,6 +5,7 @@ import type { components } from '@/types/api'
 
 export type SupplierInvoice = components['schemas']['SupplierInvoice']
 export type Supplier = components['schemas']['Supplier']
+export type SupplierRequest = components['schemas']['SupplierRequest']
 export type SupplierInvoiceInput = components['schemas']['SupplierInvoiceInput']
 export type SupplierInvoiceProposal = components['schemas']['SupplierInvoiceProposal']
 export type SupplierInvoiceUploadResult = components['schemas']['SupplierInvoiceUploadResult']
@@ -25,6 +26,8 @@ export const SUPPLIER_INVOICE_ERROR_CODES = [
   'invalid_name',
   'name_taken',
   'invalid_account',
+  'invalid_bank_account',
+  'invalid_counterpart_match',
   'invalid_number',
   'invalid_date',
   'invalid_amount',
@@ -141,9 +144,9 @@ export function useSupplierInvoices() {
       return res
     },
     suppliers: async () => unwrap(await client.GET('/api/v1/admin/accounting/suppliers')).items,
-    createSupplier: async (body: { name: string; account_code: string }) =>
+    createSupplier: async (body: SupplierRequest) =>
       unwrap(await client.POST('/api/v1/admin/accounting/suppliers', { body })),
-    updateSupplier: async (supplierID: string, body: { name: string; account_code: string }) =>
+    updateSupplier: async (supplierID: string, body: SupplierRequest) =>
       unwrap(
         await client.PUT('/api/v1/admin/accounting/suppliers/{supplierID}', {
           ...supplierPath(supplierID),
