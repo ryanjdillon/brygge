@@ -33,13 +33,14 @@ const saving = ref(false)
 const saved = ref(false)
 const saveError = ref<string | null>(null)
 
-const capValue = computed(() => Number(maxAmount.value.trim().replace(',', '.')))
+// Rounded to øre, as the server stores it, so 0.001 is refused here.
+const capValue = computed(() => Math.round(Number(maxAmount.value.trim().replace(',', '.')) * 100) / 100)
 const valid = computed(
   () =>
     pattern.value.trim() !== '' &&
     maxAmount.value.trim() !== '' &&
     Number.isFinite(capValue.value) &&
-    capValue.value > 0 &&
+    capValue.value >= 0.01 &&
     capValue.value <= MAX_CAP_KR,
 )
 

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"reflect"
 	"regexp"
@@ -888,8 +889,13 @@ func checkBankFeeSettings(w http.ResponseWriter, req *updateFinancialSettingsReq
 			msg = "bank_fee_pattern: " + err.Error()
 		}
 	}
-	if c := req.BankFeeMaxAmount; msg == "" && c != nil && (*c <= 0 || *c > accounting.BankFeeMaxCapKr) {
-		msg = fmt.Sprintf("bank_fee_max_amount must be over 0 and at most %d kr", accounting.BankFeeMaxCapKr)
+	if c := req.BankFeeMaxAmount; msg == "" && c != nil {
+		// Stored as NUMERIC(12,2): round to øre first, so 0.001 is refused
+		// here instead of failing the CHECK as 0.00.
+		*c = math.Round(*c*100) / 100
+		if *c < 0.01 || *c > accounting.BankFeeMaxCapKr {
+			msg = fmt.Sprintf("bank_fee_max_amount must be at least 0.01 and at most %d kr", accounting.BankFeeMaxCapKr)
+		}
 	}
 	if msg == "" {
 		return true

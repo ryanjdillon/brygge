@@ -66,6 +66,11 @@ describe('BankFeeSetting', () => {
     expect(s.wrapper.get('[role="alert"]').text()).toBe('admin.economySettings.bankFeeInvalid')
 
     await s.pattern().setValue('^Transgebyr')
+    await s.cap().setValue('0.001')
+    await s.save().trigger('click')
+    await flushPromises()
+    expect(s.wrapper.find('[role="alert"]').exists()).toBe(true)
+
     await s.cap().setValue('1500')
     await s.save().trigger('click')
     await flushPromises()
