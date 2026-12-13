@@ -33,13 +33,17 @@ func (h *PowerHandler) mountBilling(r chi.Router, g *PowerBillingGates) {
 		r.Use(g.Read)
 		r.Get("/settings", h.HandleGetPowerSettings)
 		r.Get("/rounds", h.HandleListRounds)
-		r.Get("/rounds/{roundID}", h.HandleGetRound)
 		r.Get("/rounds/{roundID}/bank-rows", h.HandleListRoundBankRows)
 		r.Get("/rounds/{roundID}/supplier-invoices", h.HandleListRoundInvoices)
-		r.Get("/rounds/{roundID}/preview", h.HandlePreviewRound)
-		// What each reading costs the member (BRY-760): only the roles
-		// that bill, as the Avregning tab. The harbor master sees kWh only.
-		r.With(middleware.RequireRole(PowerAmountRoles...)).Get("/usage/amounts", h.HandleListUsageAmounts)
+		// The reads that show what a member pays (BRY-760): only the roles
+		// that bill, as the Avregning tab. The harbor master and the other
+		// board members see kWh only.
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.RequireRole(PowerAmountRoles...))
+			r.Get("/rounds/{roundID}", h.HandleGetRound)
+			r.Get("/rounds/{roundID}/preview", h.HandlePreviewRound)
+			r.Get("/usage/amounts", h.HandleListUsageAmounts)
+		})
 		r.Group(func(r chi.Router) {
 			r.Use(g.Write...)
 			r.Put("/settings", h.HandleUpdatePowerSettings)

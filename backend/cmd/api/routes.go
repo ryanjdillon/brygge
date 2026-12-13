@@ -982,7 +982,10 @@ func newRouter(d routeDeps) *chi.Mux {
 				// WRITE_ROLES.power.
 				// Billing rounds (BRY-722) issue fakturas, so their writes take
 				// the accounting moneyGate (treasurer or admin, fresh TOTP);
-				// they exist only with the accounting feature.
+				// they exist only with the accounting feature. The reads that
+				// show what a member pays (a round, its preview, the reading
+				// amounts) take handlers.PowerAmountRoles inside the handler's
+				// mount (BRY-760).
 				var powerBilling *handlers.PowerBillingGates
 				if cfg.Features.Accounting {
 					powerBilling = &handlers.PowerBillingGates{

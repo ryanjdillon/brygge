@@ -48,7 +48,9 @@ func NewPowerHandler(db *pgxpool.Pool, auditSvc *audit.Service, log zerolog.Logg
 // Billing (settings, rounds) is mounted only when billing is non-nil (the
 // accounting feature): any admin viewer reads through billing.Read, and
 // every write takes billing.Write, the accounting moneyGate (treasurer or
-// admin with a fresh TOTP), because issuing a round creates fakturas.
+// admin with a fresh TOTP), because issuing a round creates fakturas. The
+// reads that show what a member pays (a round, its preview, the reading
+// amounts) take PowerAmountRoles as well (BRY-760).
 func (h *PowerHandler) MountAdminRoutes(r chi.Router, roleGate func(http.Handler) http.Handler, billing *PowerBillingGates) {
 	r.Route("/power", func(r chi.Router) {
 		r.Group(func(r chi.Router) {

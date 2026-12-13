@@ -59,14 +59,14 @@ var powerAdminCalls = []powerRouteCall{
 	{http.MethodPut, "/admin/power/settings", moneyRoles, true},
 	{http.MethodGet, "/admin/power/rounds", nil, false},
 	{http.MethodPost, "/admin/power/rounds", moneyRoles, true},
-	{http.MethodGet, "/admin/power/rounds/r-1", nil, false},
+	{http.MethodGet, "/admin/power/rounds/r-1", PowerAmountRoles, false},
 	{http.MethodPatch, "/admin/power/rounds/r-1", moneyRoles, true},
 	{http.MethodDelete, "/admin/power/rounds/r-1", moneyRoles, true},
 	{http.MethodGet, "/admin/power/rounds/r-1/bank-rows", nil, false},
 	{http.MethodPut, "/admin/power/rounds/r-1/bank-rows", moneyRoles, true},
 	{http.MethodGet, "/admin/power/rounds/r-1/supplier-invoices", nil, false},
 	{http.MethodPut, "/admin/power/rounds/r-1/supplier-invoices", moneyRoles, true},
-	{http.MethodGet, "/admin/power/rounds/r-1/preview", nil, false},
+	{http.MethodGet, "/admin/power/rounds/r-1/preview", PowerAmountRoles, false},
 	// The reading amounts are for the roles that bill only (BRY-760).
 	{http.MethodGet, "/admin/power/usage/amounts", PowerAmountRoles, false},
 	{http.MethodPost, "/admin/power/rounds/r-1/issue", moneyRoles, true},
@@ -141,7 +141,9 @@ func checkPowerRouteGates(t *testing.T, r *chi.Mux, calls []powerRouteCall) {
 // Outlets and usage: every admin viewer reads, the harbor master and admin
 // write, inside the admin step-up and with no fresh TOTP (BRY-721). Billing:
 // every admin viewer reads, treasurer and admin write with a fresh TOTP, the
-// accounting moneyGate (BRY-722).
+// accounting moneyGate (BRY-722). The reads that show what a member pays
+// (a round, its preview, the reading amounts) are for treasurer and admin
+// only, with no fresh TOTP (BRY-760).
 func TestPowerAdminRouteGates(t *testing.T) {
 	checkPowerRouteGates(t, powerAdminRouter(), powerAdminCalls)
 }
