@@ -24,7 +24,19 @@ describe('scrollBehavior', () => {
     expect(scrollBehavior(loc('/admin/invoices'), loc('/admin/power'), saved)).toEqual(saved)
   })
 
+  it('opens at the top when only a route param changes', () => {
+    expect(scrollBehavior(loc('/admin/members/2'), loc('/admin/members/1'), null)).toEqual({ top: 0 })
+  })
+
   it('scrolls to the hash', () => {
     expect(scrollBehavior(loc('/docs', {}, '#faktura'), loc('/'), null)).toEqual({ el: '#faktura' })
+  })
+
+  it('scrolls to the hash when only the hash changes on the same path', () => {
+    expect(scrollBehavior(loc('/docs', {}, '#kid'), loc('/docs', {}, '#faktura'), null)).toEqual({ el: '#kid' })
+  })
+
+  it('keeps the position when the hash is removed on the same path', () => {
+    expect(scrollBehavior(loc('/docs'), loc('/docs', {}, '#faktura'), null)).toBe(false)
   })
 })
