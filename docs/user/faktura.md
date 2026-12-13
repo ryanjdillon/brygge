@@ -568,6 +568,19 @@ It never books a payment that mentions a KID or a faktura number (the normal mat
 
 The upload and **Synk bank** results list what was booked, and each line has **Angre**, which puts the payment back in Tildel and reopens the faktura. Once you have undone a booking, Brygge never books that payment by itself again: it waits in Tildel until you book it yourself, and the results count it as undone by a person. This goes for every booking Brygge makes by itself (KID payments, transfers between the club's accounts, Vipps payouts too). The setting is separate from the Vipps one and is off until you turn it on. Until then, Brygge keeps using its older rule that books a payment whose sender has the same full name as one member with one open faktura of that amount.
 
+### Automatic booking of bank fees
+
+The bank takes a small fee each month, for example **Transgebyr Nettbank Bedrift**. In **Tildel**, a row whose text mentions "gebyr" suggests account 7700 Bankgebyrer. Brygge can also book these rows by itself. Under **Admin → Økonomiinnstillinger → Bankgebyr**, tick **Bokfør bankgebyr automatisk på 7700 Bankgebyrer** and save. It is off until you turn it on. Ask your revisor first: the bank statement row is the only documentation (bilag) for the fee.
+
+With **Automatisk bokføring** on, the run at every start and every night books a bank row to 7700 (debit 7700, credit the bank account) only when all of these are true:
+
+- money goes out of the account;
+- the row has no recipient account, so the money stays with the bank;
+- the text matches the pattern in **Tekst i bankutskriften** (a regular expression; the default `^Transgebyr` means "starts with Transgebyr", the text SpareBank 1 uses). If your bank writes another text, change the pattern before you turn the rule on;
+- the amount is at most **Høyeste beløp** (default 200 kr, at most 1000 kr).
+
+Everything else stays in **Tildel**: a larger amount, a row with a recipient account, other text, a row in a year that is not open, and a row that seems to belong with another row (**Mogleg par**). Each booking can be undone with **Angre bilag** on the **Bilag** page. Once you undo it, Brygge does not book that row by itself again.
+
 ### Teaching Brygge who a payer is (Hugs betalaren)
 
 A member's payment often comes from someone else's account: a spouse, or the member's company. Brygge can't match that sender's name to the member by itself. When you assign such a payment to the member's faktura in **Tildel**, the box **Hugs betalaren** above the suggested fakturas (and in the dialog for several rows) remembers the sender for that member. The next payment from the same sender is then matched to the member automatically, by both the bank and the Vipps automatic booking.

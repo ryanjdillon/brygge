@@ -11,6 +11,7 @@ import BankAccountsPanel from '@/components/admin/BankAccountsPanel.vue'
 import ExemptionsSettingsPanel from '@/components/admin/ExemptionsSettingsPanel.vue'
 import MunicipalityCodesSetting from '@/components/admin/MunicipalityCodesSetting.vue'
 import SiteSettingSwitch from '@/components/admin/SiteSettingSwitch.vue'
+import BankFeeSetting from '@/components/admin/BankFeeSetting.vue'
 
 const { t } = useI18n()
 const { ensureFreshTotp, totpAwareFetch } = useFreshTotp()
@@ -62,6 +63,10 @@ const vippsSaved = ref(false)
 // switch of its own, so turning on Vipps auto-assign never starts booking
 // bank payments.
 const bankAutoAssign = ref(false)
+
+// Book bank fee rows to 7700 in the automatic booking run (BRY-764): off by
+// default; the pattern and cap decide which rows count as a fee.
+const bankFee = ref({ enabled: false, pattern: '^Transgebyr', maxAmount: 200 })
 
 // The master switch for the automatic booking run (ACC-13, BRY-554/568): with
 // it on, Brygge books at every start and every night what a person's sync
@@ -182,6 +187,11 @@ async function load() {
     vippsAutoAssign.value = !!body.vipps_auto_assign
     vippsAutoAssignTieCategory.value = body.vipps_auto_assign_tie_category || ''
     bankAutoAssign.value = !!body.bank_auto_assign
+    bankFee.value = {
+      enabled: !!body.bank_fee_auto_book,
+      pattern: typeof body.bank_fee_pattern === 'string' ? body.bank_fee_pattern : '^Transgebyr',
+      maxAmount: typeof body.bank_fee_max_amount === 'number' ? body.bank_fee_max_amount : 200,
+    }
     automaticBooking.value = !!body.automatic_booking
     vippsPortalUrl.value = body.vipps_portal_url || ''
     applyJoinState(body)
@@ -774,6 +784,16 @@ const canEdit = can('money')
         :label="t('admin.economySettings.bankAutoAssign')"
         :hint="t('admin.economySettings.bankAutoAssignHint')"
         :ready="settingsLoaded"
+        @error="error = $event"
+      />
+
+      <BankFeeSetting
+        v-if="settingsLoaded"
+        data-testid="bank-fee-setting"
+        :enabled="bankFee.enabled"
+        :pattern="bankFee.pattern"
+        :max-amount="bankFee.maxAmount"
+        @saved="bankFee = $event"
         @error="error = $event"
       />
 
