@@ -1069,7 +1069,23 @@
       "statusNewThisYear": "Nuovi quest’anno: diventati soci quest’anno",
       "rejoinBlockedBadge": "Reiscrizione bloccata",
       "rejoinBlocked": "Reiscrizione bloccata",
-      "rejoinBlockedHint": "Blocca l’iscrizione autonoma. Alla persona viene detto di contattare il consiglio."
+      "rejoinBlockedHint": "Blocca l’iscrizione autonoma. Alla persona viene detto di contattare il consiglio.",
+      "fakturaHistory": {
+        "title": "Fatture",
+        "empty": "Nessuna fattura.",
+        "loadError": "Impossibile caricare le fatture",
+        "imported": "Importata",
+        "open": "Apri fattura {number}",
+        "status": {
+          "paid": "Pagata",
+          "open": "Aperta",
+          "overdue": "Scaduta",
+          "credited": "Accreditata",
+          "credit_note": "Nota di credito",
+          "voided": "Annullata",
+          "draft": "Bozza"
+        }
+      }
     },
     "waitingList": {
       "loadError": "Impossibile caricare la lista d'attesa",
@@ -1599,7 +1615,9 @@
           "partial_credit": "La nota di credito non copre tutta la fattura. Per accreditare parte di una fattura, crea la nota di credito dalla fattura stessa (Nota di credito)."
         }
       },
-      "importedReadOnly": "Le fatture importate sono documenti del sistema precedente e non possono essere modificate in Brygge."
+      "importedReadOnly": "Le fatture importate sono documenti del sistema precedente e non possono essere modificate in Brygge.",
+      "invoiceFilter": "Fattura {number}",
+      "clearInvoiceFilter": "Mostra tutte le fatture"
     },
     "devQuery": {
       "title": "Query database",

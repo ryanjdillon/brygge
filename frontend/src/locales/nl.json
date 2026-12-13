@@ -1069,7 +1069,23 @@
       "statusNewThisYear": "Nieuw dit jaar: dit jaar lid geworden",
       "rejoinBlockedBadge": "Kan niet opnieuw lid worden",
       "rejoinBlocked": "Kan niet opnieuw lid worden",
-      "rejoinBlockedHint": "Blokkeert zelf aanmelden. De persoon krijgt te horen dat hij contact moet opnemen met het bestuur."
+      "rejoinBlockedHint": "Blokkeert zelf aanmelden. De persoon krijgt te horen dat hij contact moet opnemen met het bestuur.",
+      "fakturaHistory": {
+        "title": "Facturen",
+        "empty": "Geen facturen.",
+        "loadError": "Facturen konden niet worden geladen",
+        "imported": "Geïmporteerd",
+        "open": "Factuur {number} openen",
+        "status": {
+          "paid": "Betaald",
+          "open": "Open",
+          "overdue": "Achterstallig",
+          "credited": "Gecrediteerd",
+          "credit_note": "Creditnota",
+          "voided": "Geannuleerd",
+          "draft": "Concept"
+        }
+      }
     },
     "waitingList": {
       "loadError": "Kon wachtlijst niet laden",
@@ -1599,7 +1615,9 @@
           "partial_credit": "De creditnota dekt niet de hele factuur. Om een deel van een factuur te crediteren, maak je de creditnota vanuit de factuur zelf (Creditnota)."
         }
       },
-      "importedReadOnly": "Geïmporteerde facturen zijn stukken uit het vorige systeem en kunnen in Brygge niet worden gewijzigd."
+      "importedReadOnly": "Geïmporteerde facturen zijn stukken uit het vorige systeem en kunnen in Brygge niet worden gewijzigd.",
+      "invoiceFilter": "Factuur {number}",
+      "clearInvoiceFilter": "Alle facturen tonen"
     },
     "devQuery": {
       "title": "Database-query",
