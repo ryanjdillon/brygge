@@ -2030,6 +2030,11 @@
         "submit": "Confirmer",
         "attached": "La pièce est comptabilisée avec la pièce jointe.",
         "attachFailed": "La pièce est comptabilisée, mais le fichier n’a pas été joint. Joignez-le depuis la pièce. | La pièce est comptabilisée, mais le fichier n’a pas été joint. Joignez-le depuis la pièce. | {count} pièces sont comptabilisées sans le fichier. Joignez-le depuis chaque pièce."
+      },
+      "supplierGroup": {
+        "count": "Aucune ligne | {count} ligne | {count} lignes",
+        "selectAll": "Tout sélectionner",
+        "suggestion": "Compte du fournisseur ({name})"
       }
     },
     "sidebarTitle": "Portail admin",
@@ -2226,7 +2231,9 @@
         "too_many_files": "Trop de fichiers dans un seul envoi.",
         "upload_too_large": "L'envoi est trop volumineux.",
         "invoice_counted": "Une facturation d'électricité compte cette facture. Décochez-la là-bas avant de changer le montant, les kWh ou la période, ou de la supprimer.",
-        "invoice_bank_row_counted": "Une facturation d'électricité compte cette facture et une autre compte le paiement bancaire. Décochez d'abord l'un des deux."
+        "invoice_bank_row_counted": "Une facturation d'électricité compte cette facture et une autre compte le paiement bancaire. Décochez d'abord l'un des deux.",
+        "invalid_bank_account": "Un numéro de compte doit avoir 6 à 34 chiffres, et un fournisseur en a 10 au plus.",
+        "invalid_counterpart_match": "Le nom recherché doit faire 3 à 100 caractères."
       },
       "parseError": {
         "no_text": "Brygge n'a pas pu lire le texte de ce PDF (un scan, ou un fichier qu'il ne peut pas ouvrir). Remplissez les champs à la main.",
@@ -2236,7 +2243,11 @@
       "voucherFailed": "comptabilisée comme pièce {number}, mais le PDF n'a pas pu être joint. Joignez-le sur la page Bilag.",
       "suggestedAccount": "Suggestion : {code}. Enregistrez pour la confirmer ; rien n'est comptabilisé avant.",
       "newSupplierInline": "+ Nouveau fournisseur",
-      "missingAccountBeforeBooking": "Choisissez et enregistrez un compte de charges pour {names} sous Fournisseurs ci-dessous avant de comptabiliser."
+      "missingAccountBeforeBooking": "Choisissez et enregistrez un compte de charges pour {names} sous Fournisseurs ci-dessous avant de comptabiliser.",
+      "bankAccounts": "Numéros de compte sur lesquels le fournisseur est payé",
+      "bankAccountsPlaceholder": "1234.56.78903, 9876.54.32109",
+      "counterpartMatch": "Nom recherché dans la transaction bancaire",
+      "supplierLinkHint": "Une ligne bancaire sortante vers l’un de ces numéros de compte, ou avec ce nom dans le nom du bénéficiaire, apparaît sous le fournisseur dans Tildel."
     },
     "creditNote": {
       "action": "Avoir",

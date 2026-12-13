@@ -2031,6 +2031,11 @@
         "submit": "Conferma",
         "attached": "Il documento è registrato con l’allegato.",
         "attachFailed": "Il documento è registrato, ma il file non è stato allegato. Allegalo dal documento. | Il documento è registrato, ma il file non è stato allegato. Allegalo dal documento. | {count} documenti sono registrati senza il file. Allegalo da ogni documento."
+      },
+      "supplierGroup": {
+        "count": "Nessuna riga | {count} riga | {count} righe",
+        "selectAll": "Seleziona tutto",
+        "suggestion": "Conto del fornitore ({name})"
       }
     },
     "sidebarTitle": "Portale admin",
@@ -2227,7 +2232,9 @@
         "too_many_files": "Troppi file in un solo caricamento.",
         "upload_too_large": "Il caricamento è troppo grande.",
         "invoice_counted": "Un conteggio dell'elettricità conta questa fattura. Togli la spunta lì prima di cambiare importo, kWh o periodo, o di eliminarla.",
-        "invoice_bank_row_counted": "Un conteggio dell'elettricità conta questa fattura e un altro conta il pagamento bancario. Togli prima una delle spunte."
+        "invoice_bank_row_counted": "Un conteggio dell'elettricità conta questa fattura e un altro conta il pagamento bancario. Togli prima una delle spunte.",
+        "invalid_bank_account": "Un numero di conto deve avere da 6 a 34 cifre, e un fornitore ne ha al massimo 10.",
+        "invalid_counterpart_match": "Il nome da cercare deve avere da 3 a 100 caratteri."
       },
       "parseError": {
         "no_text": "Brygge non è riuscito a leggere il testo di questo PDF (una scansione o un file che non può aprire). Compila i campi a mano.",
@@ -2237,7 +2244,11 @@
       "voucherFailed": "registrata come documento {number}, ma il PDF non è stato allegato. Allegalo nella pagina Bilag.",
       "suggestedAccount": "Suggerimento: {code}. Salva per confermarlo; nulla viene registrato prima.",
       "newSupplierInline": "+ Nuovo fornitore",
-      "missingAccountBeforeBooking": "Scegli e salva un conto di costo per {names} in Fornitori qui sotto prima di registrare."
+      "missingAccountBeforeBooking": "Scegli e salva un conto di costo per {names} in Fornitori qui sotto prima di registrare.",
+      "bankAccounts": "Numeri di conto su cui viene pagato il fornitore",
+      "bankAccountsPlaceholder": "1234.56.78903, 9876.54.32109",
+      "counterpartMatch": "Nome da cercare nella transazione bancaria",
+      "supplierLinkHint": "Una riga bancaria in uscita verso uno di questi conti, o con questo nome nel nome del beneficiario, appare sotto il fornitore in Tildel."
     },
     "creditNote": {
       "action": "Nota di credito",

@@ -41,6 +41,13 @@ export interface BankRowSummary {
   // Dated in a reference year (BRY-418): only booking an outgoing row to a
   // cost account, and dismissing it, are left.
   reference_period?: boolean
+  // The registered supplier an outgoing row belongs to (BRY-762): its
+  // creditor account is one of the supplier's, or its counterpart has the
+  // supplier's name match. Absent for every other row.
+  supplier_id?: string
+  supplier_name?: string
+  // The supplier's expense account; absent until the treasurer sets one.
+  supplier_account_code?: string
 }
 
 export type ProviderPayout = 'vipps' | 'stripe'

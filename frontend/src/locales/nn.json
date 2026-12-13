@@ -2836,6 +2836,11 @@
         "submit": "Stadfest",
         "attached": "Bilaget er bokført med vedlegget.",
         "attachFailed": "Bilaget er bokført, men vedlegget vart ikkje lagt ved. Legg det ved frå bilaget. | Bilaget er bokført, men vedlegget vart ikkje lagt ved. Legg det ved frå bilaget. | {count} bilag er bokførte utan vedlegget. Legg det ved frå kvart bilag."
+      },
+      "supplierGroup": {
+        "count": "Ingen rader | {count} rad | {count} rader",
+        "selectAll": "Vel alle",
+        "suggestion": "Kontoen til leverandøren ({name})"
       }
     },
     "sidebarTitle": "Adminportal",
@@ -3014,7 +3019,9 @@
         "too_many_files": "For mange filer i éi opplasting.",
         "upload_too_large": "Opplastinga er for stor.",
         "invoice_counted": "Ei straumavrekning reknar denne fakturaen. Fjern krysset der før du endrar beløp, kWh eller periode, eller slettar han.",
-        "invoice_bank_row_counted": "Ei straumavrekning reknar denne fakturaen, og ei anna avrekning reknar bankbetalinga. Fjern eitt av krossa først."
+        "invoice_bank_row_counted": "Ei straumavrekning reknar denne fakturaen, og ei anna avrekning reknar bankbetalinga. Fjern eitt av krossa først.",
+        "invalid_bank_account": "Eit kontonummer må ha 6 til 34 siffer, og ein leverandør har høgst 10.",
+        "invalid_counterpart_match": "Namnetreffet må vere 3 til 100 teikn."
       },
       "parseError": {
         "no_text": "Brygge kunne ikkje lesa teksten i denne PDF-en (ei skanna fil, eller ei fil han ikkje kan opna). Fyll ut felta for hand.",
@@ -3024,7 +3031,11 @@
       "voucherFailed": "bokført som bilag {number}, men PDF-en kunne ikkje leggjast ved. Legg han ved på Bilag-sida.",
       "suggestedAccount": "Framlegg: {code}. Lagra for å stadfesta; ingenting vert bokført før du gjer det.",
       "newSupplierInline": "+ Ny leverandør",
-      "missingAccountBeforeBooking": "Vel kostnadskonto for {names} under Leverandørar nedanfor og lagra han før du bokfører."
+      "missingAccountBeforeBooking": "Vel kostnadskonto for {names} under Leverandørar nedanfor og lagra han før du bokfører.",
+      "bankAccounts": "Kontonummer leverandøren får betalt til",
+      "bankAccountsPlaceholder": "1234.56.78903, 9876.54.32109",
+      "counterpartMatch": "Namnetreff i banktransaksjonen",
+      "supplierLinkHint": "Ei utgåande bankrad til eitt av kontonummera, eller med namnetreffet i mottakarnamnet, vert vist under leverandøren i Tildel."
     },
     "creditNote": {
       "action": "Kreditnota",

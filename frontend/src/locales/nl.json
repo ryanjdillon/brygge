@@ -2031,6 +2031,11 @@
         "submit": "Bevestigen",
         "attached": "Het boekstuk is geboekt met de bijlage.",
         "attachFailed": "Het boekstuk is geboekt, maar het bestand is niet toegevoegd. Voeg het toe vanuit het boekstuk. | Het boekstuk is geboekt, maar het bestand is niet toegevoegd. Voeg het toe vanuit het boekstuk. | {count} boekstukken zijn geboekt zonder het bestand. Voeg het toe vanuit elk boekstuk."
+      },
+      "supplierGroup": {
+        "count": "Geen regels | {count} regel | {count} regels",
+        "selectAll": "Alles selecteren",
+        "suggestion": "Rekening van de leverancier ({name})"
       }
     },
     "sidebarTitle": "Beheerportaal",
@@ -2227,7 +2232,9 @@
         "too_many_files": "Te veel bestanden in één upload.",
         "upload_too_large": "De upload is te groot.",
         "invoice_counted": "Een stroomafrekening telt deze factuur. Vink haar daar uit voordat u bedrag, kWh of periode wijzigt of haar verwijdert.",
-        "invoice_bank_row_counted": "Een stroomafrekening telt deze factuur en een andere telt de bankbetaling. Vink eerst een van beide uit."
+        "invoice_bank_row_counted": "Een stroomafrekening telt deze factuur en een andere telt de bankbetaling. Vink eerst een van beide uit.",
+        "invalid_bank_account": "Een rekeningnummer moet 6 tot 34 cijfers hebben, en een leverancier heeft er hoogstens 10.",
+        "invalid_counterpart_match": "De naam moet 3 tot 100 tekens lang zijn."
       },
       "parseError": {
         "no_text": "Brygge kon de tekst van deze pdf niet lezen (een scan, of een bestand dat het niet kan openen). Vul de velden met de hand in.",
@@ -2237,7 +2244,11 @@
       "voucherFailed": "geboekt als boekstuk {number}, maar de pdf kon niet worden bijgevoegd. Voeg hem toe op de pagina Bilag.",
       "suggestedAccount": "Voorstel: {code}. Sla op om het te bevestigen; tot dan wordt niets geboekt.",
       "newSupplierInline": "+ Nieuwe leverancier",
-      "missingAccountBeforeBooking": "Kies en bewaar hieronder bij Leveranciers een kostenrekening voor {names} voordat u boekt."
+      "missingAccountBeforeBooking": "Kies en bewaar hieronder bij Leveranciers een kostenrekening voor {names} voordat u boekt.",
+      "bankAccounts": "Rekeningnummers waarop de leverancier wordt betaald",
+      "bankAccountsPlaceholder": "1234.56.78903, 9876.54.32109",
+      "counterpartMatch": "Naam in de banktransactie",
+      "supplierLinkHint": "Een uitgaande bankregel naar een van deze rekeningnummers, of met deze naam in de naam van de ontvanger, staat in Tildel onder de leverancier."
     },
     "creditNote": {
       "action": "Creditnota",

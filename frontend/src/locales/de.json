@@ -2031,6 +2031,11 @@
         "submit": "Bestätigen",
         "attached": "Der Beleg ist mit dem Anhang gebucht.",
         "attachFailed": "Der Beleg ist gebucht, aber die Datei wurde nicht angehängt. Hängen Sie sie am Beleg an. | Der Beleg ist gebucht, aber die Datei wurde nicht angehängt. Hängen Sie sie am Beleg an. | {count} Belege sind ohne die Datei gebucht. Hängen Sie sie an jedem Beleg an."
+      },
+      "supplierGroup": {
+        "count": "Keine Zeilen | {count} Zeile | {count} Zeilen",
+        "selectAll": "Alle auswählen",
+        "suggestion": "Konto des Lieferanten ({name})"
       }
     },
     "sidebarTitle": "Admin-Portal",
@@ -2227,7 +2232,9 @@
         "too_many_files": "Zu viele Dateien in einem Upload.",
         "upload_too_large": "Der Upload ist zu groß.",
         "invoice_counted": "Eine Stromabrechnung zählt diese Rechnung. Entfernen Sie dort das Kreuz, bevor Sie Betrag, kWh oder Zeitraum ändern oder sie löschen.",
-        "invoice_bank_row_counted": "Eine Stromabrechnung zählt diese Rechnung und eine andere die Bankzahlung. Entfernen Sie zuerst eines der Kreuze."
+        "invoice_bank_row_counted": "Eine Stromabrechnung zählt diese Rechnung und eine andere die Bankzahlung. Entfernen Sie zuerst eines der Kreuze.",
+        "invalid_bank_account": "Eine Kontonummer muss 6 bis 34 Ziffern haben, und ein Lieferant hat höchstens 10.",
+        "invalid_counterpart_match": "Der Namenstreffer muss 3 bis 100 Zeichen lang sein."
       },
       "parseError": {
         "no_text": "Brygge konnte den Text dieses PDFs nicht lesen (ein Scan oder eine Datei, die es nicht öffnen kann). Füllen Sie die Felder von Hand aus.",
@@ -2237,7 +2244,11 @@
       "voucherFailed": "als Beleg {number} gebucht, aber das PDF konnte nicht angehängt werden. Hängen Sie es auf der Seite Bilag an.",
       "suggestedAccount": "Vorschlag: {code}. Speichern Sie, um ihn zu bestätigen; vorher wird nichts gebucht.",
       "newSupplierInline": "+ Neuer Lieferant",
-      "missingAccountBeforeBooking": "Wählen und speichern Sie unten unter Lieferanten ein Aufwandskonto für {names}, bevor Sie buchen."
+      "missingAccountBeforeBooking": "Wählen und speichern Sie unten unter Lieferanten ein Aufwandskonto für {names}, bevor Sie buchen.",
+      "bankAccounts": "Kontonummern, an die der Lieferant bezahlt wird",
+      "bankAccountsPlaceholder": "1234.56.78903, 9876.54.32109",
+      "counterpartMatch": "Namenstreffer in der Banktransaktion",
+      "supplierLinkHint": "Eine ausgehende Bankzeile an eine der Kontonummern, oder mit dem Namenstreffer im Empfängernamen, erscheint in Tildel unter dem Lieferanten."
     },
     "creditNote": {
       "action": "Gutschrift",

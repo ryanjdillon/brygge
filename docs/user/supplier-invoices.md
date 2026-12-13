@@ -107,6 +107,17 @@ A scanned PDF has no text, and a supplier that is not in the table is not known 
 
 Add a supplier that is not in the list with **+ Ny leverandør** in the form, or under **Leverandører** at the bottom of the tab. Choose its cost account there too. A supplier without a cost account cannot be booked: **Bokfør valgte** stays off and names the supplier until you save an account.
 
+### Group the supplier's payments in Tildel
+
+Under **Leverandører**, each supplier also has two optional fields. Click **Lagre** after you change them.
+
+- **Kontonummer leverandøren får betalt til:** the account numbers you pay the supplier to, separated by commas. Copy them from the invoice. Brygge keeps the digits only, so `1234.56.78903` and `12345678903` are the same account.
+- **Navnetreff i banktransaksjonen:** a piece of the name the bank shows for the payment, for example `TELIA`. Use it when the bank file has no account number. It is at least 3 characters, and case does not matter.
+
+An outgoing row in **Tildel** paid to one of the account numbers shows in a section for the supplier. A row with no matching account number shows there when the recipient name contains the name match. If two suppliers match the same row, the row stays in the flat list. The section header shows the supplier, the number of rows and their sum. Click the header to open it. **Velg alle** ticks every row in the section.
+
+**Lag bilag** on rows of one supplier shows **Leverandørens konto** first: the supplier's cost account. Brygge does not choose it for you. Click **Tildel** on it, check **Kontroller bilaget** and click **Bekreft**.
+
 ### Confirm the matches
 
 Under **Avstem mot bankbetalinger**, Brygge proposes a bank payment for each invoice that waits. A payment fits when:
