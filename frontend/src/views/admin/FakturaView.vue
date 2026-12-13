@@ -86,8 +86,15 @@ function backToCreate() {
   createMode.value = ''
   singleOpen.value = false
 }
+// The member card's `?invoice=<n>` deep link narrows one tab to one
+// faktura (BRY-759). It must not follow the user to another tab, where it
+// would hide every row, the new draft included.
+function queryWithoutInvoice() {
+  const { invoice: _invoice, ...rest } = route.query
+  return rest
+}
 function onCreated() {
-  router.push({ query: { ...route.query, tab: 'drafts' } })
+  router.push({ query: { ...queryWithoutInvoice(), tab: 'drafts' } })
 }
 
 const tabs = computed<{ id: Tab; icon: typeof FilePlus; labelKey: string }[]>(() => {
@@ -122,7 +129,7 @@ const tabs = computed<{ id: Tab; icon: typeof FilePlus; labelKey: string }[]>(()
         <RouterLink
           v-for="tab in tabs"
           :key="tab.id"
-          :to="{ query: { ...route.query, tab: tab.id } }"
+          :to="{ query: { ...queryWithoutInvoice(), tab: tab.id } }"
           :aria-current="activeTab === tab.id ? 'page' : undefined"
           active-class=""
           exact-active-class=""

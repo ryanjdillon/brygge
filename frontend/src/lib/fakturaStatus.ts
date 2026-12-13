@@ -1,7 +1,15 @@
 // Status of a faktura row from the admin list endpoint
-// (GET /admin/financials/invoices). The Faktura list and the member card's
-// faktura history (BRY-759) both derive their labels here, so the two
-// never disagree about whether a faktura is paid.
+// (GET /admin/financials/invoices), for the Faktura list and the member
+// card's faktura history (BRY-759). The two answer different questions:
+//
+//   - rowPaidStatus (Faktura list chips) counts a faktura as paid once a
+//     payment is linked (payment_id), a credit note credits it, or applied
+//     credit covers it. A pay-link payment captured online but not settled
+//     yet (online_paid_at only) stays waiting or past due there, with its
+//     own "online received" badge, because the treasurer still has to see
+//     the settlement land.
+//   - historyStatus (member card) asks whether the member owes anything,
+//     like finance.SettledForMemberSQL, so online_paid_at counts as paid.
 
 export interface FakturaStatusRow {
   total_amount: number
@@ -23,13 +31,17 @@ export function isCreditNote(d: Pick<FakturaStatusRow, 'total_amount'>): boolean
   return Number(d.total_amount) < 0
 }
 
+// Credit deducted from it covers all of it (BRY-749).
+function isCoveredByCredit(d: FakturaStatusRow): boolean {
+  return Number(d.total_amount) > 0 && d.amount_due != null && d.amount_due <= 0
+}
+
 // A credit note is never a debt, and a faktura settled by one is settled
 // like a paid one — neither may show as past due (BRY-342).
 export function rowPaidStatus(d: FakturaStatusRow, today: Date = new Date()): PaidStatus {
   if (isCreditNote(d)) return 'credit'
   if (d.paid || d.credited_by_invoice_number != null) return 'paid'
-  // Credit deducted from it covers all of it (BRY-749).
-  if (Number(d.total_amount) > 0 && d.amount_due != null && d.amount_due <= 0) return 'paid'
+  if (isCoveredByCredit(d)) return 'paid'
   return new Date(d.due_date) < new Date(today.toDateString()) ? 'past_due' : 'waiting'
 }
 
@@ -48,7 +60,7 @@ export function historyStatus(d: FakturaStatusRow, today: Date = new Date()): Hi
     if (d.status === 'voided') return 'credited'
     if (isCreditNote(d)) return 'credit_note'
     if (d.credited_by_invoice_number != null) return 'credited'
-    if (d.paid) return 'paid'
+    if (d.paid || d.online_paid_at || isCoveredByCredit(d)) return 'paid'
     return null
   }
   if (d.status === 'voided') return 'voided'

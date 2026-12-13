@@ -42,6 +42,8 @@ describe('historyStatus', () => {
     ['not sent', { sent_at: null }, 'draft'],
     ['imported and credited in the previous system', { imported: true, sent_at: null, status: 'voided' }, 'credited'],
     ['imported and paid in Brygge', { imported: true, sent_at: null, paid: true }, 'paid'],
+    ['imported and paid online', { imported: true, sent_at: null, online_paid_at: '2026-05-02T10:00:00Z' }, 'paid'],
+    ['imported and covered by applied credit', { imported: true, sent_at: null, amount_due: 0 }, 'paid'],
     ['imported and credited by a linked credit note', { imported: true, sent_at: null, credited_by_invoice_number: 13 }, 'credited'],
     ['an imported credit note', { imported: true, sent_at: null, total_amount: -200 }, 'credit_note'],
   ])('%s', (_name, over, want) => {
