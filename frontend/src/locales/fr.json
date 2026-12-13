@@ -2866,7 +2866,13 @@
       "editTitle": "Modifier le relevé",
       "deleteTitle": "Supprimer le relevé ?",
       "deleteBody": "{name} : {kwh} kWh, relevé le {date}.",
-      "deleted": "Relevé supprimé"
+      "deleted": "Relevé supprimé",
+      "amount": "Montant (kr)",
+      "priceOpen": "Prix par kWh : {price} kr, du décompte ouvert ({from}–{to}).",
+      "priceLast": "Prix par kWh : {price} kr, du dernier décompte ({from}–{to}). Le décompte ouvert n’a pas encore de prix.",
+      "priceNone": "Aucun décompte n’a encore de prix, les montants affichent donc un tiret.",
+      "estimateNote": "≈ est une estimation : le relevé sera facturé à un prix ultérieur.",
+      "estimate": "Estimation"
     },
     "errors": {
       "generic": "Une erreur s'est produite. Réessayez.",

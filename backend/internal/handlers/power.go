@@ -318,20 +318,31 @@ func (h *PowerHandler) HandleListUsage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	q := r.URL.Query()
-	billed := q.Get("billed")
-	if billed != "" && billed != "unbilled" && billed != "billed" {
-		JSON(w, http.StatusBadRequest, map[string]any{"error": "billed is unbilled or billed", "code": "invalid_filter"})
+	f, p, ok := usageFilter(w, r)
+	if !ok {
 		return
 	}
-	p := shared.ParsePagination(r, 100, 500)
-	rows, err := power.ListUsage(r.Context(), h.db, claims.ClubID, power.UsageFilter{
-		Billed: billed, UserID: q.Get("user_id"), OutletID: q.Get("outlet_id"), Limit: p.Limit, Offset: p.Offset,
-	})
+	rows, err := power.ListUsage(r.Context(), h.db, claims.ClubID, f)
 	if h.fail(w, err, "list usage") {
 		return
 	}
 	JSON(w, http.StatusOK, shared.NewPaginatedResponse(rows, len(rows), p))
+}
+
+// usageFilter reads the usage list's filter and page from the query, or
+// answers 400. GET /usage and GET /usage/amounts share it, so the two
+// list the same readings.
+func usageFilter(w http.ResponseWriter, r *http.Request) (power.UsageFilter, shared.Pagination, bool) {
+	q := r.URL.Query()
+	billed := q.Get("billed")
+	if billed != "" && billed != "unbilled" && billed != "billed" {
+		JSON(w, http.StatusBadRequest, map[string]any{"error": "billed is unbilled or billed", "code": "invalid_filter"})
+		return power.UsageFilter{}, shared.Pagination{}, false
+	}
+	p := shared.ParsePagination(r, 100, 500)
+	return power.UsageFilter{
+		Billed: billed, UserID: q.Get("user_id"), OutletID: q.Get("outlet_id"), Limit: p.Limit, Offset: p.Offset,
+	}, p, true
 }
 
 type createPowerUsageRequest struct {

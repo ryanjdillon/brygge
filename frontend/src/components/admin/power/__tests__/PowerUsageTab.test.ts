@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { useQuery } from '@tanstack/vue-query'
@@ -58,14 +58,45 @@ const usage = (id: string, extra: Record<string, unknown> = {}) => ({
 
 let outlets: ReturnType<typeof outlet>[] = []
 let usageRows: ReturnType<typeof usage>[] = []
+let amounts: Record<string, unknown> = {}
+let amountsEnabled: { value: boolean } | undefined
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // The auth store checks the session on start; a failed fetch would sign
+  // the seeded user out before the reactive role checks run.
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise(() => {})),
+  )
   outlets = [outlet('o1', 'B-07', 'm1')]
   usageRows = [usage('u1'), usage('u2', { invoice_id: 'inv-1', invoice_number: 1042 })]
-  vi.mocked(useQuery).mockImplementation(((opts: { queryKey: unknown }) => {
+  amounts = {
+    price: {
+      unit_price: 0.6,
+      source: 'open_round',
+      round_id: 'r1',
+      period_start: '2025-01-01',
+      period_end: '2025-12-31',
+    },
+    items: [
+      { usage_id: 'u1', amount: 187.2, estimate: false },
+      { usage_id: 'u2', amount: 150, estimate: false },
+    ],
+  }
+  amountsEnabled = undefined
+  vi.mocked(useQuery).mockImplementation(((opts: { queryKey: unknown; enabled?: { value: boolean } }) => {
     const key = JSON.stringify((opts.queryKey as { value?: unknown }).value ?? opts.queryKey)
-    const data = key.includes('outlets') ? outlets : { items: usageRows, limit: 500, offset: 0, has_more: false }
+    if (key.includes('usage-amounts')) amountsEnabled = opts.enabled
+    const data = key.includes('outlets')
+      ? outlets
+      : key.includes('usage-amounts')
+        ? amounts
+        : { items: usageRows, limit: 500, offset: 0, has_more: false }
     return {
       data: ref(data),
       isLoading: ref(false),
@@ -79,6 +110,7 @@ const asWriter = {
   initialState: { auth: { user: { roles: ['harbor_master'] } } },
 }
 const asReader = { initialState: { auth: { user: { roles: ['board'] } } } }
+const asTreasurer = { initialState: { auth: { user: { roles: ['treasurer'] } } } }
 
 async function mountTab(piniaOptions = asWriter) {
   const w = mountWithPlugins(PowerUsageTab, {
@@ -161,5 +193,62 @@ describe('PowerUsageTab', () => {
     expect(unbilled.find('[aria-label="common.edit"]').exists()).toBe(true)
     expect(billed.find('[aria-label="common.edit"]').exists()).toBe(false)
     expect(billed.text()).toContain('power.usage.billedAs')
+  })
+
+  it('shows the treasurer the amount of each reading and the price per kWh', async () => {
+    const w = await mountTab(asTreasurer)
+    expect(amountsEnabled?.value).toBe(true)
+    expect(w.find('[data-testid="amount-header"]').exists()).toBe(true)
+    const [unbilled, billed] = w.findAll('[data-testid="usage-row"]')
+    expect(unbilled.find('[data-testid="usage-amount"]').text()).toBe('187,20')
+    expect(billed.find('[data-testid="usage-amount"]').text()).toBe('150,00')
+    expect(w.find('[data-testid="amount-estimate"]').exists()).toBe(false)
+    expect(w.find('[data-testid="usage-price"]').text()).toContain('power.usage.priceOpen')
+  })
+
+  it('marks an amount at the last round price as an estimate', async () => {
+    amounts = {
+      price: {
+        unit_price: 0.55,
+        source: 'last_round',
+        round_id: 'r0',
+        period_start: '2024-01-01',
+        period_end: '2024-12-31',
+      },
+      items: [
+        { usage_id: 'u1', amount: 171.6, estimate: true },
+        { usage_id: 'u2', amount: 150, estimate: false },
+      ],
+    }
+    const w = await mountTab(asTreasurer)
+    const [unbilled, billed] = w.findAll('[data-testid="usage-row"]')
+    expect(unbilled.find('[data-testid="amount-estimate"]').exists()).toBe(true)
+    expect(unbilled.find('[data-testid="usage-amount"]').text()).toContain('171,60')
+    expect(billed.find('[data-testid="amount-estimate"]').exists()).toBe(false)
+    const price = w.find('[data-testid="usage-price"]').text()
+    expect(price).toContain('power.usage.priceLast')
+    expect(price).toContain('power.usage.estimateNote')
+  })
+
+  it('shows a dash when no round has a price', async () => {
+    amounts = {
+      price: null,
+      items: [
+        { usage_id: 'u1', amount: null, estimate: false },
+        { usage_id: 'u2', amount: 150, estimate: false },
+      ],
+    }
+    const w = await mountTab(asTreasurer)
+    const [unbilled] = w.findAll('[data-testid="usage-row"]')
+    expect(unbilled.find('[data-testid="usage-amount"]').text()).toBe('–')
+    expect(w.find('[data-testid="usage-price"]').text()).toContain('power.usage.priceNone')
+  })
+
+  it('shows the harbor master kWh only and does not ask for the amounts', async () => {
+    const w = await mountTab(asWriter)
+    expect(amountsEnabled?.value).toBe(false)
+    expect(w.find('[data-testid="amount-header"]').exists()).toBe(false)
+    expect(w.find('[data-testid="usage-amount"]').exists()).toBe(false)
+    expect(w.find('[data-testid="usage-price"]').exists()).toBe(false)
   })
 })

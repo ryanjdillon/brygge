@@ -8,8 +8,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/brygge-klubb/brygge/internal/audit"
+	"github.com/brygge-klubb/brygge/internal/middleware"
 	"github.com/brygge-klubb/brygge/internal/power"
 )
+
+// PowerAmountRoles may see what each reading costs the member (BRY-760):
+// the roles that bill, which the SPA mirrors as WRITE_ROLES.money.
+var PowerAmountRoles = []string{"treasurer", "admin"}
 
 // PowerBillingGates are the gates of the billing routes: Read for every
 // read (any admin viewer), Write for every write (the accounting moneyGate).
@@ -32,6 +37,9 @@ func (h *PowerHandler) mountBilling(r chi.Router, g *PowerBillingGates) {
 		r.Get("/rounds/{roundID}/bank-rows", h.HandleListRoundBankRows)
 		r.Get("/rounds/{roundID}/supplier-invoices", h.HandleListRoundInvoices)
 		r.Get("/rounds/{roundID}/preview", h.HandlePreviewRound)
+		// What each reading costs the member (BRY-760): only the roles
+		// that bill, as the Avregning tab. The harbor master sees kWh only.
+		r.With(middleware.RequireRole(PowerAmountRoles...)).Get("/usage/amounts", h.HandleListUsageAmounts)
 		r.Group(func(r chi.Router) {
 			r.Use(g.Write...)
 			r.Put("/settings", h.HandleUpdatePowerSettings)
@@ -373,4 +381,23 @@ func (h *PowerHandler) HandleIssueRound(w http.ResponseWriter, r *http.Request) 
 		"billed_kwh": res.Round.BilledKWh, "due_date": res.Round.DueDate,
 	})
 	JSON(w, http.StatusCreated, res)
+}
+
+// HandleListUsageAmounts prices the readings that GET /usage returns for
+// the same filter and page (BRY-760), with the price per kWh of the
+// unbilled ones and the round it comes from.
+func (h *PowerHandler) HandleListUsageAmounts(w http.ResponseWriter, r *http.Request) {
+	claims, ok := h.claims(w, r)
+	if !ok {
+		return
+	}
+	f, _, ok := usageFilter(w, r)
+	if !ok {
+		return
+	}
+	out, err := power.ListUsageAmounts(r.Context(), h.db, claims.ClubID, f)
+	if h.fail(w, err, "list usage amounts") {
+		return
+	}
+	JSON(w, http.StatusOK, out)
 }

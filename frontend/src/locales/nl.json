@@ -2867,7 +2867,13 @@
       "editTitle": "Meting bewerken",
       "deleteTitle": "Meting verwijderen?",
       "deleteBody": "{name}: {kwh} kWh, gemeten op {date}.",
-      "deleted": "Meting verwijderd"
+      "deleted": "Meting verwijderd",
+      "amount": "Bedrag (kr)",
+      "priceOpen": "Prijs per kWh: {price} kr, uit de open afrekening ({from}–{to}).",
+      "priceLast": "Prijs per kWh: {price} kr, uit de laatste afrekening ({from}–{to}). De open afrekening heeft nog geen prijs.",
+      "priceNone": "Nog geen afrekening heeft een prijs, dus de bedragen tonen een streepje.",
+      "estimateNote": "≈ is een schatting: de meterstand wordt tegen een latere prijs gefactureerd.",
+      "estimate": "Schatting"
     },
     "errors": {
       "generic": "Er ging iets mis. Probeer het opnieuw.",

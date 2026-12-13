@@ -3988,7 +3988,13 @@
       "editTitle": "Endre avlesning",
       "deleteTitle": "Slette avlesningen?",
       "deleteBody": "{name}: {kwh} kWh, avlest {date}.",
-      "deleted": "Avlesningen er slettet"
+      "deleted": "Avlesningen er slettet",
+      "amount": "Beløp (kr)",
+      "priceOpen": "Pris per kWh: {price} kr, fra den åpne avregningen ({from}–{to}).",
+      "priceLast": "Pris per kWh: {price} kr, fra siste avregning ({from}–{to}). Den åpne avregningen har ingen pris ennå.",
+      "priceNone": "Ingen avregning har pris ennå, så beløpene vises som en strek.",
+      "estimateNote": "≈ er et anslag: avlesningen faktureres til en senere pris.",
+      "estimate": "Anslag"
     },
     "errors": {
       "generic": "Noe gikk galt. Prøv igjen.",
