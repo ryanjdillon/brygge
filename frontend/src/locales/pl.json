@@ -2001,7 +2001,8 @@
         "back": "Wstecz",
         "submit": "Potwierdź",
         "attached": "Dowód jest zaksięgowany z załącznikiem.",
-        "attachFailed": "Dowód jest zaksięgowany, ale plik nie został dołączony. Dołącz go z poziomu dowodu. | Dowód jest zaksięgowany, ale plik nie został dołączony. Dołącz go z poziomu dowodu. | Dowody zaksięgowane bez pliku: {count}. Dołącz go do każdego dowodu."
+        "attachFailed": "Dowód jest zaksięgowany, ale plik nie został dołączony. Dołącz go z poziomu dowodu. | Dowód jest zaksięgowany, ale plik nie został dołączony. Dołącz go z poziomu dowodu. | Dowody zaksięgowane bez pliku: {count}. Dołącz go do każdego dowodu.",
+        "noVoucherReference": "Dowód w roku referencyjnym nie przyjmuje załącznika."
       },
       "supplierGroup": {
         "count": "Brak wierszy | {count} wiersz | Wiersze: {count}",

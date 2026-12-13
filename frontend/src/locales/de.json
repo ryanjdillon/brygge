@@ -2030,7 +2030,8 @@
         "back": "Zurück",
         "submit": "Bestätigen",
         "attached": "Der Beleg ist mit dem Anhang gebucht.",
-        "attachFailed": "Der Beleg ist gebucht, aber die Datei wurde nicht angehängt. Hängen Sie sie am Beleg an. | Der Beleg ist gebucht, aber die Datei wurde nicht angehängt. Hängen Sie sie am Beleg an. | {count} Belege sind ohne die Datei gebucht. Hängen Sie sie an jedem Beleg an."
+        "attachFailed": "Der Beleg ist gebucht, aber die Datei wurde nicht angehängt. Hängen Sie sie am Beleg an. | Der Beleg ist gebucht, aber die Datei wurde nicht angehängt. Hängen Sie sie am Beleg an. | {count} Belege sind ohne die Datei gebucht. Hängen Sie sie an jedem Beleg an.",
+        "noVoucherReference": "Ein Beleg in einem Referenzjahr nimmt keinen Anhang."
       },
       "supplierGroup": {
         "count": "Keine Zeilen | {count} Zeile | {count} Zeilen",

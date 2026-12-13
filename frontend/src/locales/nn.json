@@ -2835,7 +2835,8 @@
         "back": "Tilbake",
         "submit": "Stadfest",
         "attached": "Bilaget er bokført med vedlegget.",
-        "attachFailed": "Bilaget er bokført, men vedlegget vart ikkje lagt ved. Legg det ved frå bilaget. | Bilaget er bokført, men vedlegget vart ikkje lagt ved. Legg det ved frå bilaget. | {count} bilag er bokførte utan vedlegget. Legg det ved frå kvart bilag."
+        "attachFailed": "Bilaget er bokført, men vedlegget vart ikkje lagt ved. Legg det ved frå bilaget. | Bilaget er bokført, men vedlegget vart ikkje lagt ved. Legg det ved frå bilaget. | {count} bilag er bokførte utan vedlegget. Legg det ved frå kvart bilag.",
+        "noVoucherReference": "Eit bilag i eit referanseår tek ikkje vedlegg."
       },
       "supplierGroup": {
         "count": "Ingen rader | {count} rad | {count} rader",

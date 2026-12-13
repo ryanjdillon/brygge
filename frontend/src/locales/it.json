@@ -2030,7 +2030,8 @@
         "back": "Indietro",
         "submit": "Conferma",
         "attached": "Il documento è registrato con l’allegato.",
-        "attachFailed": "Il documento è registrato, ma il file non è stato allegato. Allegalo dal documento. | Il documento è registrato, ma il file non è stato allegato. Allegalo dal documento. | {count} documenti sono registrati senza il file. Allegalo da ogni documento."
+        "attachFailed": "Il documento è registrato, ma il file non è stato allegato. Allegalo dal documento. | Il documento è registrato, ma il file non è stato allegato. Allegalo dal documento. | {count} documenti sono registrati senza il file. Allegalo da ogni documento.",
+        "noVoucherReference": "Un documento di un anno di riferimento non accetta allegati."
       },
       "supplierGroup": {
         "count": "Nessuna riga | {count} riga | {count} righe",

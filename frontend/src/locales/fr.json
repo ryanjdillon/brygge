@@ -2029,7 +2029,8 @@
         "back": "Retour",
         "submit": "Confirmer",
         "attached": "La pièce est comptabilisée avec la pièce jointe.",
-        "attachFailed": "La pièce est comptabilisée, mais le fichier n’a pas été joint. Joignez-le depuis la pièce. | La pièce est comptabilisée, mais le fichier n’a pas été joint. Joignez-le depuis la pièce. | {count} pièces sont comptabilisées sans le fichier. Joignez-le depuis chaque pièce."
+        "attachFailed": "La pièce est comptabilisée, mais le fichier n’a pas été joint. Joignez-le depuis la pièce. | La pièce est comptabilisée, mais le fichier n’a pas été joint. Joignez-le depuis la pièce. | {count} pièces sont comptabilisées sans le fichier. Joignez-le depuis chaque pièce.",
+        "noVoucherReference": "Une pièce d’une année de référence ne prend pas de pièce jointe."
       },
       "supplierGroup": {
         "count": "Aucune ligne | {count} ligne | {count} lignes",
