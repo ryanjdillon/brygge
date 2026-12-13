@@ -2873,7 +2873,8 @@
       "priceLast": "Prijs per kWh: {price} kr, uit de laatste afrekening ({from}–{to}). De open afrekening heeft nog geen prijs.",
       "priceNone": "Nog geen afrekening heeft een prijs, dus de bedragen tonen een streepje.",
       "estimateNote": "≈ is een schatting: de meterstand wordt tegen een latere prijs gefactureerd.",
-      "estimate": "Schatting"
+      "estimate": "Schatting",
+      "waiting": "Wacht op de volgende afrekening: onder het minimum"
     },
     "errors": {
       "generic": "Er ging iets mis. Probeer het opnieuw.",

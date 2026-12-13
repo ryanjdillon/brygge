@@ -2872,7 +2872,8 @@
       "priceLast": "Prix par kWh : {price} kr, du dernier décompte ({from}–{to}). Le décompte ouvert n’a pas encore de prix.",
       "priceNone": "Aucun décompte n’a encore de prix, les montants affichent donc un tiret.",
       "estimateNote": "≈ est une estimation : le relevé sera facturé à un prix ultérieur.",
-      "estimate": "Estimation"
+      "estimate": "Estimation",
+      "waiting": "Attend le prochain décompte : sous le minimum"
     },
     "errors": {
       "generic": "Une erreur s'est produite. Réessayez.",

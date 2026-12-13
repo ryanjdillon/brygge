@@ -55,6 +55,11 @@ function estimated(id: string): boolean {
   const a = amountByUsage.value.get(id)
   return !!a && a.estimate && a.amount != null
 }
+// The open round skips the member (under the minimum): the reading waits.
+function waits(id: string): boolean {
+  const a = amountByUsage.value.get(id)
+  return !!a && a.waiting && a.amount != null
+}
 const hasEstimate = computed(() => rows.value.some((u) => estimated(u.id)))
 
 const rows = computed(() => page.value?.items ?? [])
@@ -342,6 +347,9 @@ const filters: { value: UsageBilledFilter; key: string }[] = [
                   <span v-if="estimated(u.id)" :title="t('power.usage.estimate')" data-testid="amount-estimate"
                     >≈ </span
                   >{{ amountText(u.id) }}
+                  <span v-if="waits(u.id)" class="text-xs text-amber-700" data-testid="amount-waiting">
+                    · {{ t('power.usage.waiting') }}</span
+                  >
                 </p>
                 <p v-if="u.note" class="text-xs text-gray-500">{{ u.note }}</p>
               </div>
@@ -413,6 +421,9 @@ const filters: { value: UsageBilledFilter; key: string }[] = [
                     data-testid="amount-estimate"
                     >≈ </span
                   >{{ amountText(u.id) }}
+                  <span v-if="waits(u.id)" class="block text-xs text-amber-700" data-testid="amount-waiting">{{
+                    t('power.usage.waiting')
+                  }}</span>
                 </td>
                 <td class="px-3 py-2">
                   <span

@@ -990,7 +990,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A billing round and, once issued, its fakturas */
+        /** A billing round and, once issued, its fakturas (treasurer, admin) */
         get: operations["admin-get-power-round"];
         put?: never;
         post?: never;
@@ -1056,7 +1056,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What issuing the round would bill (an issued round: what it billed) */
+        /** What issuing the round would bill (an issued round: what it billed) (treasurer, admin) */
         get: operations["admin-preview-power-round"];
         put?: never;
         post?: never;
@@ -6907,10 +6907,12 @@ export interface components {
              * @description Kr. Billed: the faktura line's amount. Unbilled: whole kWh times the price. Null with no price, or under 0.5 kWh (no line yet).
              */
             amount: number | null;
-            /** @description The price will not bill this reading: the last round's price, or a reading after the open round's period end. */
+            /** @description The price will not bill this reading: the last round's price, a reading after the open round's period end, or a waiting reading. */
             estimate: boolean;
             /** Format: uuid */
             usage_id: string;
+            /** @description The open round's preview skips the member (a total under the club's minimum), so the reading waits for a later round. */
+            waiting: boolean;
         };
         PowerUsageAmountsResponse: {
             /**

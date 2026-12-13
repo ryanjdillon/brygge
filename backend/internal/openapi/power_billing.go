@@ -7,7 +7,9 @@ import (
 )
 
 // Power billing (BRY-722). Behind the accounting feature: reads for any
-// admin viewer, writes for treasurer or admin with a fresh TOTP.
+// admin viewer, writes for treasurer or admin with a fresh TOTP. The reads
+// that show what a member pays (a round, its preview, the reading amounts)
+// are for treasurer and admin only (BRY-760).
 
 type PowerSettings struct {
 	MarkupPercent    float64 `json:"markup_percent" minimum:"0" maximum:"1000" doc:"Added to cost ÷ purchased kWh. Default 0."`
@@ -180,7 +182,8 @@ type PowerReadingPrice struct {
 type PowerUsageAmount struct {
 	UsageID  string   `json:"usage_id" format:"uuid"`
 	Amount   *float64 `json:"amount" doc:"Kr. Billed: the faktura line's amount. Unbilled: whole kWh times the price. Null with no price, or under 0.5 kWh (no line yet)."`
-	Estimate bool     `json:"estimate" doc:"The price will not bill this reading: the last round's price, or a reading after the open round's period end."`
+	Estimate bool     `json:"estimate" doc:"The price will not bill this reading: the last round's price, a reading after the open round's period end, or a waiting reading."`
+	Waiting  bool     `json:"waiting" doc:"The open round's preview skips the member (a total under the club's minimum), so the reading waits for a later round."`
 }
 
 type PowerUsageAmountsResponse struct {
@@ -220,7 +223,7 @@ func registerPowerBillingOps(api huma.API) {
 
 	huma.Register(api, huma.Operation{
 		OperationID: "admin-get-power-round", Method: http.MethodGet, Path: "/api/v1/admin/power/rounds/{roundID}",
-		Tags: tags, Summary: "A billing round and, once issued, its fakturas", Security: BearerSecurity,
+		Tags: tags, Summary: "A billing round and, once issued, its fakturas (treasurer, admin)", Security: BearerSecurity,
 	}, stub[powerRoundPath, struct{ Body PowerRoundDetailResponse }]())
 
 	huma.Register(api, huma.Operation{
@@ -272,7 +275,7 @@ func registerPowerBillingOps(api huma.API) {
 
 	huma.Register(api, huma.Operation{
 		OperationID: "admin-preview-power-round", Method: http.MethodGet, Path: "/api/v1/admin/power/rounds/{roundID}/preview",
-		Tags: tags, Summary: "What issuing the round would bill (an issued round: what it billed)",
+		Tags: tags, Summary: "What issuing the round would bill (an issued round: what it billed) (treasurer, admin)",
 		Security: BearerSecurity,
 	}, stub[powerRoundPath, struct{ Body PowerPreview }]())
 
