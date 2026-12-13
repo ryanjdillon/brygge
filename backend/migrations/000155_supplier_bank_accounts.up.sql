@@ -12,6 +12,10 @@ DO $$ BEGIN
                    AND conrelid = 'suppliers'::regclass) THEN
     ALTER TABLE suppliers ADD CONSTRAINT suppliers_link_values CHECK (
       cardinality(bank_accounts) <= 10
+      -- array_to_string drops NULLs and an empty element reads as no
+      -- element, so both are refused on their own.
+      AND array_position(bank_accounts, NULL) IS NULL
+      AND NOT ('' = ANY(bank_accounts))
       AND array_to_string(bank_accounts, ',') ~ '^([0-9]{6,34}(,[0-9]{6,34})*)?$'
       AND length(counterpart_match) <= 100
       AND counterpart_match = btrim(counterpart_match)
