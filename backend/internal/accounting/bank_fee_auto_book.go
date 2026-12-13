@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -54,10 +55,10 @@ const (
 const bankFeeFailedText = "Automatisk bokføring av bankgebyr feilet – prøv igjen, eller se loggen"
 
 // ValidateBankFeePattern reports whether p can be a club's bank fee pattern:
-// 1-BankFeeMaxPatternLen characters after trimming, and a valid Go regular
-// expression.
+// 1-BankFeeMaxPatternLen characters (the caller trims it first), and a valid
+// Go regular expression.
 func ValidateBankFeePattern(p string) error {
-	if p == "" || len(p) > BankFeeMaxPatternLen {
+	if p == "" || utf8.RuneCountInString(p) > BankFeeMaxPatternLen {
 		return fmt.Errorf("the pattern must be 1-%d characters", BankFeeMaxPatternLen)
 	}
 	if _, err := regexp.Compile(p); err != nil {
@@ -138,6 +139,18 @@ func (s *Service) bookBankFees(ctx context.Context, clubID, actorID, trigger str
 	}
 	if actorID == "" {
 		return res, errors.New("no actor to book bank fees as")
+	}
+	// Checked once, so a club without an active 7700 gets one error per run
+	// instead of a failed booking per row.
+	var accountOK bool
+	if err := s.db.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM accounts WHERE club_id = $1 AND code = $2 AND is_active)`,
+		clubID, BankFeeAccount,
+	).Scan(&accountOK); err != nil {
+		return res, fmt.Errorf("checking account %s: %w", BankFeeAccount, err)
+	}
+	if !accountOK {
+		return res, fmt.Errorf("account %s is missing or inactive in the chart of accounts", BankFeeAccount)
 	}
 
 	decided := make([]bankFeeRow, 0, len(rows))

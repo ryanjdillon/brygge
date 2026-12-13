@@ -37,6 +37,7 @@ func TestCheckBankFeeSettings(t *testing.T) {
 		{"zero cap", updateFinancialSettingsRequest{BankFeeMaxAmount: num(0)}, false, ""},
 		{"negative cap", updateFinancialSettingsRequest{BankFeeMaxAmount: num(-5)}, false, ""},
 		{"cap over limit", updateFinancialSettingsRequest{BankFeeMaxAmount: num(1000.01)}, false, ""},
+		{"sub-øre cap", updateFinancialSettingsRequest{BankFeeMaxAmount: num(0.001)}, false, ""},
 		{"cap at limit", updateFinancialSettingsRequest{BankFeeMaxAmount: num(1000)}, true, ""},
 	}
 	for _, c := range cases {

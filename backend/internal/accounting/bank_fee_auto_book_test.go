@@ -13,6 +13,7 @@ func TestValidateBankFeePattern(t *testing.T) {
 		"^(Transgebyr":           false,
 		strings.Repeat("a", 200): true,
 		strings.Repeat("a", 201): false,
+		strings.Repeat("ø", 200): true,
 	} {
 		if err := ValidateBankFeePattern(p); (err == nil) != ok {
 			t.Errorf("ValidateBankFeePattern(%q) = %v, want ok %v", p, err, ok)

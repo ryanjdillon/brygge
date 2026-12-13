@@ -3,6 +3,7 @@ package accounting
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -151,6 +152,67 @@ func TestBankFeesUndoDeclines(t *testing.T) {
 	}
 	if e := f.bankRowEntry(t, rows.match); e != "" {
 		t.Errorf("declined fee row booked again (%s)", e)
+	}
+}
+
+// A row in a closed year is left and its year reported as closed.
+func TestBankFeesClosedPeriodLeavesRow(t *testing.T) {
+	f := newSlotFixture(t)
+	f.feesOn(t)
+	rows := f.seedFeeRows(t)
+	f.exec(t, `UPDATE fiscal_periods SET status = 'closed' WHERE club_id = $1 AND year = $2`, f.club.ID, f.club.Year)
+
+	res := f.runAuto(t, nil)
+	if res.BankFees == nil || res.BankFees.ByReason[reasonPeriodClosed] != 1 || len(res.BankFees.Assigned) != 0 {
+		t.Errorf("BankFees = %+v, want the row counted as period_closed", res.BankFees)
+	}
+	if e := f.bankRowEntry(t, rows.match); e != "" {
+		t.Errorf("row in a closed year booked (%s)", e)
+	}
+}
+
+// A person's undo that lands after the rule read the row is honoured by the
+// booking itself (ACC-13(b)); a person can still book the row in Tildel,
+// which lifts the decline.
+func TestBankFeesDeclineRaceAndPersonBooking(t *testing.T) {
+	f := newSlotFixture(t)
+	f.feesOn(t)
+	rows := f.seedFeeRows(t)
+	f.exec(t, `UPDATE bank_import_rows SET auto_declined_at = now() WHERE id = $1`, rows.match)
+
+	ctx := context.Background()
+	if _, err := f.svc.bookBankFeeRow(ctx, f.club.ID, f.systemActor(t), rows.match, "Transgebyr"); !errors.Is(err, errAutoDeclined) {
+		t.Fatalf("bookBankFeeRow on a declined row = %v, want errAutoDeclined", err)
+	}
+	if e := f.bankRowEntry(t, rows.match); e != "" {
+		t.Fatalf("declined row booked (%s)", e)
+	}
+
+	entry, err := f.svc.AssignBankRowToAccount(ctx, f.club.ID, f.club.Treasurer.ID, rows.match, BankFeeAccount, "expense", "")
+	if err != nil {
+		t.Fatalf("a person's booking of the declined row: %v", err)
+	}
+	if f.bankRowEntry(t, rows.match) != entry {
+		t.Error("the person's booking did not link the row")
+	}
+	if n := f.count(t, `SELECT count(*) FROM bank_import_rows WHERE id = $1 AND auto_declined_at IS NULL`, rows.match); n != 1 {
+		t.Error("the person's booking did not lift the decline")
+	}
+}
+
+// Without an active 7700 the rule reports one error and books nothing.
+func TestBankFeesInactiveAccountFailsOnce(t *testing.T) {
+	f := newSlotFixture(t)
+	f.feesOn(t)
+	rows := f.seedFeeRows(t)
+	f.exec(t, `UPDATE accounts SET is_active = false WHERE club_id = $1 AND code = $2`, f.club.ID, BankFeeAccount)
+
+	res := f.runAuto(t, nil)
+	if res.BankFees == nil || res.BankFees.Error == "" || len(res.BankFees.SkippedDetails) != 0 || !res.Failed() {
+		t.Errorf("BankFees = %+v, want one error and a failed run", res.BankFees)
+	}
+	if e := f.bankRowEntry(t, rows.match); e != "" {
+		t.Errorf("row booked to an inactive account (%s)", e)
 	}
 }
 
