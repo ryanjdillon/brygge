@@ -29,9 +29,12 @@ Supplier payments are outgoing rows. Brygge never books an outgoing row to a cos
 2. Click **Lag bilag** on the row.
 3. Pick the cost account. The search box finds accounts by number, name or price item. For an outgoing row it lists only cost accounts. Type part of the account number or a word from its name.
 4. Check the **Beskrivelse**. It starts filled with the bank text. Change it to name the supplier and the invoice number, for example "Fjordkraft faktura 123456, mars".
-5. Click **Tildel** on the account.
+5. Click **Tildel** on the account. Brygge asks for your authenticator code if it has not asked recently.
+6. Brygge shows **Kontroller bilaget**: the account, the description, the net and every bank row that the bilag links, with date and amount. Nothing is posted yet.
+7. Optional: choose the invoice PDF or a photo of the receipt in **Faktura eller kvittering**.
+8. Click **Bekreft**. To change the account or the description, click **Tilbake**. To stop, close the dialog: nothing is posted.
 
-Brygge posts the bilag at once, dated the bank date: debit the cost account, credit the bank account. The row leaves **Tildel**.
+On **Bekreft**, Brygge posts the bilag, dated the bank date: debit the cost account, credit the bank account. Then it attaches the file you chose. The row leaves **Tildel**.
 
 Book supplier invoices one row at a time. If you select several rows, the one **Beskrivelse** goes on every bilag.
 
@@ -54,7 +57,8 @@ Bokføringsloven requires documentation for each booking. In Brygge a bilag hold
 
 - A bilag booked from **Inngående fakturaer** gets the invoice PDF as its voucher. Nothing more to do.
 - A bilag you make with **Nytt bilag** on the **Bilag** page takes a file in the field **Bilag / Kvittering**.
-- A bilag that **Lag bilag** made in **Tildel** has no upload button. Upload the invoice PDF on **Inngående fakturaer** and confirm it against the same bank payment: Brygge links the invoice to that bilag and attaches the PDF when the bilag has no voucher. It does not book a second time.
+- A bilag you make with **Lag bilag** in **Tildel** takes a file in the confirm step, in **Faktura eller kvittering**. Brygge posts the bilag first and then attaches the file. If the upload fails, the bilag stays posted without a voucher and Brygge tells you. If you book several rows that are not one group, each row gets its own bilag, and each bilag gets a copy of the file.
+- A bilag that **Lag bilag** made without a file has no upload button. Upload the invoice PDF on **Inngående fakturaer** and confirm it against the same bank payment: Brygge links the invoice to that bilag and attaches the PDF when the bilag has no voucher. It does not book a second time.
 
 A voucher on a posted bilag is never replaced, and a reference year takes none.
 

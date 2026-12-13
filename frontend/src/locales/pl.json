@@ -1987,6 +1987,21 @@
           "period_closed": "Rok obrachunkowy jest zamknięty.",
           "period_locked": "Rok obrachunkowy jest zablokowany."
         }
+      },
+      "confirm": {
+        "title": "Sprawdź dowód księgowy",
+        "account": "Konto",
+        "description": "Opis",
+        "net": "Netto",
+        "rows": "Brak wierszy | {count} wiersz zostanie powiązany z dowodem | Wierszy powiązanych z dowodem: {count}",
+        "separate": "Wiersze nie tworzą grupy: każdy z {count} wierszy dostaje własny dowód na tym koncie.",
+        "voucher": "Faktura lub paragon (opcjonalnie)",
+        "voucherHint": "PDF lub obraz, maksymalnie 10 MB. Plik zostanie dołączony do dowodu.",
+        "fileTooLarge": "Plik jest większy niż 10 MB.",
+        "back": "Wstecz",
+        "submit": "Potwierdź",
+        "attached": "Dowód jest zaksięgowany z załącznikiem.",
+        "attachFailed": "Dowód jest zaksięgowany, ale plik nie został dołączony. Dołącz go z poziomu dowodu. | Dowód jest zaksięgowany, ale plik nie został dołączony. Dołącz go z poziomu dowodu. | Dowody zaksięgowane bez pliku: {count}. Dołącz go do każdego dowodu."
       }
     },
     "sidebarTitle": "Portal administratora",

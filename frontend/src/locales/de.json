@@ -2016,6 +2016,21 @@
           "period_closed": "Das Geschäftsjahr ist geschlossen.",
           "period_locked": "Das Geschäftsjahr ist gesperrt."
         }
+      },
+      "confirm": {
+        "title": "Beleg prüfen",
+        "account": "Konto",
+        "description": "Beschreibung",
+        "net": "Netto",
+        "rows": "Keine Zeilen | {count} Zeile wird mit dem Beleg verknüpft | {count} Zeilen werden mit dem Beleg verknüpft",
+        "separate": "Die Zeilen bilden keine Gruppe: Jede der {count} Zeilen erhält einen eigenen Beleg auf diesem Konto.",
+        "voucher": "Rechnung oder Quittung (optional)",
+        "voucherHint": "PDF oder Bild, höchstens 10 MB. Die Datei wird an den Beleg angehängt.",
+        "fileTooLarge": "Die Datei ist größer als 10 MB.",
+        "back": "Zurück",
+        "submit": "Bestätigen",
+        "attached": "Der Beleg ist mit dem Anhang gebucht.",
+        "attachFailed": "Der Beleg ist gebucht, aber die Datei wurde nicht angehängt. Hängen Sie sie am Beleg an. | Der Beleg ist gebucht, aber die Datei wurde nicht angehängt. Hängen Sie sie am Beleg an. | {count} Belege sind ohne die Datei gebucht. Hängen Sie sie an jedem Beleg an."
       }
     },
     "sidebarTitle": "Admin-Portal",

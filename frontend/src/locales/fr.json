@@ -2015,6 +2015,21 @@
           "period_closed": "L'exercice est clôturé.",
           "period_locked": "L'exercice est verrouillé."
         }
+      },
+      "confirm": {
+        "title": "Vérifier la pièce",
+        "account": "Compte",
+        "description": "Description",
+        "net": "Net",
+        "rows": "Aucune ligne | {count} ligne est liée à la pièce | {count} lignes sont liées à la pièce",
+        "separate": "Les lignes ne forment pas un groupe : chacune des {count} lignes reçoit sa propre pièce sur ce compte.",
+        "voucher": "Facture ou reçu (facultatif)",
+        "voucherHint": "PDF ou image, 10 Mo au plus. Le fichier est joint à la pièce.",
+        "fileTooLarge": "Le fichier dépasse 10 Mo.",
+        "back": "Retour",
+        "submit": "Confirmer",
+        "attached": "La pièce est comptabilisée avec la pièce jointe.",
+        "attachFailed": "La pièce est comptabilisée, mais le fichier n’a pas été joint. Joignez-le depuis la pièce. | La pièce est comptabilisée, mais le fichier n’a pas été joint. Joignez-le depuis la pièce. | {count} pièces sont comptabilisées sans le fichier. Joignez-le depuis chaque pièce."
       }
     },
     "sidebarTitle": "Portail admin",

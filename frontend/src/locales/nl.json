@@ -2016,6 +2016,21 @@
           "period_closed": "Het boekjaar is afgesloten.",
           "period_locked": "Het boekjaar is vergrendeld."
         }
+      },
+      "confirm": {
+        "title": "Boekstuk controleren",
+        "account": "Rekening",
+        "description": "Omschrijving",
+        "net": "Netto",
+        "rows": "Geen regels | {count} regel wordt aan het boekstuk gekoppeld | {count} regels worden aan het boekstuk gekoppeld",
+        "separate": "De regels vormen geen groep: elk van de {count} regels krijgt een eigen boekstuk op deze rekening.",
+        "voucher": "Factuur of bon (optioneel)",
+        "voucherHint": "PDF of afbeelding, hoogstens 10 MB. Het bestand wordt aan het boekstuk toegevoegd.",
+        "fileTooLarge": "Het bestand is groter dan 10 MB.",
+        "back": "Terug",
+        "submit": "Bevestigen",
+        "attached": "Het boekstuk is geboekt met de bijlage.",
+        "attachFailed": "Het boekstuk is geboekt, maar het bestand is niet toegevoegd. Voeg het toe vanuit het boekstuk. | Het boekstuk is geboekt, maar het bestand is niet toegevoegd. Voeg het toe vanuit het boekstuk. | {count} boekstukken zijn geboekt zonder het bestand. Voeg het toe vanuit elk boekstuk."
       }
     },
     "sidebarTitle": "Beheerportaal",

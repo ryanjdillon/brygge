@@ -2941,6 +2941,21 @@
           "period_closed": "The fiscal year is closed.",
           "period_locked": "The fiscal year is locked."
         }
+      },
+      "confirm": {
+        "title": "Check the voucher",
+        "account": "Account",
+        "description": "Description",
+        "net": "Net",
+        "rows": "No rows | {count} row links to the voucher | {count} rows link to the voucher",
+        "separate": "The rows are not one group: each of the {count} rows gets its own voucher on this account.",
+        "voucher": "Invoice or receipt (optional)",
+        "voucherHint": "PDF or image, at most 10 MB. The file is attached to the voucher.",
+        "fileTooLarge": "The file is larger than 10 MB.",
+        "back": "Back",
+        "submit": "Confirm",
+        "attached": "The voucher is posted with the attachment.",
+        "attachFailed": "The voucher is posted, but the file was not attached. Attach it from the voucher. | The voucher is posted, but the file was not attached. Attach it from the voucher. | {count} vouchers are posted without the file. Attach it from each voucher."
       }
     },
     "sidebarTitle": "Admin portal",
