@@ -3878,7 +3878,8 @@
       "priceLast": "Pris per kWh: {price} kr, frå siste avrekning ({from}–{to}). Den opne avrekninga har ingen pris enno.",
       "priceNone": "Inga avrekning har pris enno, så beløpa blir viste som ein strek.",
       "estimateNote": "≈ er eit overslag: avlesinga blir fakturert til ein seinare pris.",
-      "estimate": "Overslag"
+      "estimate": "Overslag",
+      "waiting": "Ventar til neste avrekning: under minstebeløpet"
     },
     "errors": {
       "generic": "Noko gjekk gale. Prøv igjen.",

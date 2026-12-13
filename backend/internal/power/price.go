@@ -33,11 +33,14 @@ type ReadingPrice struct {
 // is no price, or when the reading is under 0.5 kWh and so has no faktura
 // line yet. Estimate is set when the amount uses a price that will not
 // bill the reading: the last issued round's, or the open round's for a
-// reading after its period end.
+// reading after its period end. Waiting is set when the open round's
+// preview skips the member (a total under the club's minimum): the reading
+// waits for a later round, so its amount is an estimate too.
 type UsageAmount struct {
 	UsageID  string   `json:"usage_id"`
 	Amount   *float64 `json:"amount"`
 	Estimate bool     `json:"estimate"`
+	Waiting  bool     `json:"waiting"`
 }
 
 // UsageAmounts are the amounts of a page of the Forbruk list, and the
@@ -52,24 +55,40 @@ type UsageAmounts struct {
 // purchased kWh, computed as its preview computes it, else the last issued
 // round's unit price. Nil when neither exists.
 func CurrentReadingPrice(ctx context.Context, q Querier, clubID string) (*ReadingPrice, error) {
+	price, _, err := currentReadingPrice(ctx, q, clubID)
+	return price, err
+}
+
+// currentReadingPrice is CurrentReadingPrice and, for the open round's
+// price, the readings its preview skips because the member's total is
+// under the minimum.
+func currentReadingPrice(ctx context.Context, q Querier, clubID string) (*ReadingPrice, map[string]bool, error) {
 	var draftID string
 	err := q.QueryRow(ctx,
 		`SELECT id FROM power_billing_rounds WHERE club_id = $1 AND status = 'draft'`, clubID).Scan(&draftID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
+		return nil, nil, err
 	}
 	if draftID != "" {
 		r, err := GetRound(ctx, q, clubID, draftID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		p, err := previewRates(ctx, q, clubID, r)
+		p, err := buildPreview(ctx, q, clubID, r)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if p.UnitPrice != nil {
+			waiting := map[string]bool{}
+			for _, m := range p.Members {
+				if m.Skipped {
+					for _, l := range m.Lines {
+						waiting[l.UsageID] = true
+					}
+				}
+			}
 			return &ReadingPrice{UnitPrice: *p.UnitPrice, Source: PriceOpenRound,
-				RoundID: r.ID, PeriodStart: r.PeriodStart, PeriodEnd: r.PeriodEnd}, nil
+				RoundID: r.ID, PeriodStart: r.PeriodStart, PeriodEnd: r.PeriodEnd}, waiting, nil
 		}
 	}
 	var (
@@ -82,28 +101,30 @@ func CurrentReadingPrice(ctx context.Context, q Querier, clubID string) (*Readin
 		  ORDER BY period_end DESC, issued_at DESC LIMIT 1`, clubID,
 	).Scan(&price.RoundID, &start, &end, &price.UnitPrice)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	price.Source = PriceLastRound
 	price.PeriodStart, price.PeriodEnd = formatDate(start), formatDate(end)
-	return &price, nil
+	return &price, nil, nil
 }
 
 // ListUsageAmounts prices the rows ListUsage returns for the same filter,
 // in the same order. A billed reading has the amount of its faktura line:
 // its whole kWh times its round's unit price. An unbilled reading has its
 // whole kWh times CurrentReadingPrice. Both go through lineAmount, the
-// function the round preview uses.
+// function the round preview uses. Which readings wait for a later round
+// comes from the open round's preview itself (buildPreview).
 func ListUsageAmounts(ctx context.Context, q Querier, clubID string, f UsageFilter) (UsageAmounts, error) {
 	out := UsageAmounts{Items: []UsageAmount{}}
 	usage, err := ListUsage(ctx, q, clubID, f)
 	if err != nil || len(usage) == 0 {
 		return out, err
 	}
-	if out.Price, err = CurrentReadingPrice(ctx, q, clubID); err != nil {
+	var waiting map[string]bool
+	if out.Price, waiting, err = currentReadingPrice(ctx, q, clubID); err != nil {
 		return out, err
 	}
 
@@ -151,7 +172,8 @@ func ListUsageAmounts(ctx context.Context, q Querier, clubID string, f UsageFilt
 		case out.Price != nil && p.billedKWh >= 1:
 			amount := lineAmount(p.billedKWh, priceOre(&out.Price.UnitPrice))
 			a.Amount = &amount
-			a.Estimate = out.Price.Source == PriceLastRound || u.ReadingDate > out.Price.PeriodEnd
+			a.Waiting = waiting[u.ID]
+			a.Estimate = out.Price.Source == PriceLastRound || u.ReadingDate > out.Price.PeriodEnd || a.Waiting
 		}
 		out.Items = append(out.Items, a)
 	}

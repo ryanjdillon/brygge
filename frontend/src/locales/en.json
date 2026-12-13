@@ -3998,7 +3998,8 @@
       "priceLast": "Price per kWh: {price} kr, from the last billing round ({from}–{to}). The open round has no price yet.",
       "priceNone": "No billing round has a price yet, so the amounts show a dash.",
       "estimateNote": "≈ is an estimate: the reading will be billed at a later price.",
-      "estimate": "Estimate"
+      "estimate": "Estimate",
+      "waiting": "Waits for the next round: under the minimum"
     },
     "errors": {
       "generic": "Something went wrong. Try again.",

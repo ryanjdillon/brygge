@@ -230,6 +230,21 @@ describe('PowerUsageTab', () => {
     expect(price).toContain('power.usage.estimateNote')
   })
 
+  it('says a reading under the minimum waits for the next round', async () => {
+    amounts = {
+      ...amounts,
+      items: [
+        { usage_id: 'u1', amount: 6, estimate: true, waiting: true },
+        { usage_id: 'u2', amount: 150, estimate: false, waiting: false },
+      ],
+    }
+    const w = await mountTab(asTreasurer)
+    const [unbilled, billed] = w.findAll('[data-testid="usage-row"]')
+    expect(unbilled.find('[data-testid="amount-estimate"]').exists()).toBe(true)
+    expect(unbilled.find('[data-testid="amount-waiting"]').text()).toBe('power.usage.waiting')
+    expect(billed.find('[data-testid="amount-waiting"]').exists()).toBe(false)
+  })
+
   it('shows a dash when no round has a price', async () => {
     amounts = {
       price: null,

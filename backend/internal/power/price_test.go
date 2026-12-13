@@ -86,18 +86,32 @@ func TestReadingAmountIsThePreviewLineAmount(t *testing.T) {
 		got.Price.RoundID != r.ID || got.Price.PeriodEnd != "2026-11-03" {
 		t.Fatalf("open round price = %+v, preview unit %v", got.Price, *p.UnitPrice)
 	}
-	lines := 0
+	// Each amount is the preview line's. A reading of a member the preview
+	// skips (Bob: 6 kr, under the 50 kr minimum) waits for a later round,
+	// so it is an estimate; the others are firm.
+	lines, waiting := 0, 0
 	for _, m := range p.Members {
 		for _, l := range m.Lines {
 			lines++
 			a := by[l.UsageID]
-			if amountOf(a) != l.Amount || a.Estimate {
-				t.Errorf("reading %s: amount %v estimate %v, preview line %v", l.UsageID, amountOf(a), a.Estimate, l.Amount)
+			if amountOf(a) != l.Amount || a.Waiting != m.Skipped || a.Estimate != m.Skipped {
+				t.Errorf("reading %s (skipped %v): amount %v estimate %v waiting %v, preview line %v",
+					l.UsageID, m.Skipped, amountOf(a), a.Estimate, a.Waiting, l.Amount)
+			}
+			if a.Waiting {
+				waiting++
 			}
 		}
 	}
-	if lines != 3 {
-		t.Fatalf("preview has %d lines, want 3", lines)
+	if lines != 3 || waiting != 1 {
+		t.Fatalf("preview has %d lines and %d waiting, want 3 and 1", lines, waiting)
+	}
+	bob, err := ListUsage(ctx, f.c.Pool, f.c.ID, UsageFilter{UserID: f.bob.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := by[bob[0].ID]; amountOf(a) != 6 || !a.Waiting || !a.Estimate {
+		t.Errorf("bob = %v estimate %v waiting %v, want 6 waiting", amountOf(a), a.Estimate, a.Waiting)
 	}
 	if by[tiny].Amount != nil {
 		t.Errorf("tiny reading has amount %v", *by[tiny].Amount)
@@ -144,12 +158,9 @@ func TestReadingAmountIsThePreviewLineAmount(t *testing.T) {
 		got.Price.UnitPrice != 0.6 || got.Price.PeriodStart != "2025-10-14" {
 		t.Fatalf("last round price = %+v (draft %s)", got.Price, r2.ID)
 	}
-	bob, err := ListUsage(ctx, f.c.Pool, f.c.ID, UsageFilter{UserID: f.bob.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if a := by[bob[0].ID]; amountOf(a) != 6 || !a.Estimate {
-		t.Errorf("bob = %v estimate %v, want 6 estimate", amountOf(a), a.Estimate)
+	// No preview at the last round's price, so nothing is marked waiting.
+	if a := by[bob[0].ID]; amountOf(a) != 6 || !a.Estimate || a.Waiting {
+		t.Errorf("bob = %v estimate %v waiting %v, want 6 estimate", amountOf(a), a.Estimate, a.Waiting)
 	}
 	for _, u := range billed {
 		if by[u.ID].Estimate {

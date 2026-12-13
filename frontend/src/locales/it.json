@@ -2873,7 +2873,8 @@
       "priceLast": "Prezzo per kWh: {price} kr, dall’ultimo conteggio ({from}–{to}). Il conteggio aperto non ha ancora un prezzo.",
       "priceNone": "Nessun conteggio ha ancora un prezzo, quindi gli importi mostrano un trattino.",
       "estimateNote": "≈ è una stima: la lettura sarà fatturata a un prezzo successivo.",
-      "estimate": "Stima"
+      "estimate": "Stima",
+      "waiting": "Attende il prossimo conteggio: sotto il minimo"
     },
     "errors": {
       "generic": "Qualcosa è andato storto. Riprova.",

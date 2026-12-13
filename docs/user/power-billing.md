@@ -12,6 +12,8 @@ The decisions behind the billing are in [ACC-16](../adr/accounting.md#acc-16-pow
 | **Forbruk** (readings) | Harbor master, admin |
 | **Avregning** (billing) | Treasurer, admin. Shown only when the accounting module is on. Each action asks for a fresh two-factor code. |
 
+What a member pays (the amounts on Forbruk, a round's preview and its fakturas) is shown to the treasurer and the admin only. The other board members, the harbor master included, see the kWh.
+
 ## Uttak: outlets
 
 Each power outlet (søyle or uttak) on the dock has an ID and is assigned to one member at a time.
@@ -42,6 +44,7 @@ The treasurer and the admin see a **Beløp (kr)** column: what each reading cost
 - **A billed reading** shows the amount of its faktura line.
 - **An unbilled reading** shows its kWh, rounded to whole kWh as on the faktura, times the price per kWh of the open billing round. That is the price the round's preview shows (cost ÷ purchased kWh, plus the markup, in whole øre).
 - **≈ (anslag)** marks an estimate. When the open round has no cost or purchased kWh yet, or there is no open round, the list uses the last issued round's price, and every unbilled amount is an estimate. A reading dated after the open round's end date is also an estimate, because a later round bills it.
+- **Venter til neste avregning** shows under an estimate when the open round's preview leaves the member out because their total is under the minimum per faktura. The reading waits for the next round, and the price can change by then.
 - **–** shows when no round has a price yet, and for a reading under 0.5 kWh: it has no faktura line until the next reading adds to it.
 
 Above the list, Brygge shows the price per kWh it used and where it comes from: the open round, or the last round and its period.

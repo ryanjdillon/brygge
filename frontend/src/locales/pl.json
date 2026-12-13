@@ -2844,7 +2844,8 @@
       "priceLast": "Cena za kWh: {price} kr, z ostatniego rozliczenia ({from}–{to}). Otwarte rozliczenie nie ma jeszcze ceny.",
       "priceNone": "Żadne rozliczenie nie ma jeszcze ceny, więc kwoty pokazują kreskę.",
       "estimateNote": "≈ to szacunek: odczyt zostanie rozliczony po późniejszej cenie.",
-      "estimate": "Szacunek"
+      "estimate": "Szacunek",
+      "waiting": "Czeka na następne rozliczenie: poniżej minimum"
     },
     "errors": {
       "generic": "Coś poszło nie tak. Spróbuj ponownie.",
