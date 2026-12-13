@@ -1059,7 +1059,23 @@
       "statusNewThisYear": "Nowi w tym roku: zostali członkami w tym roku",
       "rejoinBlockedBadge": "Ponowne dołączenie zablokowane",
       "rejoinBlocked": "Ponowne dołączenie zablokowane",
-      "rejoinBlockedHint": "Blokuje samodzielne dołączenie. Osoba otrzyma informację, aby skontaktować się z zarządem."
+      "rejoinBlockedHint": "Blokuje samodzielne dołączenie. Osoba otrzyma informację, aby skontaktować się z zarządem.",
+      "fakturaHistory": {
+        "title": "Faktury",
+        "empty": "Brak faktur.",
+        "loadError": "Nie udało się wczytać faktur",
+        "imported": "Zaimportowana",
+        "open": "Otwórz fakturę {number}",
+        "status": {
+          "paid": "Opłacona",
+          "open": "Otwarta",
+          "overdue": "Przeterminowana",
+          "credited": "Skorygowana",
+          "credit_note": "Faktura korygująca",
+          "voided": "Anulowana",
+          "draft": "Szkic"
+        }
+      }
     },
     "waitingList": {
       "loadError": "Nie udało się załadować listy oczekujących",
@@ -1573,7 +1589,9 @@
           "partial_credit": "Korekta nie obejmuje całej faktury. Aby skorygować część faktury, utwórz korektę z samej faktury (Faktura korygująca)."
         }
       },
-      "importedReadOnly": "Zaimportowane faktury są dokumentami poprzedniego systemu i nie można ich zmieniać w Brygge."
+      "importedReadOnly": "Zaimportowane faktury są dokumentami poprzedniego systemu i nie można ich zmieniać w Brygge.",
+      "invoiceFilter": "Faktura {number}",
+      "clearInvoiceFilter": "Pokaż wszystkie faktury"
     },
     "devQuery": {
       "title": "Zapytanie do bazy danych",

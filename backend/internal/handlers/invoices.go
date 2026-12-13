@@ -621,15 +621,15 @@ func (h *InvoiceHandler) HandleCreateInvoice(w http.ResponseWriter, r *http.Requ
 	}
 
 	JSON(w, http.StatusCreated, invoiceResponse{
-		ID:            invoiceID,
-		InvoiceNumber: invoiceSeq,
-		KID:           kid,
-		UserID:        req.UserID,
-		TotalAmount:   total,
-		IssueDate:     time.Now().Format("2006-01-02"),
-		DueDate:       req.DueDate,
-		SentAt:        sentAt,
-		CreatedAt:     createdAt,
+		ID:             invoiceID,
+		InvoiceNumber:  invoiceSeq,
+		KID:            kid,
+		UserID:         req.UserID,
+		TotalAmount:    total,
+		IssueDate:      time.Now().Format("2006-01-02"),
+		DueDate:        req.DueDate,
+		SentAt:         sentAt,
+		CreatedAt:      createdAt,
 		GLBooking:      gl,
 		Exemptions:     appliedExemptions,
 		Warnings:       warnings,
@@ -1156,9 +1156,12 @@ type draftInvoiceRow struct {
 // invoiceListRow is one faktura of the list.
 type invoiceListRow struct {
 	draftInvoiceRow
-	SentAt         *time.Time `json:"sent_at"`
-	Status         string     `json:"status"`
-	Paid           bool       `json:"paid"`
+	SentAt *time.Time `json:"sent_at"`
+	Status string     `json:"status"`
+	Paid   bool       `json:"paid"`
+	// Imported is set on a faktura migrated from a previous system
+	// (import_source). It has no lines or PDF in Brygge.
+	Imported       bool       `json:"imported"`
 	LastReminderAt *time.Time `json:"last_reminder_at"`
 	OnlinePaidAt   *time.Time `json:"online_paid_at"`
 	OnlineOptIn    *bool      `json:"online_payment_opt_in"`
@@ -1185,9 +1188,9 @@ type invoiceListRow struct {
 	// AppliedCredit the credit deducted from it (AppliedCreditNumbers the
 	// credit notes), AmountDue what is left to pay, and CanCredit whether a
 	// credit note can be made from it.
-	CreditAvailable      float64 `json:"credit_available"`
+	CreditAvailable float64 `json:"credit_available"`
 	// CreditPaidBack is the credit the club marked as paid back (BRY-749).
-	CreditPaidBack float64 `json:"credit_paid_back"`
+	CreditPaidBack       float64 `json:"credit_paid_back"`
 	CreditedAmount       float64 `json:"credited_amount"`
 	PartialCreditNumbers []int64 `json:"partial_credit_numbers"`
 	AppliedCredit        float64 `json:"applied_credit"`
@@ -1260,6 +1263,10 @@ func (d *invoiceListRow) setCreditState(issuedAgainst bool, creditTargetPaid *bo
 //   - "imported":         invoices migrated from a previous system
 //     (import_source IS NOT NULL AND status='open') — these were sent by the
 //     old system, so they are historicals, not working drafts. See BRY-239.
+//   - "all":              every invoice, of every lifecycle status.
+//
+// ?user_id= limits the list to one member's invoices, newest issue date
+// first: the faktura history on the admin member card (BRY-759).
 //
 // Used by the tabbed Faktura page (DIL-257). The legacy
 // "/invoices/drafts" route maps to status=draft for back-compat.
@@ -1285,9 +1292,25 @@ func (h *InvoiceHandler) HandleListInvoices(w http.ResponseWriter, r *http.Reque
 		where = "i.status = 'voided'"
 	case "imported":
 		where = "i.import_source IS NOT NULL AND i.status = 'open'"
+	case "all":
+		where = "TRUE"
 	default:
-		Error(w, http.StatusBadRequest, "status must be one of: draft, sent, voided, imported")
+		Error(w, http.StatusBadRequest, "status must be one of: draft, sent, voided, imported, all")
 		return
+	}
+
+	args := []any{claims.ClubID}
+	orderBy := "i.created_at DESC"
+	if userID := r.URL.Query().Get("user_id"); userID != "" {
+		if _, err := uuid.Parse(userID); err != nil {
+			Error(w, http.StatusBadRequest, "user_id must be a UUID")
+			return
+		}
+		args = append(args, userID)
+		where += " AND i.user_id = $2"
+		// Imported fakturas carry the import time in created_at, so the
+		// member's history sorts on the date the faktura was issued.
+		orderBy = "i.issue_date DESC, i.invoice_number DESC"
 	}
 
 	// LEFT JOIN users so member-less (org-only) invoices still appear
@@ -1343,8 +1366,8 @@ func (h *InvoiceHandler) HandleListInvoices(w http.ResponseWriter, r *http.Reque
 		   LEFT JOIN price_items pi ON pi.id = i.price_item_id
 		   LEFT JOIN fiscal_periods fp ON fp.id = i.fiscal_period_id
 		  WHERE i.club_id = $1 AND `+where+`
-		  ORDER BY i.created_at DESC`,
-		claims.ClubID,
+		  ORDER BY `+orderBy,
+		args...,
 	)
 	if err != nil {
 		h.log.Error().Err(err).Msg("list invoices")
@@ -1359,7 +1382,7 @@ func (h *InvoiceHandler) HandleListInvoices(w http.ResponseWriter, r *http.Reque
 		var issue, due time.Time
 		var creditTargetPaid *bool
 		var refundTargetNumber *int
-		var issuedAgainst, imported bool
+		var issuedAgainst bool
 		var availableOre, creditedOre, appliedOre, paidBackOre int64
 		if err := rows.Scan(&d.ID, &d.InvoiceNumber, &d.UserID,
 			&d.MemberName, &d.MemberEmail, &d.MemberPhone,
@@ -1369,7 +1392,7 @@ func (h *InvoiceHandler) HandleListInvoices(w http.ResponseWriter, r *http.Reque
 			&d.CreditsInvoiceNumber, &creditTargetPaid, &d.CreditedByNumber,
 			&d.RefundDocument, &refundTargetNumber,
 			&d.ReissuedInvoiceID, &d.ReissuedInvoiceNumber, &d.ReissueOfNumber,
-			&issuedAgainst, &imported, &availableOre, &creditedOre, &d.PartialCreditNumbers,
+			&issuedAgainst, &d.Imported, &availableOre, &creditedOre, &d.PartialCreditNumbers,
 			&appliedOre, &d.AppliedCreditNumbers, &paidBackOre); err != nil {
 			h.log.Error().Err(err).Msg("scan invoice row")
 			Error(w, http.StatusInternalServerError, "internal error")
@@ -1377,7 +1400,7 @@ func (h *InvoiceHandler) HandleListInvoices(w http.ResponseWriter, r *http.Reque
 		}
 		d.IssueDate = issue.Format("2006-01-02")
 		d.DueDate = due.Format("2006-01-02")
-		d.setCredit(availableOre, creditedOre, appliedOre, imported)
+		d.setCredit(availableOre, creditedOre, appliedOre, d.Imported)
 		d.CreditPaidBack = float64(paidBackOre) / 100
 		if d.TotalAmount < 0 {
 			d.setCreditState(issuedAgainst, creditTargetPaid, refundTargetNumber)

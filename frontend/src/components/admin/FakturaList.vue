@@ -21,6 +21,7 @@ import { useRangeSelect } from '@/composables/useRangeSelect'
 import { useCan } from '@/composables/useCan'
 import { formatNOK, formatDate, formatDateTime } from '@/lib/format'
 import type { SendStatus } from '@/lib/deliveryStatus'
+import { isCreditNote, rowPaidStatus, type PaidStatus } from '@/lib/fakturaStatus'
 
 interface Row {
   id: string
@@ -90,8 +91,6 @@ interface Row {
   payment_url?: string
 }
 
-type PaidStatus = 'paid' | 'waiting' | 'past_due' | 'credit'
-
 const props = defineProps<{
   /** Backend filter — drives which rows are listed and which actions are shown. */
   status: 'draft' | 'sent' | 'voided' | 'imported'
@@ -142,18 +141,16 @@ function applyPayQuery() {
 applyPayQuery()
 watch(() => route.query.pay, applyPayQuery)
 
-// A credit note is never a debt, and a faktura settled by one is settled
-// like a paid one — neither may show as past due (BRY-342).
-function isCreditNote(d: Row): boolean {
-  return Number(d.total_amount) < 0
+// `?invoice=<number>` narrows the list to one faktura: the member card's
+// faktura history links here (BRY-759).
+const filterInvoice = ref<number | null>(null)
+function applyInvoiceQuery() {
+  const n = Number(route.query.invoice)
+  filterInvoice.value = Number.isInteger(n) && n > 0 ? n : null
 }
-function rowPaidStatus(d: Row): PaidStatus {
-  if (isCreditNote(d)) return 'credit'
-  if (d.paid || d.credited_by_invoice_number != null) return 'paid'
-  // Credit deducted from it covers all of it (BRY-749).
-  if (Number(d.total_amount) > 0 && d.amount_due != null && d.amount_due <= 0) return 'paid'
-  return new Date(d.due_date) < new Date(new Date().toDateString()) ? 'past_due' : 'waiting'
-}
+applyInvoiceQuery()
+watch(() => route.query.invoice, applyInvoiceQuery)
+
 function paidStatusTitle(d: Row): string {
   const labels: Record<PaidStatus, string> = {
     paid: t('admin.faktura.sent.filterPaid'),
@@ -219,6 +216,7 @@ onMounted(load)
 watch(() => props.status, load)
 
 const filtered = computed(() => rows.value.filter((d) => {
+  if (filterInvoice.value != null && d.invoice_number !== filterInvoice.value) return false
   if (filterMember.value) {
     const q = filterMember.value.toLowerCase()
     if (!d.member_name.toLowerCase().includes(q) && !d.member_email.toLowerCase().includes(q)) return false
@@ -972,6 +970,17 @@ defineExpose({ load })
 
     <template v-else-if="rows.length">
       <div class="mt-4 flex flex-wrap items-center gap-2">
+        <button
+          v-if="filterInvoice != null"
+          type="button"
+          class="inline-flex min-h-11 items-center gap-1 rounded-full border border-brand-300 bg-brand-50 px-3 text-sm text-brand-800 hover:bg-brand-100 md:min-h-0 md:py-1"
+          data-testid="invoice-filter-chip"
+          :title="t('admin.faktura.clearInvoiceFilter')"
+          @click="filterInvoice = null"
+        >
+          {{ t('admin.faktura.invoiceFilter', { number: filterInvoice }) }}
+          <X class="h-3.5 w-3.5" />
+        </button>
         <input
           v-model="filterMember"
           type="search"

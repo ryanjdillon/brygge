@@ -21,6 +21,9 @@ import BoatForm, { type BoatFormValue } from '@/components/boats/BoatForm.vue'
 import BoatCard from '@/components/boats/BoatCard.vue'
 import BulkInvoicesModal from '@/components/admin/BulkInvoicesModal.vue'
 import HarborShareImportModal from '@/components/admin/HarborShareImportModal.vue'
+import MemberFakturaHistory from '@/components/admin/MemberFakturaHistory.vue'
+import { canViewAdmin } from '@/lib/adminAccess'
+import { useFeatures } from '@/composables/useFeatures'
 import { Receipt } from 'lucide-vue-next'
 import type { components } from '@/types/api'
 import { formatName, formatDate } from '@/lib/format'
@@ -46,6 +49,10 @@ const { t, locale } = useI18n()
 const client = useApiClient()
 const queryClient = useQueryClient()
 const auth = useAuthStore()
+const { isEnabled } = useFeatures()
+// The faktura history reads the Faktura list endpoint, which admits the
+// same roles as the admin area and only with accounting on (BRY-759).
+const showFakturaHistory = computed(() => isEnabled('accounting') && canViewAdmin(auth.user?.roles ?? []))
 const { ensureFreshTotp, totpAwareFetch } = useFreshTotp()
 const confirm = useConfirm()
 const toast = useToast()
@@ -1351,7 +1358,7 @@ function harborSharesImported() {
       class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       v-backdrop-close="closeDetail"
     >
-      <div class="w-full max-w-lg rounded-lg bg-white p-5 shadow-xl">
+      <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg bg-white p-5 shadow-xl">
         <div class="mb-3 flex items-center justify-between">
           <h2 class="text-lg font-semibold text-gray-900">
             {{ detailEditing ? t('admin.users.editTitle') : formatName(detailUser) || detailUser.email }}
@@ -1460,6 +1467,8 @@ function harborSharesImported() {
               />
             </div>
           </div>
+
+          <MemberFakturaHistory v-if="showFakturaHistory" :user-id="detailUser.id" class="mt-4" />
 
           <div class="flex justify-end gap-2 pt-3">
             <button class="rounded-md px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100" @click="closeDetail">{{ t('common.close') }}</button>

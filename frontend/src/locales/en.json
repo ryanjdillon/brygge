@@ -1079,7 +1079,9 @@
         "tooltip": "Copy recipient emails to clipboard (comma-separated)",
         "noneFound": "No recipient emails found in the selection."
       },
-      "importedReadOnly": "Imported fakturas are the previous system's record and can't be changed in Brygge."
+      "importedReadOnly": "Imported fakturas are the previous system's record and can't be changed in Brygge.",
+      "invoiceFilter": "Faktura {number}",
+      "clearInvoiceFilter": "Show all fakturas"
     },
     "memberSearch": {
       "placeholder": "Search by name or email…"
@@ -1704,7 +1706,23 @@
       "statusNewThisYear": "New this year: became a member this year",
       "rejoinBlockedBadge": "Can’t rejoin",
       "rejoinBlocked": "Can’t rejoin",
-      "rejoinBlockedHint": "Stops self-service joining. The person is told to contact the board."
+      "rejoinBlockedHint": "Stops self-service joining. The person is told to contact the board.",
+      "fakturaHistory": {
+        "title": "Fakturas",
+        "empty": "No fakturas.",
+        "loadError": "Could not load fakturas",
+        "imported": "Imported",
+        "open": "Open faktura {number}",
+        "status": {
+          "paid": "Paid",
+          "open": "Open",
+          "overdue": "Overdue",
+          "credited": "Credited",
+          "credit_note": "Credit note",
+          "voided": "Voided",
+          "draft": "Draft"
+        }
+      }
     },
     "waitingList": {
       "loadError": "Could not load the waiting list",

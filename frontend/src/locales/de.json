@@ -1069,7 +1069,23 @@
       "statusNewThisYear": "Neu dieses Jahr: in diesem Jahr Mitglied geworden",
       "rejoinBlockedBadge": "Kein Wiedereintritt",
       "rejoinBlocked": "Kein Wiedereintritt",
-      "rejoinBlockedHint": "Verhindert den Selbstbeitritt. Die Person wird gebeten, sich an den Vorstand zu wenden."
+      "rejoinBlockedHint": "Verhindert den Selbstbeitritt. Die Person wird gebeten, sich an den Vorstand zu wenden.",
+      "fakturaHistory": {
+        "title": "Rechnungen",
+        "empty": "Keine Rechnungen.",
+        "loadError": "Rechnungen konnten nicht geladen werden",
+        "imported": "Importiert",
+        "open": "Rechnung {number} öffnen",
+        "status": {
+          "paid": "Bezahlt",
+          "open": "Offen",
+          "overdue": "Überfällig",
+          "credited": "Gutgeschrieben",
+          "credit_note": "Gutschrift",
+          "voided": "Storniert",
+          "draft": "Entwurf"
+        }
+      }
     },
     "waitingList": {
       "loadError": "Warteliste konnte nicht geladen werden",
@@ -1599,7 +1615,9 @@
           "partial_credit": "Die Gutschrift deckt nicht die ganze Rechnung. Für eine Teilgutschrift erstellen Sie die Gutschrift aus der Rechnung selbst (Gutschrift)."
         }
       },
-      "importedReadOnly": "Importierte Rechnungen sind Belege des vorherigen Systems und können in Brygge nicht geändert werden."
+      "importedReadOnly": "Importierte Rechnungen sind Belege des vorherigen Systems und können in Brygge nicht geändert werden.",
+      "invoiceFilter": "Rechnung {number}",
+      "clearInvoiceFilter": "Alle Rechnungen anzeigen"
     },
     "devQuery": {
       "title": "Datenbankabfrage",

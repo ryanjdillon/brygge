@@ -17,6 +17,22 @@ The **Medlem sidan** column shows the date a person got their membership: the da
 
 The join form checks the home address against Kartverket's register, but the list does not yet show which addresses could not be checked; see [join.md](join.md#home-address-and-residency) for what that means for **Lokal**. What the board is emailed about joins, and where those emails go, is in [join.md](join.md#what-the-board-is-told).
 
+## Fakturas on the member card
+
+When the club uses Faktura, the member card (click a member) ends with a **Fakturaer** list: every faktura to that member, newest first by issue date, with its date, number, amount and status. The list scrolls inside the card. Use it to find a past faktura, for example last winter's power faktura, without searching the Faktura page.
+
+The status says:
+
+- **Betalt**: a payment is linked to it, it was paid online, or credit deducted from it covers it.
+- **Åpen** / **Forfalt**: not paid yet; **Forfalt** once the due date has passed.
+- **Kreditert**: credit notes credit all of it, or a card refund paid all of it back.
+- **Kreditnota**: the line is itself a credit note.
+- **Annullert** / **Utkast**: voided, or not sent yet.
+
+Fakturas imported from the previous system carry an **Importert** badge. The import did not bring over who paid, so an import shows no status unless the previous system marked it credited, or a payment or credit note was linked to it in Brygge. Imports have no PDF in Brygge and do not open.
+
+Click any other faktura to open it on the Faktura page, in its tab and filtered to that faktura. Clear the **Faktura** chip there to see the whole list again. Every board role and admin sees the list, as they see the Faktura page.
+
 ## Can't rejoin
 
 A red **Kan ikkje melde seg inn att** badge next to a name means the board has stopped that person from joining again on the website. When they fill in the join form, they get an email asking them to contact the board instead, and nothing is created.

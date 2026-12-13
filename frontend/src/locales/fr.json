@@ -1069,7 +1069,23 @@
       "statusNewThisYear": "Nouveaux cette année : devenus membres cette année",
       "rejoinBlockedBadge": "Réadhésion bloquée",
       "rejoinBlocked": "Réadhésion bloquée",
-      "rejoinBlockedHint": "Empêche l’adhésion en ligne. La personne est invitée à contacter le bureau."
+      "rejoinBlockedHint": "Empêche l’adhésion en ligne. La personne est invitée à contacter le bureau.",
+      "fakturaHistory": {
+        "title": "Factures",
+        "empty": "Aucune facture.",
+        "loadError": "Impossible de charger les factures",
+        "imported": "Importée",
+        "open": "Ouvrir la facture {number}",
+        "status": {
+          "paid": "Payée",
+          "open": "Ouverte",
+          "overdue": "En retard",
+          "credited": "Créditée",
+          "credit_note": "Avoir",
+          "voided": "Annulée",
+          "draft": "Brouillon"
+        }
+      }
     },
     "waitingList": {
       "loadError": "Impossible de charger la liste d'attente",
@@ -1598,7 +1614,9 @@
           "partial_credit": "L'avoir ne couvre pas toute la facture. Pour créditer une partie d'une facture, créez un avoir à partir de la facture elle-même (Avoir)."
         }
       },
-      "importedReadOnly": "Les factures importées sont les pièces de l’ancien système et ne peuvent pas être modifiées dans Brygge."
+      "importedReadOnly": "Les factures importées sont les pièces de l’ancien système et ne peuvent pas être modifiées dans Brygge.",
+      "invoiceFilter": "Facture {number}",
+      "clearInvoiceFilter": "Afficher toutes les factures"
     },
     "devQuery": {
       "title": "Requête base de données",

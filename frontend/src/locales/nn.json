@@ -1071,7 +1071,9 @@
         "tooltip": "Kopier mottakarane sine e-postar til utklippstavla (komma-separerte)",
         "noneFound": "Ingen mottakar-e-postar funne i utvalet."
       },
-      "importedReadOnly": "Importerte fakturaer er bilag frå det førre systemet og kan ikkje endrast i Brygge."
+      "importedReadOnly": "Importerte fakturaer er bilag frå det førre systemet og kan ikkje endrast i Brygge.",
+      "invoiceFilter": "Faktura {number}",
+      "clearInvoiceFilter": "Vis alle fakturaer"
     },
     "memberSearch": {
       "placeholder": "Søk etter namn eller e-post…"
@@ -1664,7 +1666,23 @@
       "statusNewThisYear": "Ny i år: fekk medlemskap i år",
       "rejoinBlockedBadge": "Kan ikkje melde seg inn att",
       "rejoinBlocked": "Kan ikkje melde seg inn att",
-      "rejoinBlockedHint": "Stoppar sjølvinnmelding. Personen får beskjed om å kontakte styret."
+      "rejoinBlockedHint": "Stoppar sjølvinnmelding. Personen får beskjed om å kontakte styret.",
+      "fakturaHistory": {
+        "title": "Fakturaer",
+        "empty": "Ingen fakturaer.",
+        "loadError": "Klarte ikkje å laste fakturaer",
+        "imported": "Importert",
+        "open": "Opne faktura {number}",
+        "status": {
+          "paid": "Betalt",
+          "open": "Open",
+          "overdue": "Forfallen",
+          "credited": "Kreditert",
+          "credit_note": "Kreditnota",
+          "voided": "Annullert",
+          "draft": "Utkast"
+        }
+      }
     },
     "waitingList": {
       "loadError": "Kunne ikkje hente ventelista",
