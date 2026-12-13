@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog"
 
+	"github.com/brygge-klubb/brygge/internal/accounting"
 	"github.com/brygge-klubb/brygge/internal/audit"
 	"github.com/brygge-klubb/brygge/internal/auth"
 	"github.com/brygge-klubb/brygge/internal/config"
@@ -273,16 +274,23 @@ type clubFinancialSettings struct {
 	VippsAutoAssign            bool   `json:"vipps_auto_assign"`
 	VippsAutoAssignTieCategory string `json:"vipps_auto_assign_tie_category"`
 	BankAutoAssign             bool   `json:"bank_auto_assign"`
-	WebsiteURL                 string `json:"website_url"`
-	ChairmanEmail              string `json:"chairman_email"`
-	ViceChairmanEmail          string `json:"vice_chairman_email"`
-	TreasurerEmail             string `json:"treasurer_email"`
-	SecretaryEmail             string `json:"secretary_email"`
-	HarborMasterEmail          string `json:"harbor_master_email"`
-	HasFakturaLogo             bool   `json:"has_faktura_logo"`
-	FakturaLogoMIME            string `json:"faktura_logo_mime"`
-	HasSiteLogo                bool   `json:"has_site_logo"`
-	SiteLogoMIME               string `json:"site_logo_mime"`
+	// BankFeeAutoBook opts the club into the automatic booking run booking
+	// bank fee rows to 7700 (BRY-764): outgoing, no counterpart account, at
+	// most BankFeeMaxAmount kr, description matching BankFeePattern (a Go
+	// regular expression).
+	BankFeeAutoBook   bool    `json:"bank_fee_auto_book"`
+	BankFeePattern    string  `json:"bank_fee_pattern"`
+	BankFeeMaxAmount  float64 `json:"bank_fee_max_amount"`
+	WebsiteURL        string  `json:"website_url"`
+	ChairmanEmail     string  `json:"chairman_email"`
+	ViceChairmanEmail string  `json:"vice_chairman_email"`
+	TreasurerEmail    string  `json:"treasurer_email"`
+	SecretaryEmail    string  `json:"secretary_email"`
+	HarborMasterEmail string  `json:"harbor_master_email"`
+	HasFakturaLogo    bool    `json:"has_faktura_logo"`
+	FakturaLogoMIME   string  `json:"faktura_logo_mime"`
+	HasSiteLogo       bool    `json:"has_site_logo"`
+	SiteLogoMIME      string  `json:"site_logo_mime"`
 	// FakturaAccentColor is the faktura PDF's accent as "#rrggbb" (BRY-741):
 	// the stored colour, or Brygge teal when the club has not chosen one.
 	FakturaAccentColor string `json:"faktura_accent_color"`
@@ -362,6 +370,7 @@ func (h *ClubSettingsHandler) HandleGetFinancialSettings(w http.ResponseWriter, 
 		        online_max_amount,
 		        vipps_auto_assign, COALESCE(vipps_auto_assign_tie_category, ''),
 		        bank_auto_assign, automatic_booking,
+		        bank_fee_auto_book, bank_fee_pattern, bank_fee_max_amount::float8,
 		        COALESCE(website_url, ''),
 		        COALESCE(chairman_email, ''), COALESCE(vice_chairman_email, ''),
 		        COALESCE(treasurer_email, ''),
@@ -396,6 +405,7 @@ func (h *ClubSettingsHandler) HandleGetFinancialSettings(w http.ResponseWriter, 
 		&s.OnlineMaxAmount,
 		&s.VippsAutoAssign, &s.VippsAutoAssignTieCategory,
 		&s.BankAutoAssign, &s.AutomaticBooking,
+		&s.BankFeeAutoBook, &s.BankFeePattern, &s.BankFeeMaxAmount,
 		&s.WebsiteURL,
 		&s.ChairmanEmail, &s.ViceChairmanEmail,
 		&s.TreasurerEmail,
@@ -468,29 +478,35 @@ type updateFinancialSettingsRequest struct {
 	VippsAutoAssignTieCategory *string `json:"vipps_auto_assign_tie_category,omitempty"`
 	BankAutoAssign             *bool   `json:"bank_auto_assign,omitempty"`
 	AutomaticBooking           *bool   `json:"automatic_booking,omitempty"`
-	WebsiteURL                 *string `json:"website_url,omitempty"`
-	ChairmanEmail              *string `json:"chairman_email,omitempty"`
-	ViceChairmanEmail          *string `json:"vice_chairman_email,omitempty"`
-	TreasurerEmail             *string `json:"treasurer_email,omitempty"`
-	SecretaryEmail             *string `json:"secretary_email,omitempty"`
-	HarborMasterEmail          *string `json:"harbor_master_email,omitempty"`
-	HarborApproach             *string `json:"harbor_approach,omitempty"`
-	HarborDepth                *string `json:"harbor_depth,omitempty"`
-	HarborVHF                  *string `json:"harbor_vhf,omitempty"`
-	HarborCTATitle             *string `json:"harbor_cta_title,omitempty"`
-	HarborCTADescription       *string `json:"harbor_cta_description,omitempty"`
-	MotorhomePower             *string `json:"motorhome_power,omitempty"`
-	MotorhomeFacilities        *string `json:"motorhome_facilities,omitempty"`
-	MotorhomeCheckin           *string `json:"motorhome_checkin,omitempty"`
-	MotorhomeRules             *string `json:"motorhome_rules,omitempty"`
-	MotorhomeCTATitle          *string `json:"motorhome_cta_title,omitempty"`
-	MotorhomeCTADescription    *string `json:"motorhome_cta_description,omitempty"`
-	FeatureBookings            *bool   `json:"feature_bookings,omitempty"`
-	FeatureProjects            *bool   `json:"feature_projects,omitempty"`
-	FeatureCalendar            *bool   `json:"feature_calendar,omitempty"`
-	FeatureCommerce            *bool   `json:"feature_commerce,omitempty"`
-	FeatureAccounting          *bool   `json:"feature_accounting,omitempty"`
-	AnthropicAPIKey            *string `json:"anthropic_api_key,omitempty"`
+	// BankFeeAutoBook, BankFeePattern and BankFeeMaxAmount: omitted = keep.
+	// The pattern must compile as a Go regular expression of 1-200
+	// characters; the cap must be over 0 and at most 1000 kr (BRY-764).
+	BankFeeAutoBook         *bool    `json:"bank_fee_auto_book,omitempty"`
+	BankFeePattern          *string  `json:"bank_fee_pattern,omitempty"`
+	BankFeeMaxAmount        *float64 `json:"bank_fee_max_amount,omitempty"`
+	WebsiteURL              *string  `json:"website_url,omitempty"`
+	ChairmanEmail           *string  `json:"chairman_email,omitempty"`
+	ViceChairmanEmail       *string  `json:"vice_chairman_email,omitempty"`
+	TreasurerEmail          *string  `json:"treasurer_email,omitempty"`
+	SecretaryEmail          *string  `json:"secretary_email,omitempty"`
+	HarborMasterEmail       *string  `json:"harbor_master_email,omitempty"`
+	HarborApproach          *string  `json:"harbor_approach,omitempty"`
+	HarborDepth             *string  `json:"harbor_depth,omitempty"`
+	HarborVHF               *string  `json:"harbor_vhf,omitempty"`
+	HarborCTATitle          *string  `json:"harbor_cta_title,omitempty"`
+	HarborCTADescription    *string  `json:"harbor_cta_description,omitempty"`
+	MotorhomePower          *string  `json:"motorhome_power,omitempty"`
+	MotorhomeFacilities     *string  `json:"motorhome_facilities,omitempty"`
+	MotorhomeCheckin        *string  `json:"motorhome_checkin,omitempty"`
+	MotorhomeRules          *string  `json:"motorhome_rules,omitempty"`
+	MotorhomeCTATitle       *string  `json:"motorhome_cta_title,omitempty"`
+	MotorhomeCTADescription *string  `json:"motorhome_cta_description,omitempty"`
+	FeatureBookings         *bool    `json:"feature_bookings,omitempty"`
+	FeatureProjects         *bool    `json:"feature_projects,omitempty"`
+	FeatureCalendar         *bool    `json:"feature_calendar,omitempty"`
+	FeatureCommerce         *bool    `json:"feature_commerce,omitempty"`
+	FeatureAccounting       *bool    `json:"feature_accounting,omitempty"`
+	AnthropicAPIKey         *string  `json:"anthropic_api_key,omitempty"`
 
 	// BoardNotificationEmail: omitted = keep; "" = use the deployment
 	// default; otherwise a bare mailbox.
@@ -556,7 +572,7 @@ func (h *ClubSettingsHandler) HandleUpdateFinancialSettings(w http.ResponseWrite
 		}
 		*p = norm
 	}
-	if !checkTextSettings(w, &req) {
+	if !checkTextSettings(w, &req) || !checkBankFeeSettings(w, &req) {
 		return
 	}
 	msg, err := h.validateStripeSettings(ctx, claims.ClubID, &req)
@@ -641,7 +657,10 @@ func (h *ClubSettingsHandler) HandleUpdateFinancialSettings(w http.ResponseWrite
 		   public_description        = COALESCE($47, public_description),
 		   faktura_accent_color      = CASE
 		                                 WHEN $48::text IS NULL THEN faktura_accent_color
-		                                 ELSE NULLIF(btrim($48::text), '') END
+		                                 ELSE NULLIF(btrim($48::text), '') END,
+		   bank_fee_auto_book        = COALESCE($49, bank_fee_auto_book),
+		   bank_fee_pattern          = COALESCE($50, bank_fee_pattern),
+		   bank_fee_max_amount       = COALESCE($51::numeric, bank_fee_max_amount)
 		 WHERE id = $1`,
 		claims.ClubID, req.OrgNumber, req.Address, req.Phone, req.VHFChannel,
 		req.Latitude, req.Longitude,
@@ -670,6 +689,7 @@ func (h *ClubSettingsHandler) HandleUpdateFinancialSettings(w http.ResponseWrite
 		req.MunicipalityCodes,
 		req.PublicDescription,
 		req.FakturaAccentColor,
+		req.BankFeeAutoBook, req.BankFeePattern, req.BankFeeMaxAmount,
 	); err != nil {
 		h.log.Error().Err(err).Msg("update financial settings")
 		Error(w, http.StatusInternalServerError, "internal error")
@@ -687,13 +707,16 @@ func (h *ClubSettingsHandler) HandleUpdateFinancialSettings(w http.ResponseWrite
 }
 
 // settingsOldValues are the stored values the audit row's value exceptions
-// show as "old", read before the UPDATE. All three are read in one SELECT
+// show as "old", read before the UPDATE. All of them are read in one SELECT
 // when the request names any of them; settingsAuditDetails writes an old/new
 // pair only for each field the request names.
 type settingsOldValues struct {
 	joinPriceItem     string
 	municipalityCodes []string
 	automaticBooking  bool
+	bankFeeAutoBook   bool
+	bankFeePattern    string
+	bankFeeMaxAmount  float64
 }
 
 // settingsAuditDetails is the update_financial_settings audit payload: field
@@ -723,6 +746,17 @@ func settingsAuditDetails(req updateFinancialSettingsRequest, old settingsOldVal
 	if req.AutomaticBooking != nil {
 		details["automatic_booking"] = map[string]bool{"old": old.automaticBooking, "new": *req.AutomaticBooking}
 	}
+	// And the bank fee rule (BRY-764): it decides what the run books to 7700
+	// without a person. A switch, the bank's fee text and an amount; no PII.
+	if req.BankFeeAutoBook != nil {
+		details["bank_fee_auto_book"] = map[string]bool{"old": old.bankFeeAutoBook, "new": *req.BankFeeAutoBook}
+	}
+	if req.BankFeePattern != nil {
+		details["bank_fee_pattern"] = map[string]string{"old": old.bankFeePattern, "new": *req.BankFeePattern}
+	}
+	if req.BankFeeMaxAmount != nil {
+		details["bank_fee_max_amount"] = map[string]float64{"old": old.bankFeeMaxAmount, "new": *req.BankFeeMaxAmount}
+	}
 	return details
 }
 
@@ -735,13 +769,16 @@ func (h *ClubSettingsHandler) checkAuditedSettings(ctx context.Context, w http.R
 	if !checkMunicipalityCodes(w, req.MunicipalityCodes) || !h.checkJoinPriceItem(ctx, w, clubID, req.JoinPriceItemID) {
 		return old, false
 	}
-	if req.MunicipalityCodes == nil && req.JoinPriceItemID == nil && req.AutomaticBooking == nil {
+	if req.MunicipalityCodes == nil && req.JoinPriceItemID == nil && req.AutomaticBooking == nil &&
+		req.BankFeeAutoBook == nil && req.BankFeePattern == nil && req.BankFeeMaxAmount == nil {
 		return old, true
 	}
 	if err := h.db.QueryRow(ctx,
-		`SELECT municipality_codes, COALESCE(join_price_item_id::text, ''), automatic_booking
+		`SELECT municipality_codes, COALESCE(join_price_item_id::text, ''), automatic_booking,
+		        bank_fee_auto_book, bank_fee_pattern, bank_fee_max_amount::float8
 		   FROM clubs WHERE id = $1`, clubID,
-	).Scan(&old.municipalityCodes, &old.joinPriceItem, &old.automaticBooking); err != nil {
+	).Scan(&old.municipalityCodes, &old.joinPriceItem, &old.automaticBooking,
+		&old.bankFeeAutoBook, &old.bankFeePattern, &old.bankFeeMaxAmount); err != nil {
 		h.log.Error().Err(err).Msg("load audited settings")
 		Error(w, http.StatusInternalServerError, "internal error")
 		return old, false
@@ -835,6 +872,30 @@ func checkTextSettings(w http.ResponseWriter, req *updateFinancialSettingsReques
 		*p = c
 	}
 	return true
+}
+
+// codeInvalidBankFeeSettings is the 400 code of a refused bank fee pattern
+// or cap (BRY-764).
+const codeInvalidBankFeeSettings = "invalid_bank_fee_settings"
+
+// checkBankFeeSettings validates the bank fee pattern (trimmed in place) and
+// cap. It reports false having written the 400 response.
+func checkBankFeeSettings(w http.ResponseWriter, req *updateFinancialSettingsRequest) bool {
+	msg := ""
+	if p := req.BankFeePattern; p != nil {
+		*p = strings.TrimSpace(*p)
+		if err := accounting.ValidateBankFeePattern(*p); err != nil {
+			msg = "bank_fee_pattern: " + err.Error()
+		}
+	}
+	if c := req.BankFeeMaxAmount; msg == "" && c != nil && (*c <= 0 || *c > accounting.BankFeeMaxCapKr) {
+		msg = fmt.Sprintf("bank_fee_max_amount must be over 0 and at most %d kr", accounting.BankFeeMaxCapKr)
+	}
+	if msg == "" {
+		return true
+	}
+	JSON(w, http.StatusBadRequest, map[string]string{"error": msg, "code": codeInvalidBankFeeSettings})
+	return false
 }
 
 // maxPublicDescriptionLen caps the landing page's public description, in

@@ -809,6 +809,13 @@ in `backend/migrations/` for the source of truth. The high-level shape:
   unambiguous KID-less bank deposits to a faktura without a human (BRY-366),
   separate from `vipps_auto_assign`. Default off; while off, the bank KID
   cascade keeps its name+amount step.
+- `clubs.bank_fee_auto_book`, `bank_fee_pattern`, `bank_fee_max_amount`
+  (migration 000154, BRY-764, ACC-23) — per-club opt-in (default off) for the
+  automatic booking run to book bank fee rows to 7700: outgoing, empty
+  `to_account`, description matching the pattern (default `^Transgebyr`, CHECK
+  `clubs_bank_fee_pattern_len` 1-200 characters), amount at most the cap
+  (default 200, CHECK `clubs_bank_fee_max_amount_range` over 0 and at most
+  1000). All three pass through the `brygge_dev_ro` view.
 - `journal_entries`, `journal_lines`, `accounts`, `fiscal_periods` —
   double-entry GL with NS 4102 chart of accounts. New clubs get the default
   chart from `SeedKontoplan`. An account added to the default chart later

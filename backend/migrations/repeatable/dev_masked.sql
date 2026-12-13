@@ -99,7 +99,10 @@ SELECT
     power_markup_percent,                -- number
     power_min_invoice_amount,            -- amount
     power_supplier_match,                -- the power supplier's name, not a person
-    faktura_accent_color                 -- "#rrggbb"
+    faktura_accent_color,                -- "#rrggbb"
+    bank_fee_auto_book,                  -- boolean switch
+    bank_fee_pattern,                    -- the bank's fee text pattern, not a person
+    bank_fee_max_amount                  -- amount
 FROM public.clubs;
 
 -- Unconfirmed join requests: the applicant's identity is NULL and so is the

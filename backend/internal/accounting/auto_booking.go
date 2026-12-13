@@ -20,7 +20,8 @@ import (
 //
 //  1. the exact bank passes: the KID cascade without the counterpart-name +
 //     amount step, intra-bank transfer pairing (as draft bilags), the payment
-//     back-link heals, and bank auto-assign when the club has opted in;
+//     back-link heals, bank auto-assign when the club has opted in, and
+//     bank fees to 7700 when the club has opted in (BRY-764);
 //  2. the Vipps booking tail (order-linked charges, the auto-assign rules,
 //     the payout sweep) in one hold of the club's Vipps booking slot, on the
 //     per-charge model only.
@@ -153,6 +154,8 @@ type AutoBookingResult struct {
 	PaymentsLinked int
 	// BankAutoAssign is nil when the club has bank auto-assign off.
 	BankAutoAssign *AutoAssignResult
+	// BankFees is nil when the club has the bank fee rule off (BRY-764).
+	BankFees *AutoAssignResult
 	// MissingPeriods and ClosedPeriods list the years payments wait for.
 	MissingPeriods []string
 	ClosedPeriods  []string
@@ -171,6 +174,9 @@ func (r *AutoBookingResult) Changed() bool {
 		return true
 	}
 	if r.BankAutoAssign != nil && len(r.BankAutoAssign.Assigned) > 0 {
+		return true
+	}
+	if r.BankFees != nil && len(r.BankFees.Assigned) > 0 {
 		return true
 	}
 	if v := r.Vipps; v != nil {
@@ -195,6 +201,9 @@ func (r *AutoBookingResult) Failed() bool {
 		return true
 	}
 	if r.BankAutoAssign != nil && r.BankAutoAssign.Error != "" {
+		return true
+	}
+	if r.BankFees != nil && r.BankFees.Error != "" {
 		return true
 	}
 	return r.Vipps != nil && r.Vipps.Payouts != nil && r.Vipps.Payouts.Error != ""
@@ -364,7 +373,8 @@ func (s *Service) RunAutomaticBooking(ctx context.Context, clubID string, opts A
 // runAutomaticBankPasses runs the run's bank passes in BankSync's order,
 // outside the Vipps booking slot (as an upload and Synkroniser run them): the
 // KID cascade without the name step, transfer pairing, the payment back-link
-// heals and, when the club opted in, bank auto-assign. Between passes it
+// heals and, each when the club opted in, bank auto-assign and the bank fee
+// rule (BookBankFees, BRY-764). Between passes it
 // checks the context and marks the run Aborted when it has ended.
 func (s *Service) runAutomaticBankPasses(ctx context.Context, clubID, actor string, bankAuto bool, trigger string, res *AutoBookingResult, closed, missing map[int]bool) {
 	stop := func() bool {
@@ -421,8 +431,16 @@ func (s *Service) runAutomaticBankPasses(ctx context.Context, clubID, actor stri
 		res.BankAutoAssign = s.AutoAssignBankDepositsReported(ctx, clubID, actor, BankAutoAssignOpts{Trigger: trigger})
 		addYears(missing, res.BankAutoAssign.noPeriodYears())
 		addYears(closed, res.BankAutoAssign.closedPeriodYears())
-		stop()
+		if stop() {
+			return
+		}
 	}
+
+	// Bank fees to 7700 when the club opted in (BRY-764); nil when off.
+	res.BankFees = s.BookBankFees(ctx, clubID, actor, trigger)
+	addYears(missing, res.BankFees.noPeriodYears())
+	addYears(closed, res.BankFees.closedPeriodYears())
+	stop()
 }
 
 // ingestVippsReportDays pulls d-1..d-vippsReportDays from the Report API into
@@ -488,6 +506,9 @@ func (s *Service) finishAutoBookingAs(clubID string, res *AutoBookingResult, sta
 	}
 	if res.BankAutoAssign != nil {
 		ev = ev.Int("bank_auto_assigned", len(res.BankAutoAssign.Assigned))
+	}
+	if res.BankFees != nil {
+		ev = ev.Int("bank_fees_booked", len(res.BankFees.Assigned))
 	}
 	if v := res.Vipps; v != nil {
 		if v.Orders != nil {
@@ -558,6 +579,17 @@ func autoBookingAuditDetails(res *AutoBookingResult) map[string]any {
 		if b.Error != "" {
 			bank["error"] = b.Error
 		}
+	}
+	if b := res.BankFees; b != nil {
+		fees := map[string]any{
+			"booked":           len(b.Assigned),
+			"by_reason":        b.ByReason,
+			"declined_skipped": b.DeclinedSkipped,
+		}
+		if b.Error != "" {
+			fees["error"] = b.Error
+		}
+		bank["fees"] = fees
 	}
 	d["bank"] = bank
 	return d
