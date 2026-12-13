@@ -445,7 +445,7 @@ var outgoingHints = []struct {
 	{"Forsikring", "6900", "Description mentions Forsikring"},
 	{"Lønn", "5000", "Description mentions Lønn"},
 	{"Vipps", "7780", "Description mentions Vipps"},
-	{"Gebyr", "7790", "Description mentions Gebyr (bank fee)"},
+	{"Gebyr", BankFeeAccount, "Description mentions Gebyr (bank fee)"},
 	{"Telenor", "6310", "Telephone / connectivity"},
 	{"Telia", "6310", "Telephone / connectivity"},
 	{"Posten", "6800", "Postal services"},
