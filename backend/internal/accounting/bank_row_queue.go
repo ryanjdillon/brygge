@@ -89,6 +89,16 @@ type BankRowSummary struct {
 	// Only the Referanseår filter lists such rows, and the only actions left
 	// on them are booking an outgoing row to a cost account and dismissing it.
 	ReferencePeriod bool `json:"reference_period"`
+	// SupplierID, SupplierName and SupplierAccountCode name the registered
+	// supplier an outgoing row belongs to (LinkSupplier, BRY-762), or are
+	// empty. Tildel groups the rows by supplier, and Lag bilag suggests the
+	// supplier's expense account ("" until the treasurer sets one).
+	SupplierID          string `json:"supplier_id,omitempty"`
+	SupplierName        string `json:"supplier_name,omitempty"`
+	SupplierAccountCode string `json:"supplier_account_code,omitempty"`
+
+	// toAccount is the row's creditor account, for the supplier link only.
+	toAccount string
 }
 
 // ListUnmatchedBankRows returns the paginated set of rows that still
@@ -182,7 +192,8 @@ func (s *Service) ListUnmatchedBankRows(
 		        ) ELSE 0 END) AS suggestion_count,
 		       (` + vippsPayoutRowSQL("bir") + `) AS vipps_payout,
 		       (` + provisionalRowSQL("bir") + `) AS provisional,
-		       ` + referenceDateSQL("bir.club_id", "bir.row_date") + ` AS reference_period
+		       ` + referenceDateSQL("bir.club_id", "bir.row_date") + ` AS reference_period,
+		       COALESCE(bir.to_account, '')
 		  FROM bank_import_rows bir
 		  JOIN bank_imports bi ON bi.id = bir.bank_import_id
 		 WHERE ` + strings.Join(where, " AND ") + `
@@ -201,7 +212,8 @@ func (s *Service) ListUnmatchedBankRows(
 		if err := rows.Scan(&r.ID, &r.RowDate, &r.Amount, &r.KIDNumber,
 			&r.Reference, &r.Counterpart, &r.Description, &r.BankAccountCode,
 			&r.DismissedAt, &r.DismissedReason, &r.LikelyDuplicateOfMatched,
-			&r.PossibleDoublePayment, &r.SuggestionCount, &r.VippsPayout, &r.Provisional, &r.ReferencePeriod); err != nil {
+			&r.PossibleDoublePayment, &r.SuggestionCount, &r.VippsPayout, &r.Provisional, &r.ReferencePeriod,
+			&r.toAccount); err != nil {
 			return nil, fmt.Errorf("scan: %w", err)
 		}
 		out = append(out, r)
@@ -212,6 +224,9 @@ func (s *Service) ListUnmatchedBankRows(
 	rows.Close()
 
 	if err := s.markProviderPayouts(ctx, clubID, out); err != nil {
+		return nil, err
+	}
+	if err := s.markSuppliers(ctx, clubID, out); err != nil {
 		return nil, err
 	}
 

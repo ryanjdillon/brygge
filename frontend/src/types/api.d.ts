@@ -7515,6 +7515,10 @@ export interface components {
             /** @description The expense account its invoices book to; empty until set. */
             account_code: string;
             account_name: string;
+            /** @description Creditor account numbers, digits only. An outgoing bank row paid to one of them belongs to the supplier in Tildel. */
+            bank_accounts: string[];
+            /** @description Text a bank row's counterpart contains (case-blind), used when no account number matches; empty for none. */
+            counterpart_match: string;
             /** Format: uuid */
             id: string;
             /** Format: int64 */
@@ -7769,6 +7773,10 @@ export interface components {
             readonly $schema?: string;
             /** @description An active expense account, or empty. */
             account_code: string;
+            /** @description Creditor account numbers; only the digits are kept, 6 to 34 each. Left out: an update keeps the stored list. */
+            bank_accounts?: string[];
+            /** @description Text a bank row's counterpart contains, 3 to 100 characters, or empty for none. Left out: an update keeps the stored text. */
+            counterpart_match?: string;
             name: string;
         };
         SuppliersResponse: {

@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/brygge-klubb/brygge/internal/accounting"
 )
 
 // Supplier is a company the club pays. AccountCode is the expense account
@@ -23,17 +25,29 @@ type Supplier struct {
 	// account. The treasurer confirms it by saving it as AccountCode;
 	// until then nothing books.
 	SuggestedAccount string `json:"suggested_account"`
+	// BankAccounts are the supplier's creditor account numbers, digits
+	// only. An outgoing bank row paid to one of them belongs to the
+	// supplier in Tildel (BRY-762).
+	BankAccounts []string `json:"bank_accounts"`
+	// CounterpartMatch is text that a bank row's counterpart contains
+	// (case-blind) when no account number matches; "" for none.
+	CounterpartMatch string `json:"counterpart_match"`
 }
 
 const supplierSelect = `
 	SELECT s.id, s.name, s.parser_key, s.account_code, COALESCE(a.name, ''),
-	       (SELECT COUNT(*) FROM supplier_invoices i WHERE i.supplier_id = s.id)::int
+	       (SELECT COUNT(*) FROM supplier_invoices i WHERE i.supplier_id = s.id)::int,
+	       s.bank_accounts, s.counterpart_match
 	  FROM suppliers s
 	  LEFT JOIN accounts a ON a.club_id = s.club_id AND a.code = s.account_code`
 
 func scanSupplier(row pgx.Row) (Supplier, error) {
 	var s Supplier
-	err := row.Scan(&s.ID, &s.Name, &s.ParserKey, &s.AccountCode, &s.AccountName, &s.InvoiceCount)
+	err := row.Scan(&s.ID, &s.Name, &s.ParserKey, &s.AccountCode, &s.AccountName, &s.InvoiceCount,
+		&s.BankAccounts, &s.CounterpartMatch)
+	if s.BankAccounts == nil {
+		s.BankAccounts = []string{}
+	}
 	return s, err
 }
 
@@ -98,11 +112,23 @@ func GetSupplier(ctx context.Context, q Querier, clubID, id string) (Supplier, e
 	return s, suggestAccount(ctx, q, clubID, &s)
 }
 
-// SupplierInput creates or changes a supplier.
+// SupplierInput creates or changes a supplier. BankAccounts and
+// CounterpartMatch are left as they are on an update when nil, so a client
+// that sends only the name and account keeps the link rule.
 type SupplierInput struct {
-	Name        string `json:"name"`
-	AccountCode string `json:"account_code"`
+	Name             string    `json:"name"`
+	AccountCode      string    `json:"account_code"`
+	BankAccounts     *[]string `json:"bank_accounts,omitempty"`
+	CounterpartMatch *string   `json:"counterpart_match,omitempty"`
 }
+
+// Limits of a supplier's link rule (BRY-762), as the suppliers_link_values
+// check has them.
+const (
+	maxBankAccounts     = 10
+	counterpartMatchMin = 3
+	counterpartMatchMax = 100
+)
 
 func normalizeSupplier(in SupplierInput) (SupplierInput, error) {
 	name, err := cleanText(in.Name, nameMax, CodeInvalidName, "the name must be 1 to 100 characters")
@@ -114,7 +140,58 @@ func normalizeSupplier(in SupplierInput) (SupplierInput, error) {
 	}
 	in.Name = name
 	in.AccountCode = strings.TrimSpace(in.AccountCode)
+	if in.BankAccounts != nil {
+		accts, err := normalizeBankAccounts(*in.BankAccounts)
+		if err != nil {
+			return in, err
+		}
+		in.BankAccounts = &accts
+	}
+	if in.CounterpartMatch != nil {
+		m, err := cleanText(*in.CounterpartMatch, counterpartMatchMax, CodeInvalidCounterpartMatch,
+			"the name match must be 3 to 100 characters")
+		if err != nil {
+			return in, err
+		}
+		if m != "" && len([]rune(m)) < counterpartMatchMin {
+			return in, refuse(CodeInvalidCounterpartMatch, "the name match must be 3 to 100 characters")
+		}
+		in.CounterpartMatch = &m
+	}
 	return in, nil
+}
+
+// normalizeBankAccounts keeps the digits of each account number, drops
+// empty entries and repeats, and refuses a number that is not 6 to 34 digits
+// or a list of more than ten.
+func normalizeBankAccounts(in []string) ([]string, error) {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, raw := range in {
+		if strings.TrimSpace(raw) == "" {
+			continue
+		}
+		a := accounting.NormalizeBankAccount(raw)
+		if a == "" {
+			return nil, refuse(CodeInvalidBankAccount, "an account number must have 6 to 34 digits")
+		}
+		if !seen[a] {
+			seen[a] = true
+			out = append(out, a)
+		}
+	}
+	if len(out) > maxBankAccounts {
+		return nil, refuse(CodeInvalidBankAccount, "a supplier has at most 10 account numbers")
+	}
+	return out, nil
+}
+
+// orEmpty returns the value behind p, or fallback when p is nil.
+func orEmpty[T any](p *T, fallback T) T {
+	if p == nil {
+		return fallback
+	}
+	return *p
 }
 
 // checkExpenseAccount refuses a code that is not an active expense account
@@ -151,8 +228,10 @@ func createSupplier(ctx context.Context, tx pgx.Tx, clubID string, in SupplierIn
 	}
 	var id string
 	err = tx.QueryRow(ctx,
-		`INSERT INTO suppliers (club_id, name, parser_key, account_code) VALUES ($1, $2, $3, $4) RETURNING id`,
-		clubID, in.Name, parserKey, in.AccountCode).Scan(&id)
+		`INSERT INTO suppliers (club_id, name, parser_key, account_code, bank_accounts, counterpart_match)
+		 VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+		clubID, in.Name, parserKey, in.AccountCode,
+		orEmpty(in.BankAccounts, []string{}), orEmpty(in.CounterpartMatch, "")).Scan(&id)
 	if isUniqueViolation(err, "idx_suppliers_club_name") {
 		return Supplier{}, refuse(CodeNameTaken, "the club has a supplier with this name")
 	}
@@ -162,7 +241,8 @@ func createSupplier(ctx context.Context, tx pgx.Tx, clubID string, in SupplierIn
 	return GetSupplier(ctx, tx, clubID, id)
 }
 
-// UpdateSupplier renames a supplier or sets its expense account.
+// UpdateSupplier renames a supplier, sets its expense account, or sets the
+// rule that links bank rows to it.
 func UpdateSupplier(ctx context.Context, tx pgx.Tx, clubID, id string, in SupplierInput) (before, after Supplier, err error) {
 	if before, err = GetSupplier(ctx, tx, clubID, id); err != nil {
 		return
@@ -174,8 +254,11 @@ func UpdateSupplier(ctx context.Context, tx pgx.Tx, clubID, id string, in Suppli
 		return
 	}
 	_, err = tx.Exec(ctx,
-		`UPDATE suppliers SET name = $3, account_code = $4, updated_at = now() WHERE club_id = $1 AND id = $2`,
-		clubID, before.ID, in.Name, in.AccountCode)
+		`UPDATE suppliers SET name = $3, account_code = $4, bank_accounts = $5, counterpart_match = $6,
+		        updated_at = now()
+		  WHERE club_id = $1 AND id = $2`,
+		clubID, before.ID, in.Name, in.AccountCode,
+		orEmpty(in.BankAccounts, before.BankAccounts), orEmpty(in.CounterpartMatch, before.CounterpartMatch))
 	if isUniqueViolation(err, "idx_suppliers_club_name") {
 		err = refuse(CodeNameTaken, "the club has a supplier with this name")
 		return
