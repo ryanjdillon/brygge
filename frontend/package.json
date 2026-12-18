@@ -40,7 +40,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.3",
-    "@pinia/testing": "^0.1.7",
+    "@pinia/testing": "^2.0.0",
     "@playwright/test": "^1",
     "@types/dompurify": "^3.2.0",
     "@types/node": "^25.9.2",
