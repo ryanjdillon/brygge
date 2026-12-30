@@ -24,9 +24,11 @@ groups:
     rules:
       # Host metrics arrive every 30s, so 30 minutes without one means the
       # VM, its collector, the tailnet path or the home ingress is down.
+      # for: 10m because a deploy or a short export gap of 1 to 3 minutes
+      # paged with 2m.
       - alert: HostSilent
         expr: absent_over_time(system_memory_usage_bytes{job="__SERVICE_NAMESPACE__/brygge-host"}[30m])
-        for: 2m
+        for: 10m
         labels:
           service_namespace: __SERVICE_NAMESPACE__
           club: __CLUB_SLUG__
@@ -58,6 +60,7 @@ groups:
       # needs the exact target, so the endpoints of the collector's tls_check
       # config (nix/host.nix) are listed here; keep the two in step.
       # Suppressed while the whole host is silent (HostSilent covers that).
+      # for: 15m so that one late probe batch does not warn.
       - alert: TlsProbeFailing
         expr: |
           (
@@ -69,6 +72,7 @@ groups:
           )
           unless on ()
           absent_over_time(system_memory_usage_bytes{job="__SERVICE_NAMESPACE__/brygge-host"}[30m])
+        for: 15m
         labels:
           service_namespace: __SERVICE_NAMESPACE__
           club: __CLUB_SLUG__
@@ -123,10 +127,11 @@ groups:
       # With SMTP configured the API pre-creates every brygge_email_send_total
       # series at 0 and exports them every minute, so their absence means the
       # API is down or not exporting. It also covers what MailQueueUnknown
-      # can't: that one's stale value only counts for a day.
+      # can't: that one's stale value only counts for a day. for: 10m, as
+      # HostSilent: a deploy gap of 1 to 3 minutes paged with 2m.
       - alert: ApiSilent
         expr: absent_over_time(brygge_email_send_total{job="__SERVICE_NAMESPACE__/brygge-api"}[15m])
-        for: 2m
+        for: 10m
         labels:
           service_namespace: __SERVICE_NAMESPACE__
           club: __CLUB_SLUG__
@@ -141,6 +146,9 @@ groups:
       # retries, so 4xx in both adjacent hours means the provider is still
       # refusing after the first hour. Once retries are more than an hour
       # apart this resolves between attempts; MailQueueStuck covers that.
+      # As a page with no `for` it flapped 78 times in 30 days. A deferral is
+      # not urgent (Stalwart retries for days), so it is daily and needs the
+      # condition for 1h: it fires after about 2h of 4xx answers.
       - alert: MailDeferredByProvider
         expr: |
           sum by (server_address) (
@@ -150,21 +158,25 @@ groups:
           sum by (server_address) (
             sum_over_time(stalwart_journal_remote_rejections{job="__SERVICE_NAMESPACE__/stalwart", smtp_code=~"4.."}[1h] offset 1h)
           ) > 0
+        for: 1h
         labels:
           service_namespace: __SERVICE_NAMESPACE__
           club: __CLUB_SLUG__
-          severity: page
+          severity: daily
         annotations:
           summary: "__SERVICE_NAMESPACE__: {{ $labels.server_address }} has deferred mail for over an hour"
           description: "{{ $labels.server_address }} returned 4xx to Stalwart in each of the last two hours ({{ $value }} in the last hour). Mail to that provider is delayed and may bounce when Stalwart's retry window runs out."
           runbook_url: "__RUNBOOK_BASE__#maildeferredbyprovider"
 
+      # warn, not page: an old message in the queue does not affect members
+      # now, and as a page it repeated every 4h for days.
+      # MailDeferredByProvider and MailBounced report the delivery side.
       - alert: MailQueueStuck
         expr: max(brygge_mail_queue_oldest_age_seconds{job="__SERVICE_NAMESPACE__/brygge-api"}) > 6 * 3600
         labels:
           service_namespace: __SERVICE_NAMESPACE__
           club: __CLUB_SLUG__
-          severity: page
+          severity: warn
         annotations:
           summary: "__SERVICE_NAMESPACE__: oldest queued mail is {{ $value | humanizeDuration }} old"
           description: "Stalwart's outbound queue has held a message for {{ $value | humanizeDuration }} (threshold 6h)."

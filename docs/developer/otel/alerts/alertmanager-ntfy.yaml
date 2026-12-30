@@ -40,9 +40,13 @@ route:
             - severity="page"
           receiver: brygge-ntfy-page
           repeat_interval: 4h
+        # A warning can wait: one message per alert, and new alerts of the
+        # same group join it at most once an hour.
         - matchers:
             - severity="warn"
           receiver: brygge-ntfy-warn
+          group_wait: 2m
+          group_interval: 1h
           repeat_interval: 24h
         # Bounces: a new bounce kind is reported within the hour, an ongoing
         # one once a day, and the end of a 24h window is not news.
@@ -58,8 +62,12 @@ receivers:
     webhook_configs:
       - url_file: /etc/alertmanager/secrets/alertmanager-ntfy/url-page
         send_resolved: true
-        # Keep the payload small; ntfy messages are short anyway.
-        max_alerts: 10
+        # ntfy.sh refuses a message over 4096 bytes after its template runs
+        # (HTTP 400 "message or title is too large after replacing
+        # template"), and Alertmanager then retries it every group_interval
+        # until ntfy's daily quota is gone. One alert in the template is
+        # about 0.5 to 1.3 KB, so 3 fit. Alertmanager has the full group.
+        max_alerts: 3
         http_config:
           authorization:
             type: Bearer
@@ -67,8 +75,9 @@ receivers:
   - name: brygge-ntfy-warn
     webhook_configs:
       - url_file: /etc/alertmanager/secrets/alertmanager-ntfy/url-warn
-        send_resolved: true
-        max_alerts: 10
+        # A resolved warning needs no action: no message.
+        send_resolved: false
+        max_alerts: 3
         http_config:
           authorization:
             type: Bearer
@@ -77,7 +86,7 @@ receivers:
     webhook_configs:
       - url_file: /etc/alertmanager/secrets/alertmanager-ntfy/url-daily
         send_resolved: false
-        max_alerts: 10
+        max_alerts: 3
         http_config:
           authorization:
             type: Bearer
