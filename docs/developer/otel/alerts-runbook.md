@@ -10,10 +10,10 @@ PW=$(cat /etc/stalwart/admin-password); U=http://127.0.0.1:8088
 
 | Alert | Severity | Signal |
 |---|---|---|
-| [HostSilent](#hostsilent) | page | No host metrics for 30 minutes |
-| [ApiSilent](#apisilent) | page | No API metrics for 15 minutes |
-| [MailDeferredByProvider](#maildeferredbyprovider) | page | A receiving server answered 4xx in each of the last two hours |
-| [MailQueueStuck](#mailqueuestuck) | page | Oldest message in Stalwart's queue is older than 6 hours |
+| [HostSilent](#hostsilent) | page | No host metrics for 30 minutes, for 10 minutes |
+| [ApiSilent](#apisilent) | page | No API metrics for 15 minutes, for 10 minutes |
+| [MailDeferredByProvider](#maildeferredbyprovider) | daily | A receiving server answered 4xx in each of the last two hours, for 1 hour |
+| [MailQueueStuck](#mailqueuestuck) | warn | Oldest message in Stalwart's queue is older than 6 hours |
 | [MailQueueUnknown](#mailqueueunknown) | warn | The API hasn't read the queue for 15 minutes |
 | [DkimSignerMissing](#dkimsignermissing) | page | Stalwart sent mail without a DKIM signature |
 | [DmarcDkimFailing](#dmarcdkimfailing) | page | A DMARC aggregate report shows DKIM failures |
@@ -23,7 +23,7 @@ PW=$(cat /etc/stalwart/admin-password); U=http://127.0.0.1:8088
 | [SesEventsMissing](#seseventsmissing) | warn | App mail went out through SES but no delivery event came back |
 | [SesDlqNotEmpty](#sesdlqnotempty) | warn | SES delivery events sit in the dead-letter queue |
 | [TlsCertExpiring](#tlscertexpiring) | warn | A served certificate expires within 14 days |
-| [TlsProbeFailing](#tlsprobefailing) | warn | The TLS probe of one endpoint has reported nothing for 30 minutes |
+| [TlsProbeFailing](#tlsprobefailing) | warn | The TLS probe of one endpoint has reported nothing for 30 minutes, for 15 minutes |
 | [DiskFilling](#diskfilling) | warn | A filesystem is over 85 % full |
 | [JournalRetentionShort](#journalretentionshort) | warn | The journal is near its size cap and keeps less than 7 days |
 | [PaymentWebhookFailing](#paymentwebhookfailing) | page | A payment webhook was answered 5xx in the last hour and again 90 to 150 minutes ago |
@@ -37,7 +37,7 @@ PW=$(cat /etc/stalwart/admin-password); U=http://127.0.0.1:8088
 
 ## HostSilent
 
-**Meaning.** Prometheus has had no `system_memory_usage_bytes` sample from `job="<domain>/brygge-host"` for 30 minutes. Every signal from the host goes through the same collector and export path, so all of the club's other alerts are blind while this fires. Causes, most likely first: the export path is broken (tailnet, DNS, upstream token), the collector is down, the VM is down.
+**Meaning.** Prometheus has had no `system_memory_usage_bytes` sample from `job="<domain>/brygge-host"` for 30 minutes, and that has held for 10 minutes (`for: 10m`; with 2 minutes a deploy gap of 1 to 3 minutes paged). Every signal from the host goes through the same collector and export path, so all of the club's other alerts are blind while this fires. Causes, most likely first: the export path is broken (tailnet, DNS, upstream token), the collector is down, the VM is down.
 
 **First checks.**
 
@@ -52,7 +52,7 @@ PW=$(cat /etc/stalwart/admin-password); U=http://127.0.0.1:8088
 
 ## ApiSilent
 
-**Meaning.** Prometheus has had no `brygge_email_send_total` sample from `job="<domain>/brygge-api"` for 15 minutes. With SMTP configured the API pre-creates those series at 0 and exports them every minute, so silence means the API is down or crash-looping, or its OTLP export to the local collector is failing. If HostSilent fires too, start there: the whole export path is down, not the API.
+**Meaning.** Prometheus has had no `brygge_email_send_total` sample from `job="<domain>/brygge-api"` for 15 minutes, and that has held for 10 minutes (`for: 10m`, as HostSilent). With SMTP configured the API pre-creates those series at 0 and exports them every minute, so silence means the API is down or crash-looping, or its OTLP export to the local collector is failing. If HostSilent fires too, start there: the whole export path is down, not the API.
 
 **First checks.**
 
@@ -65,9 +65,9 @@ PW=$(cat /etc/stalwart/admin-password); U=http://127.0.0.1:8088
 
 ## MailDeferredByProvider
 
-**Meaning.** One receiving mail server (`server_address`) answered with a 4xx SMTP code in the last hour and in the hour before. Stalwart keeps retrying, so mail to that provider is delayed, and it bounces when the message's queue lifetime runs out. The usual cause at large providers is rate limiting from poor sender reputation, e.g. Gmail's `421 … unusual rate of unsolicited mail … from your IP Netblock`, made worse when mail fails DKIM.
+**Meaning.** One receiving mail server (`server_address`) answered with a 4xx SMTP code in the last hour and in the hour before, and that has held for 1 hour (`for: 1h`), so the alert fires after about 2 hours of 4xx answers. It is `daily`, not a page: Stalwart retries for days, and as a page without `for` it flapped 78 times in 30 days. Stalwart keeps retrying, so mail to that provider is delayed, and it bounces when the message's queue lifetime runs out. The usual cause at large providers is rate limiting from poor sender reputation, e.g. Gmail's `421 … unusual rate of unsolicited mail … from your IP Netblock`, made worse when mail fails DKIM.
 
-The rule depends on Stalwart's retry schedule: a message is only rejected when Stalwart tries it. Retries start minutes apart and stretch out; once they are more than an hour apart, an hour without an attempt resolves the alert even though the message is still deferred. MailQueueStuck covers that case.
+The rule depends on Stalwart's retry schedule: a message is only rejected when Stalwart tries it. Retries start minutes apart and stretch out; once they are more than an hour apart, an hour without an attempt resets the condition, so the alert does not fire or resolves although the message is still deferred. MailQueueStuck covers that case.
 
 **First checks.**
 
@@ -80,7 +80,7 @@ The rule depends on Stalwart's retry schedule: a message is only rejected when S
 
 ## MailQueueStuck
 
-**Meaning.** The oldest message in Stalwart's outbound queue was created more than 6 hours ago. Something has been retrying for hours: a provider is deferring, a recipient domain doesn't resolve, or delivery itself is broken (port 25 egress, DNS).
+**Meaning.** The oldest message in Stalwart's outbound queue was created more than 6 hours ago. It is `warn`, not a page: an old message does not affect members now, and as a page it repeated every 4 hours for days. Something has been retrying for hours: a provider is deferring, a recipient domain doesn't resolve, or delivery itself is broken (port 25 egress, DNS).
 
 **First checks.**
 
@@ -236,7 +236,7 @@ After a fix the alert can linger for up to 20 minutes (the probe runs every 10).
 
 ## TlsProbeFailing
 
-**Meaning.** The host collector's `tls_check` has reported nothing for one `tlscheck_target` for 30 minutes while the host's other metrics arrive. A probe that can't complete a TLS handshake produces no data point at all, so this is the only signal for a dead listener or a broken certificate; TlsCertExpiring stays silent then. The rule lists the targets of the collector's `tls_check` config; a target added or removed there without the matching rule change shows up here as a false alert (or a missing one).
+**Meaning.** The host collector's `tls_check` has reported nothing for one `tlscheck_target` for 30 minutes while the host's other metrics arrive, and that has held for 15 minutes (`for: 15m`). A probe that can't complete a TLS handshake produces no data point at all, so this is the only signal for a dead listener or a broken certificate; TlsCertExpiring stays silent then. The rule lists the targets of the collector's `tls_check` config; a target added or removed there without the matching rule change shows up here as a false alert (or a missing one).
 
 **First checks.**
 

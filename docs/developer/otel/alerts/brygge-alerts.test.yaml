@@ -8,7 +8,7 @@ evaluation_interval: 1m
 
 tests:
   # Host metrics stop after minute 10: absent from minute 41 on, firing after
-  # `for: 2m`, and the alert carries the static routing labels plus the job
+  # `for: 10m`, and the alert carries the static routing labels plus the job
   # from the matcher.
   - interval: 1m
     input_series:
@@ -18,10 +18,10 @@ tests:
       - eval_time: 39m
         alertname: HostSilent
         exp_alerts: []
-      - eval_time: 41m
+      - eval_time: 49m
         alertname: HostSilent
         exp_alerts: []
-      - eval_time: 43m
+      - eval_time: 52m
         alertname: HostSilent
         exp_alerts:
           - exp_labels:
@@ -46,36 +46,45 @@ tests:
         alertname: HostSilent
         exp_alerts: []
 
-  # Deferrals: a fires (4xx in both hours), b only in the last hour, c has
-  # no SMTP code (connection failure), d is a permanent 5xx.
+  # Deferrals: a gets 4xx every minute from minute 10 to 200, so both hours
+  # hold 4xx from minute 70 and, after `for: 1h`, it fires at minute 130.
+  # e has one 4xx at minute 10 and one at 70: the condition holds from 70
+  # to 130 only, less than the hour, so it never fires (this flapped as a
+  # page before `for`). b has 4xx only in the last hour, c has no SMTP code
+  # (connection failure), d is a permanent 5xx.
   - interval: 1m
     input_series:
       - series: 'stalwart_journal_remote_rejections{job="example.invalid/stalwart", server_address="a.example.net", smtp_code="421"}'
+        values: '_x10 1x190'
+      - series: 'stalwart_journal_remote_rejections{job="example.invalid/stalwart", server_address="e.example.net", smtp_code="421"}'
         values: '_x10 1 _x59 2'
       - series: 'stalwart_journal_remote_rejections{job="example.invalid/stalwart", server_address="b.example.net", smtp_code="451"}'
         values: '_x70 1'
       - series: 'stalwart_journal_remote_rejections{job="example.invalid/stalwart", server_address="c.example.net", smtp_code="none"}'
-        values: '_x10 1 _x59 1'
+        values: '_x10 1x190'
       - series: 'stalwart_journal_remote_rejections{job="example.invalid/stalwart", server_address="d.example.net", smtp_code="550"}'
-        values: '_x10 1 _x59 1'
+        values: '_x10 1x190'
     alert_rule_test:
-      - eval_time: 65m
+      - eval_time: 100m
         alertname: MailDeferredByProvider
         exp_alerts: []
-      - eval_time: 100m
+      - eval_time: 128m
+        alertname: MailDeferredByProvider
+        exp_alerts: []
+      - eval_time: 135m
         alertname: MailDeferredByProvider
         exp_alerts:
           - exp_labels:
               server_address: a.example.net
               service_namespace: example.invalid
               club: example
-              severity: page
+              severity: daily
             exp_annotations:
               summary: "example.invalid: a.example.net has deferred mail for over an hour"
-              description: "a.example.net returned 4xx to Stalwart in each of the last two hours (2 in the last hour). Mail to that provider is delayed and may bounce when Stalwart's retry window runs out."
+              description: "a.example.net returned 4xx to Stalwart in each of the last two hours (60 in the last hour). Mail to that provider is delayed and may bounce when Stalwart's retry window runs out."
               runbook_url: "https://example.invalid/runbook#maildeferredbyprovider"
-      # The earlier hour has slid out of the offset window.
-      - eval_time: 131m
+      # No 4xx in the last hour: resolved.
+      - eval_time: 265m
         alertname: MailDeferredByProvider
         exp_alerts: []
 
@@ -187,7 +196,7 @@ tests:
           - exp_labels:
               service_namespace: example.invalid
               club: example
-              severity: page
+              severity: warn
             exp_annotations:
               summary: "example.invalid: oldest queued mail is 6h 5m 0s old"
               description: "Stalwart's outbound queue has held a message for 6h 5m 0s (threshold 6h)."
@@ -277,7 +286,7 @@ tests:
               runbook_url: "https://example.invalid/runbook#mailbounced"
 
   # API metrics stop after minute 10: absent from minute 26 on, firing after
-  # `for: 2m`.
+  # `for: 10m`.
   - interval: 1m
     input_series:
       - series: 'brygge_email_send_total{job="example.invalid/brygge-api", kind="other", result="ok"}'
@@ -286,10 +295,10 @@ tests:
       - eval_time: 20m
         alertname: ApiSilent
         exp_alerts: []
-      - eval_time: 26m
+      - eval_time: 34m
         alertname: ApiSilent
         exp_alerts: []
-      - eval_time: 28m
+      - eval_time: 37m
         alertname: ApiSilent
         exp_alerts:
           - exp_labels:
@@ -303,7 +312,8 @@ tests:
               runbook_url: "https://example.invalid/runbook#apisilent"
 
   # The 465 probe stops reporting after its first run while the host and the
-  # other probes carry on: only that target fires.
+  # other probes carry on: absent from minute 30, only that target fires
+  # after `for: 15m`.
   - interval: 10m
     input_series:
       - series: 'system_memory_usage_bytes{job="example.invalid/brygge-host", state="used"}'
@@ -318,7 +328,10 @@ tests:
       - eval_time: 25m
         alertname: TlsProbeFailing
         exp_alerts: []
-      - eval_time: 40m
+      - eval_time: 42m
+        alertname: TlsProbeFailing
+        exp_alerts: []
+      - eval_time: 50m
         alertname: TlsProbeFailing
         exp_alerts:
           - exp_labels:
